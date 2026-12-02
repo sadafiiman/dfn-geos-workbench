@@ -1,5 +1,5 @@
 diff --git a/src/cmake/GeosOptions.cmake b/src/cmake/GeosOptions.cmake
-index 2804dce0c0..43e98bd29e 100644
+index 2804dce0c0..833555edc6 100644
 --- a/src/cmake/GeosOptions.cmake
 +++ b/src/cmake/GeosOptions.cmake
 @@ -54,6 +54,16 @@ option( ENABLE_VTK "Enables VTK" ON )
@@ -12,15 +12,15 @@ index 2804dce0c0..43e98bd29e 100644
 +# (the dfn-materials image uses /opt/materials).
 +option( ENABLE_MFRONT "Enables the MFront/MGIS external constitutive model" OFF )
 +set( MFRONT_PREFIX "" CACHE PATH "TFEL/MGIS install prefix (used by ENABLE_MFRONT)" )
-+if( ENABLE_MFRONT )
-+  add_compile_definitions( GEOS_ENABLE_MFRONT )
-+endif()
++# NOTE: GEOS_ENABLE_MFRONT is applied to the few targets that need it (the
++# constitutive library and the two files that downcast through
++# ConstitutivePassThru); a global definition would recompile all of GEOS.
 +
  option( ENABLE_SUPERLU_DIST "Enables SUPERLU_DIST" ON )
  option( ENABLE_TRILINOS "Enables TRILINOS" ON )
  option( ENABLE_HYPRE "Enables HYPRE" ON )
 diff --git a/src/coreComponents/constitutive/CMakeLists.txt b/src/coreComponents/constitutive/CMakeLists.txt
-index 39ddb39771..780501d835 100644
+index 39ddb39771..ae08b8c031 100644
 --- a/src/coreComponents/constitutive/CMakeLists.txt
 +++ b/src/coreComponents/constitutive/CMakeLists.txt
 @@ -197,6 +197,7 @@ set( constitutive_headers
@@ -39,7 +39,7 @@ index 39ddb39771..780501d835 100644
       solid/ElasticIsotropicPressureDependent.cpp
       solid/ElasticTransverseIsotropic.cpp
       solid/ElasticOrthotropic.cpp
-@@ -393,6 +395,34 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
+@@ -393,6 +395,35 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
  
  install( TARGETS constitutive LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
  
@@ -57,6 +57,7 @@ index 39ddb39771..780501d835 100644
 +  endif()
 +  set_source_files_properties( solid/MFrontSolidModel.cpp
 +                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON )
++  target_compile_definitions( constitutive PRIVATE GEOS_ENABLE_MFRONT )
 +  target_include_directories( constitutive PUBLIC "${MFRONT_PREFIX}/include" )
 +  target_link_libraries( constitutive PUBLIC
 +      "${MFRONT_PREFIX}/lib/libMFrontGenericInterface.so"
@@ -116,10 +117,10 @@ index d78d7bb1bf..8f779c3548 100644
                                   DuvautLionsSolid< DruckerPrager >,
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
 new file mode 100644
-index 0000000000..f92213407a
+index 0000000000..046ba96230
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
-@@ -0,0 +1,564 @@
+@@ -0,0 +1,565 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -303,7 +304,7 @@ index 0000000000..f92213407a
 +      view.s1.thermodynamic_forces = curStress;
 +      view.s1.material_properties = props;
 +      view.s1.internal_state_variables = nextState;
-+      if( !m_behaviour->external_state_variables.empty() )
++      if( !m_behaviour->esvs.empty() )
 +      {
 +        view.s0.external_state_variables = &m_temperature;
 +        view.s1.external_state_variables = &m_temperature;
@@ -427,7 +428,7 @@ index 0000000000..f92213407a
 +  real64 stateCopy[ maxStateSize ];
 +  std::memcpy( stateCopy, &m_stateOld[k][q][0], sizeof( real64 ) * m_stateSize );
 +  view.s1.internal_state_variables = stateCopy;
-+  if( !m_behaviour->external_state_variables.empty() )
++  if( !m_behaviour->esvs.empty() )
 +  {
 +    view.s0.external_state_variables = &m_temperature;
 +    view.s1.external_state_variables = &m_temperature;
@@ -527,13 +528,13 @@ index 0000000000..f92213407a
 +
 +  // 2. it must be a small-strain mechanical behaviour ---------------------
 +  GEOS_ERROR_IF( m_behaviour.gradients.size() != 1
-+                   || m_behaviour.gradients[0].size != 6,
++                   || mgis::behaviour::getVariableSize( m_behaviour.gradients[0], m_behaviour.hypothesis ) != 6,
 +                 GEOS_FMT( "MFront behaviour '{}': expected a single 6-component "
 +                           "gradient (Strain); got {} variable(s)",
 +                           m_behaviourName, m_behaviour.gradients.size() ),
 +                 getDataContext() );
 +  GEOS_ERROR_IF( m_behaviour.thermodynamic_forces.size() != 1
-+                   || m_behaviour.thermodynamic_forces[0].size != 6,
++                   || mgis::behaviour::getVariableSize( m_behaviour.thermodynamic_forces[0], m_behaviour.hypothesis ) != 6,
 +                 GEOS_FMT( "MFront behaviour '{}': expected a single 6-component "
 +                           "thermodynamic force (Stress)",
 +                           m_behaviourName ),
@@ -543,14 +544,15 @@ index 0000000000..f92213407a
 +  m_stateOffsets.clear();
 +  m_stateSize     = 0;
 +  m_elasticStrainOffset = -1;
-+  for( auto const & variable : m_behaviour.internal_state_variables )
++  for( auto const & variable : m_behaviour.isvs )
 +  {
 +    if( variable.name == "ElasticStrain" )
 +    {
 +      m_elasticStrainOffset = m_stateSize;
 +    }
 +    m_stateOffsets.push_back( m_stateSize );
-+    m_stateSize += static_cast< integer >( variable.size );
++    m_stateSize += static_cast< integer >(
++      mgis::behaviour::getVariableSize( variable, m_behaviour.hypothesis ) );
 +  }
 +  GEOS_ERROR_IF( m_stateSize > MFrontSolidModelUpdates::maxStateSize,
 +                 GEOS_FMT( "MFront behaviour '{}': {} internal state scalars, "
@@ -589,7 +591,7 @@ index 0000000000..f92213407a
 +  }
 +
 +  m_materialProperties.clear();
-+  for( auto const & property : m_behaviour.material_properties )
++  for( auto const & property : m_behaviour.mps )
 +  {
 +    auto const it = parsed.find( property.name );
 +    GEOS_ERROR_IF( it == parsed.end(),
@@ -597,10 +599,10 @@ index 0000000000..f92213407a
 +                             "'{}' in materialProperties", m_behaviourName,
 +                             property.name ),
 +                   getDataContext() );
-+    GEOS_ERROR_IF( it->second.size() != property.size,
++    GEOS_ERROR_IF( it->second.size() != mgis::behaviour::getVariableSize( property, m_behaviour.hypothesis ),
 +                   GEOS_FMT( "MFront behaviour '{}': material property '{}' "
 +                             "expects {} value(s), {} given", m_behaviourName,
-+                             property.name, property.size, it->second.size() ),
++                             property.name, mgis::behaviour::getVariableSize( property, m_behaviour.hypothesis ), it->second.size() ),
 +                   getDataContext() );
 +    m_materialProperties.insert( m_materialProperties.end(),
 +                                 it->second.begin(), it->second.end() );
@@ -608,7 +610,7 @@ index 0000000000..f92213407a
 +  for( auto const & unused : parsed )
 +  {
 +    bool declared = false;
-+    for( auto const & property : m_behaviour.material_properties )
++    for( auto const & property : m_behaviour.mps )
 +    {
 +      declared = declared || ( property.name == unused.first );
 +    }
@@ -619,10 +621,10 @@ index 0000000000..f92213407a
 +  }
 +
 +  // 5. external state variables -------------------------------------------
-+  if( !m_behaviour.external_state_variables.empty() )
++  if( !m_behaviour.esvs.empty() )
 +  {
-+    GEOS_ERROR_IF( m_behaviour.external_state_variables.size() != 1
-+                     || m_behaviour.external_state_variables[0].size != 1,
++    GEOS_ERROR_IF( m_behaviour.esvs.size() != 1
++                     || mgis::behaviour::getVariableSize( m_behaviour.esvs[0], m_behaviour.hypothesis ) != 1,
 +                   GEOS_FMT( "MFront behaviour '{}': external state variables "
 +                             "other than a single scalar are not supported",
 +                             m_behaviourName ),
@@ -687,10 +689,10 @@ index 0000000000..f92213407a
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp
 new file mode 100644
-index 0000000000..ee73f88bab
+index 0000000000..93072554fc
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp
-@@ -0,0 +1,302 @@
+@@ -0,0 +1,304 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -740,9 +742,9 @@ index 0000000000..ee73f88bab
 +#include "SolidModelDiscretizationOpsFullyAnisotropic.hpp"
 +#include "LvArray/src/tensorOps.hpp"
 +
-+#include <mgis/Behaviour/Behaviour.hxx>
-+#include <mgis/Behaviour/BehaviourDataView.hxx>
-+#include <mgis/Behaviour/Integrate.hxx>
++#include <MGIS/Behaviour/Behaviour.hxx>
++#include <MGIS/Behaviour/BehaviourDataView.hxx>
++#include <MGIS/Behaviour/Integrate.hxx>
 +
 +#include <memory>
 +#include <string>
@@ -819,13 +821,15 @@ index 0000000000..ee73f88bab
 +                          real64 ( &stress )[6],
 +                          real64 ( &stiffness )[6][6] ) const;
 +
++  // Not an override: DiscretizationOps is specific to this model (like the
++  // built-in models, whose wrapper types are used by the solvers).
 +  GEOS_HOST_DEVICE
 +  virtual void smallStrainUpdate( localIndex const k,
 +                                  localIndex const q,
 +                                  real64 const & timeIncrement,
 +                                  real64 const ( &strainIncrement )[6],
 +                                  real64 ( &stress )[6],
-+                                  DiscretizationOps & stiffness ) const override final;
++                                  DiscretizationOps & stiffness ) const;
 +
 +  GEOS_HOST_DEVICE
 +  virtual void smallStrainUpdate_StressOnly( localIndex const k,
