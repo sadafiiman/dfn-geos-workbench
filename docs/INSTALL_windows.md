@@ -174,3 +174,22 @@ stage *3 · Run GEOS* is unavailable.
 * Paths in generated GEOS XML files are **relative** to the XML location, so
   cases move freely between Ubuntu and Windows.
 * All text outputs use LF line endings; editors on Windows handle this fine.
+
+## 7. Optional: external constitutive material libraries (MFront/MGIS · Marmot)
+
+Recommended route — inside **WSL2**, exactly like the rest of the toolchain:
+
+```powershell
+wsl --install -d Ubuntu        :: once, if WSL2 is not installed yet
+powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1
+```
+
+The wrapper runs `setup_materials_ubuntu.sh` inside the distro: TFEL/MFront,
+MGIS and the standalone **Hoek–Brown** behaviour are built there, and the
+panel (started inside the same distro) picks them up on the **Materials**
+page.
+
+A **native MSVC** stack is possible (TFEL 5 needs Visual Studio 2022, Marmot
+builds as an MSVC DLL, MGIS links against both) — the step-by-step notes are
+in `docs/MATERIAL_LIBRARIES.md` §5. Dependencies, licensing and the
+GEOS-side integration plan: `report/constitutive_libraries_report.md`.

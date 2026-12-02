@@ -76,6 +76,7 @@ The top bar is always visible:
 |---|---|
 | **dfn–GEOS Workbench** | the title; clicking it returns to the Dashboard |
 | **Quick process** | the one-page upload → run → download screen (§0) |
+| **Materials** | external constitutive material libraries (MFront/MGIS · Marmot) — §1.7 |
 | **＋ New case** | the manual case-creation form (§4) |
 | **Settings** | paths, backends and docker images — set once (§3) |
 | **Docs** | renders this guide inside the browser |
@@ -141,6 +142,25 @@ first place to look when a stage fails — the panel also stores the tail of
 the log in the job row. A **⧉ Copy log** button copies the whole log to the
 clipboard; the same copy button appears on every file preview in the panel
 (job logs, dfnGen decks, driver scripts, …).
+
+### 1.7 Materials page
+
+The screen for the **external constitutive material libraries** (MFront/MGIS
+· Marmot — the Task-2 extension). Four areas:
+
+| Area | What it does |
+|---|---|
+| **Toolchain** | live detection of TFEL/MFront (+version), MTest, the MGIS python bindings and Marmot, with install hints when something is missing |
+| **Hoek–Brown** | fetch → compile → verify-with-MTest of the OpenGeoSys `HoekBrownC2` model (BSD-3-Clause) — no OpenGeoSys install required |
+| **Compile your own behaviour** | upload or paste any `.mfront` source; the panel compiles it through the MFront *generic* interface and shows the library, the compiler log and the MGIS interface (gradients / material properties / state variables) |
+| **GEOS deck section** | generates the `<Constitutive>` entry (and an MTest deck) that binds a compiled behaviour into a GEOS deck |
+
+Everything is stored under `materials/` next to the cases. Installation of
+the toolchain itself: `setup_materials_ubuntu.sh` (Ubuntu/WSL2) — full
+walkthrough in [`MATERIAL_LIBRARIES.md`](MATERIAL_LIBRARIES.md). The
+dfnWorks→GEOS pipeline is not affected; the GEOS-side loading of these
+models is the Stage-2 work described in
+`report/constitutive_libraries_report.md`.
 
 ---
 

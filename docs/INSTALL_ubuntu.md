@@ -165,3 +165,26 @@ geosx -i ../poc/geos_case_edfm/geos_dfn_edfm.xml
 
 The 78-deck validation of GEOS' own samples and the exact GEOS build used are
 documented in `validation/README.md`.
+
+## 7. Optional: external constitutive material libraries (MFront/MGIS · Marmot)
+
+The workbench can manage external constitutive models for GEOS — MFront
+behaviours loaded through MGIS, plus the Marmot C++ library — starting with
+the **Hoek–Brown** model from the OpenGeoSys benchmark, compiled standalone
+(no OpenGeoSys install needed):
+
+```bash
+bash setup_materials_ubuntu.sh                 # TFEL/MFront + MGIS + Hoek–Brown
+bash setup_materials_ubuntu.sh --with-marmot   # + Marmot
+```
+
+Then start the panel and open the **Materials** page: it detects the
+toolchain, compiles `.mfront` behaviours, verifies them with MTest and
+generates the GEOS deck section. Full walkthrough, Windows notes and
+troubleshooting: `docs/MATERIAL_LIBRARIES.md`; dependencies, licensing and
+the GEOS-side integration plan:
+`report/constitutive_libraries_report.md`.
+
+Note: TFEL 5.x needs a C++20 compiler (gcc ≥ 11) and cmake ≥ 3.20 — Ubuntu
+24.04 is fine out of the box; on older releases update cmake first
+(`python3 -m pip install --user cmake`).

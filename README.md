@@ -20,6 +20,12 @@ Compatibility** as a complete, runnable package:
   (.zip)**;
 * a **mesh converter** (`dfnWorks AVS/UCD → GEOS VTK multi-block`) that
   preserves fracture surfaces, connectivity and fracture–matrix incidence;
+* a **material-library manager** (`Materials` page): the external
+  constitutive-model extension (Task 2) — detects/installs **MFront/TFEL +
+  MGIS**, compiles `.mfront` behaviours into shared libraries, fetches,
+  compiles and verifies the **Hoek–Brown** model from the OpenGeoSys
+  benchmark standalone, and generates the GEOS deck sections that bind them
+  (GEOS-side loading = Stage 2, see the report);
 * a **proof of concept** generated from a real dfnWorks run, verified against
   the VTK library with the same lookup pattern GEOS uses;
 * the **technical report** answering all five deliverable questions
@@ -28,6 +34,7 @@ Compatibility** as a complete, runnable package:
 ```
 dfn-geos-workbench/
 ├── report/feasibility_report.md   ← Task-1 deliverable (start here)
+├── report/constitutive_libraries_report.md ← Task-2 feasibility (MFront/MGIS · Marmot)
 ├── conversion/                    ← dfnWorks → GEOS converters
 │   ├── dfn_to_geos.py             ← conformal path (DFM mesh → VTM + XML)
 │   ├── poly_to_geos_edfm.py       ← EDFM path (fracture outlines → XML)
@@ -43,6 +50,7 @@ dfn-geos-workbench/
 │   ├── webapp.py                  ← HTTP server + UI + APIs
 │   ├── dfn_input.py               ← dfnGen .dat input parser (DFN editor)
 │   ├── preview.py                 ← SVG fracture-network preview (XY/XZ/YZ)
+│   ├── materials.py               ← MFront/MGIS · Marmot toolchain (Task 2)
 │   ├── jobs.py / pipeline.py      ← job runner & pipeline stages
 │   ├── config.py / db.py          ← settings + sqlite storage
 │   └── static/                    ← css/js
@@ -53,10 +61,14 @@ dfn-geos-workbench/
 ├── run_panel.py                   ← panel entry point
 ├── setup_windows.ps1 / .cmd       ← one-command Windows setup (clone/pull/config/start)
 ├── start_windows.cmd              ← daily Windows launcher
+├── setup_materials_ubuntu.sh      ← Task-2 stage 1: TFEL/MFront + MGIS + Hoek–Brown (+ Marmot)
+├── setup_materials_windows.ps1    ← the same inside WSL2 (native MSVC notes in docs)
 └── docs/
     ├── TUTORIAL_windows.pdf      ← illustrated input→output walkthrough
     ├── INSTALL_ubuntu.md          ← development platform
-    └── INSTALL_windows.md         ← deployment platform
+    ├── INSTALL_windows.md         ← deployment platform
+    ├── MATERIAL_LIBRARIES.md      ← MFront/MGIS · Marmot install & usage
+    └── USER_GUIDE.md              ← panel manual
 ```
 
 ## Quick start
@@ -88,6 +100,10 @@ python3 poly_to_geos_edfm.py --job-dir ../poc/output --out ../poc/geos_case_edfm
 
 # 3) run GEOS (wherever a geos binary is available)
 geosx -i ../poc/geos_case_edfm/geos_dfn_edfm.xml   # EDFM deck (runs today)
+
+# 4) optional — external constitutive material libraries (Task 2):
+bash setup_materials_ubuntu.sh          # TFEL/MFront + MGIS + Hoek–Brown
+#    then open the panel -> "Materials" (docs/MATERIAL_LIBRARIES.md)
 ```
 
 The panel drives the same three stages with one click; stage 1 runs natively
@@ -107,3 +123,8 @@ binary or a `dfn-geos` docker image (detected automatically) in *Settings*.
 
 See `report/feasibility_report.md` for the full assessment, including the
 LaGriT deployment caveats discovered during the study.
+
+The **Task-2 extension** (external constitutive material libraries —
+MFront/TFEL + MGIS, Marmot, and the standalone Hoek–Brown compilation) is
+assessed in `report/constitutive_libraries_report.md` and supported by the
+panel's *Materials* page (`docs/MATERIAL_LIBRARIES.md`).
