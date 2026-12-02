@@ -392,5 +392,51 @@ class HoekBrownTests(unittest.TestCase):
             self.assertEqual(MAT.materials_root(home), home / "materials")
 
 
+class ToolchainIntegrationTests(unittest.TestCase):
+    """End-to-end checks against a *real* install (skipped when absent).
+
+    These run the actual mfront/MGIS/MTest chain on the Hoek–Brown library
+    produced by setup_materials_ubuntu.sh — the Stage-1 acceptance test.
+    """
+
+    HB_SRC = ROOT / "materials" / "hoek_brown" / "src" / "libBehaviour.so"
+    HB_LIB = ROOT / "materials" / "hoek_brown" / "libHoekBrownC2.so"
+
+    def _library(self) -> str:
+        for cand in (self.HB_LIB, self.HB_SRC):
+            if cand.is_file():
+                return str(cand)
+        self.skipTest("Hoek–Brown library not compiled (run setup_materials_ubuntu.sh)")
+
+    def test_mfront_and_mtest_are_detected(self):
+        env = MAT.detect_environment(ttl=0)
+        if not env["mfront_exe"]:
+            self.skipTest("TFEL/MFront not installed")
+        self.assertTrue(env["mfront_version"])
+        self.assertTrue(env["mtest_exe"], "mtest should ship with TFEL")
+
+    def test_mgis_loads_the_hoek_brown_behaviour(self):
+        if not MAT.detect_python_mgis():
+            self.skipTest("MGIS python bindings not installed")
+        res = MAT.mgis_introspect("", self._library(), "HoekBrownC2")
+        self.assertNotIn("error", res)
+        self.assertIn("Strain", res["gradients"])
+        self.assertIn("YoungModulus", res["material_properties"])
+        self.assertIn("UniaxialCompressiveStrengthF", res["material_properties"])
+        self.assertIn("EquivalentPlasticStrain", res["internal_state_variables"])
+
+    def test_mtest_verifies_the_hoek_brown_behaviour(self):
+        env = MAT.detect_environment(ttl=0)
+        if not env["mtest_exe"]:
+            self.skipTest("MTest not installed")
+        library = self._library()
+        with tempfile.TemporaryDirectory() as tmp:
+            deck = Path(tmp) / "verify_hydrostatic.mtest"
+            deck.write_text(MAT.hoek_brown_mtest(library), encoding="utf-8")
+            res = MAT.run_mtest(env["mtest_exe"], deck, cwd=Path(tmp),
+                                timeout=300)
+        self.assertTrue(res["ok"], res["log"][-2000:])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

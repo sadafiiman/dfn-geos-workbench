@@ -214,7 +214,14 @@ def _site_packages_hints(py: str) -> list[str]:
 
 
 def _mgis_env(py: str) -> dict:
-    env = dict(os.environ)
+    """Environment for importing/cloning the MGIS python bindings.
+
+    Starts from :func:`_tfel_env` (the prefix's ``lib`` on
+    ``LD_LIBRARY_PATH`` — the MGIS extension links
+    ``libMFrontGenericInterface.so`` with no RPATH) and adds the install
+    prefix's ``site-packages`` to PYTHONPATH.
+    """
+    env = _tfel_env()
     hints = _site_packages_hints(py)
     if hints:
         existing = env.get("PYTHONPATH", "")
@@ -469,7 +476,11 @@ _MGIS_PROBE = (
     "lib, beh = sys.argv[1], sys.argv[2]\n"
     "out = {}\n"
     "try:\n"
-    "    b = mgis_b.load(lib, beh)\n"
+    "    # the python API requires an explicit modelling hypothesis\n"
+    "    hypothesis = getattr(mgis_b.Hypothesis, 'TRIDIMENSIONAL', None)\n"
+    "    if hypothesis is None:\n"
+    "        hypothesis = next(iter(mgis_b.Hypothesis))\n"
+    "    b = mgis_b.load(lib, beh, hypothesis)\n"
     "    def names(xs):\n"
     "        try:\n"
     "            return [x.name for x in xs]\n"
