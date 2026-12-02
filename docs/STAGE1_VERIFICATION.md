@@ -404,6 +404,7 @@ Ran 38 tests … OK      # 3 of them exercise the real mfront/MGIS/MTest chain
 | Panel detection | ✅ `"marmot_dir": "/home/kiman/.local"` — *Materials* page shows Marmot found |
 | `verify_materials.sh` | ✅ PASS (Marmot headers present) |
 | Marmot's own suite (`ctest`, 109 tests) | **107 passed**, 2 failed: `TestMarmotMath`, `TestADVonMises` |
+| Script's own record line | `Marmot: built — 3a010e6` (final run, `external/STAGE1_REPORT.txt`) |
 
 The two failures are arithmetic-tolerance assertions in
 **automatic-differentiation** code — `absolute error: 3 > 1e-05`,

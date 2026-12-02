@@ -329,7 +329,18 @@ class DetectionTests(unittest.TestCase):
                     os.environ["MARMOT_INSTALL_DIR"] = old
 
     def test_detect_marmot_missing(self):
-        self.assertEqual(MAT.detect_marmot("/nonexistent-xyz"), "")
+        """A missing explicit dir stays missing — with the standard-prefix
+        fallbacks isolated, so a real install on the test machine (e.g.
+        ~/.local) cannot make this pass for the wrong reason."""
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.environ.pop("MARMOT_INSTALL_DIR", None)
+            try:
+                with mock.patch("panel.materials.Path.home",
+                                staticmethod(lambda: Path(tmp))):
+                    self.assertEqual(MAT.detect_marmot("/nonexistent-xyz"), "")
+            finally:
+                if old is not None:
+                    os.environ["MARMOT_INSTALL_DIR"] = old
 
     def test_detect_marmot_windows_dll(self):
         with tempfile.TemporaryDirectory() as tmp:
