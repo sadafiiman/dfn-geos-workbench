@@ -33,6 +33,28 @@ TFEL_TAG="${TFEL_TAG:-TFEL-5.1.0}"
 MGIS_TAG="${MGIS_TAG:-MFrontGenericInterfaceSupport-3.1}"
 GEOS_COMMIT="${GEOS_COMMIT:-2a2ebd174efc1048f5617b5087a5ad008dfce719}"
 PATCH="${ROOT}/geos-extension/geos-mfront.patch"
+# WITH_MARMOT=1 also builds the Marmot C++ material library (small-strain
+# family; the AD materials need a different Eigen — see the README).
+WITH_MARMOT="${WITH_MARMOT:-0}"
+MARMOT_FLAGS=""
+MARMOT_INSTALL=""
+if [ "${WITH_MARMOT}" = "1" ]; then
+  MARMOT_FLAGS="-DENABLE_MARMOT=ON -DMARMOT_PREFIX=/opt/marmot"
+  MARMOT_INSTALL="
+  git clone --depth 1 https://github.com/eigen-mirror/eigen.git /work/eigen
+  git clone --depth 1 --branch V0.6.4 https://github.com/romeric/Fastor.git /work/Fastor
+  git clone --depth 1 https://github.com/MAteRialMOdelingToolbox/Marmot.git /work/Marmot
+  cmake -S /work/eigen -B /work/eigen-build -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/opt/marmot -DBUILD_TESTING=OFF \
+        -DEIGEN_BUILD_TESTING=OFF -DEIGEN_BUILD_BLAS=OFF -DEIGEN_BUILD_LAPACK=OFF \
+        -DEIGEN_BUILD_DOC=OFF && cmake --install /work/eigen-build
+  cmake -S /work/Fastor -B /work/fastor-build -DCMAKE_INSTALL_PREFIX=/opt/marmot \
+        && cmake --install /work/fastor-build
+  cmake -S /work/Marmot -B /work/marmot-build -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/opt/marmot -DCMAKE_PREFIX_PATH=/opt/marmot \
+        && cmake --build /work/marmot-build --parallel 4 \
+        && cmake --install /work/marmot-build"
+fi
 
 say() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 command -v docker >/dev/null 2>&1 || { echo "docker is required"; exit 1; }
@@ -73,13 +95,22 @@ docker exec "${NAME}" bash -lc "set -e
   fi
   cd /work/GEOS && git apply --whitespace=nowarn /host-patch/geos-mfront.patch"
 
-say "configuring and building geosx (ENABLE_MFRONT=ON) — the long step"
+if [ -n "${MARMOT_INSTALL}" ]; then
+  say "building Marmot (Eigen + Fastor + Marmot → /opt/marmot)"
+  docker exec "${NAME}" bash -lc "set -e
+    export PATH=/opt/materials/bin:\$PATH LD_LIBRARY_PATH=/opt/materials/lib
+    mkdir -p /opt/marmot
+    cd /work
+    ${MARMOT_INSTALL}"
+fi
+
+say "configuring and building geosx (ENABLE_MFRONT${WITH_MARMOT:+=, Marmot}) — the long step"
 docker exec "${NAME}" bash -lc "set -e
   export PATH=/opt/materials/bin:\$PATH LD_LIBRARY_PATH=/opt/materials/lib
   cd /work/GEOS
   python3 scripts/config-build.py -hc /spack-generated.cmake -bt Release \
       -bp /work/geos-build -ip /opt/geos \
-      -DENABLE_MFRONT=ON -DMFRONT_PREFIX=/opt/materials \
+      -DENABLE_MFRONT=ON -DMFRONT_PREFIX=/opt/materials ${MARMOT_FLAGS} \
       -DENABLE_TESTS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_BENCHMARKS=OFF \
       -DDISABLE_UNIT_TESTS=ON -DENABLE_TRILINOS=OFF -DGEOS_LA_INTERFACE=Hypre
   cmake --build /work/geos-build --target geosx --parallel 4

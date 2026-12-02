@@ -1,8 +1,8 @@
 diff --git a/src/cmake/GeosOptions.cmake b/src/cmake/GeosOptions.cmake
-index 2804dce0c0..833555edc6 100644
+index 2804dce0c0..012727dea1 100644
 --- a/src/cmake/GeosOptions.cmake
 +++ b/src/cmake/GeosOptions.cmake
-@@ -54,6 +54,16 @@ option( ENABLE_VTK "Enables VTK" ON )
+@@ -54,6 +54,20 @@ option( ENABLE_VTK "Enables VTK" ON )
  
  option( ENABLE_TOTALVIEW_OUTPUT "Enables Totalview custom view" OFF )
  
@@ -11,6 +11,10 @@ index 2804dce0c0..833555edc6 100644
 +# the build is untouched.  MFRONT_PREFIX points at the TFEL/MGIS install
 +# (the dfn-materials image uses /opt/materials).
 +option( ENABLE_MFRONT "Enables the MFront/MGIS external constitutive model" OFF )
++# External constitutive models from the Marmot C++ material library
++# (small-strain family; see constitutive/solid/MarmotSolidModel.hpp).
++option( ENABLE_MARMOT "Enables the Marmot external constitutive model" OFF )
++set( MARMOT_PREFIX "" CACHE PATH "Marmot install prefix (used by ENABLE_MARMOT)" )
 +set( MFRONT_PREFIX "" CACHE PATH "TFEL/MGIS install prefix (used by ENABLE_MFRONT)" )
 +# NOTE: GEOS_ENABLE_MFRONT is applied to the few targets that need it (the
 +# constitutive library and the two files that downcast through
@@ -20,26 +24,28 @@ index 2804dce0c0..833555edc6 100644
  option( ENABLE_TRILINOS "Enables TRILINOS" ON )
  option( ENABLE_HYPRE "Enables HYPRE" ON )
 diff --git a/src/coreComponents/constitutive/CMakeLists.txt b/src/coreComponents/constitutive/CMakeLists.txt
-index 39ddb39771..ae08b8c031 100644
+index 39ddb39771..6645e1a6e8 100644
 --- a/src/coreComponents/constitutive/CMakeLists.txt
 +++ b/src/coreComponents/constitutive/CMakeLists.txt
-@@ -197,6 +197,7 @@ set( constitutive_headers
+@@ -197,6 +197,8 @@ set( constitutive_headers
       solid/PropertyConversions.hpp
       solid/ReactiveSolid.hpp
       solid/SolidBase.hpp
 +     solid/MFrontSolidModel.hpp
++     solid/MarmotSolidModel.hpp
       solid/SolidUtilities.hpp
       solid/SolidInternalEnergy.hpp
       solid/SolidModelDiscretizationOps.hpp
-@@ -335,6 +336,7 @@ set( constitutive_sources
+@@ -335,6 +337,8 @@ set( constitutive_sources
       solid/ModifiedCamClay.cpp
       solid/DelftEgg.cpp
       solid/ElasticIsotropic.cpp
 +     solid/MFrontSolidModel.cpp
++     solid/MarmotSolidModel.cpp
       solid/ElasticIsotropicPressureDependent.cpp
       solid/ElasticTransverseIsotropic.cpp
       solid/ElasticOrthotropic.cpp
-@@ -393,6 +395,35 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
+@@ -393,9 +397,62 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
  
  install( TARGETS constitutive LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
  
@@ -75,21 +81,51 @@ index 39ddb39771..ae08b8c031 100644
  if( GEOS_ENABLE_TESTS )
    add_subdirectory( unitTests )
    add_subdirectory( relativePermeability/unitTests )
+   add_subdirectory( capillaryPressure/unitTests )
+   add_subdirectory( solid/unitTests )
+ endif( )
++
++# ---------------------------------------------------------------------------
++# Marmot external constitutive model (ENABLE_MARMOT).
++#
++# Same pattern as ENABLE_MFRONT: the adapter and the files that dispatch to it
++# compile as C++20 (Marmot headers), and only they see the Marmot includes.
++# ---------------------------------------------------------------------------
++if( ENABLE_MARMOT )
++  if( NOT MARMOT_PREFIX )
++    message( FATAL_ERROR "ENABLE_MARMOT requires -DMARMOT_PREFIX=<Marmot install prefix>" )
++  endif()
++  set_source_files_properties( solid/MarmotSolidModel.cpp
++                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON )
++  target_compile_definitions( constitutive PRIVATE GEOS_ENABLE_MARMOT )
++  target_include_directories( constitutive PUBLIC
++      "${MARMOT_PREFIX}/include"
++      "${MARMOT_PREFIX}/include/eigen3"
++      "${MARMOT_PREFIX}/include/Fastor" )
++  target_link_libraries( constitutive PUBLIC "${MARMOT_PREFIX}/lib/libMarmot.so" )
++  set_target_properties( constitutive PROPERTIES
++      BUILD_RPATH "${MARMOT_PREFIX}/lib"
++      INSTALL_RPATH "${MARMOT_PREFIX}/lib" )
++  message( STATUS "Marmot external model enabled (prefix: ${MARMOT_PREFIX})" )
++endif()
 diff --git a/src/coreComponents/constitutive/ConstitutivePassThru.hpp b/src/coreComponents/constitutive/ConstitutivePassThru.hpp
-index d78d7bb1bf..8f779c3548 100644
+index d78d7bb1bf..ea6359cff5 100644
 --- a/src/coreComponents/constitutive/ConstitutivePassThru.hpp
 +++ b/src/coreComponents/constitutive/ConstitutivePassThru.hpp
-@@ -42,6 +42,9 @@
+@@ -42,6 +42,12 @@
  #include "solid/ProppantSolid.hpp"
  #include "solid/CeramicDamage.hpp"
  #include "solid/ReactiveSolid.hpp"
 +#ifdef GEOS_ENABLE_MFRONT
 +#include "solid/MFrontSolidModel.hpp"
 +#endif
++#ifdef GEOS_ENABLE_MARMOT
++#include "solid/MarmotSolidModel.hpp"
++#endif
  #include "solid/porosity/PressurePorosity.hpp"
  #include "solid/porosity/ProppantPorosity.hpp"
  #include "solid/porosity/ReactivePorosity.hpp"
-@@ -154,7 +157,11 @@ struct ConstitutivePassThru< SolidBase >
+@@ -154,7 +160,14 @@ struct ConstitutivePassThru< SolidBase >
    static
    void execute( ConstitutiveBase & constitutiveRelation, LAMBDA && lambda )
    {
@@ -98,11 +134,14 @@ index d78d7bb1bf..8f779c3548 100644
 +#ifdef GEOS_ENABLE_MFRONT
 +                                 MFrontSolidModel,
 +#endif
++#ifdef GEOS_ENABLE_MARMOT
++                                 MarmotSolidModel,
++#endif
 +                                 DamageSpectral< ElasticIsotropic >,
                                   DamageVolDev< ElasticIsotropic >,
                                   Damage< ElasticIsotropic >,
                                   DuvautLionsSolid< DruckerPrager >,
-@@ -227,7 +234,11 @@ struct ConstitutivePassThruTriaxialDriver< SolidBase >
+@@ -227,7 +240,14 @@ struct ConstitutivePassThruTriaxialDriver< SolidBase >
    static
    void execute( ConstitutiveBase & constitutiveRelation, LAMBDA && lambda )
    {
@@ -110,6 +149,9 @@ index d78d7bb1bf..8f779c3548 100644
 +    ConstitutivePassThruHandler<
 +#ifdef GEOS_ENABLE_MFRONT
 +                                 MFrontSolidModel,
++#endif
++#ifdef GEOS_ENABLE_MARMOT
++                                 MarmotSolidModel,
 +#endif
 +                                 DamageSpectral< ElasticIsotropic >,
                                   DamageVolDev< ElasticIsotropic >,
@@ -998,35 +1040,608 @@ index 0000000000..93072554fc
 +
 +#endif /* GEOS_CONSTITUTIVE_SOLID_MFRONTSOLIDMODEL_HPP_ */
 \ No newline at end of file
+diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
+new file mode 100644
+index 0000000000..cfe96dded3
+--- /dev/null
++++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
+@@ -0,0 +1,348 @@
++/*
++ * ------------------------------------------------------------------------------------------------------------
++ * SPDX-License-Identifier: LGPL-2.1-only
++ *
++ * Copyright (c) 2016-2024 Lawrence Livermore National Security LLC
++ * Copyright (c) 2018-2024 TotalEnergies
++ * Copyright (c) 2018-2024 The Board of Trustees of the Leland Stanford Junior University
++ * Copyright (c) 2023-2024 Chevron
++ * Copyright (c) 2019-     GEOS/GEOSX Contributors
++ * All rights reserved
++ *
++ * See top level LICENSE, COPYRIGHT, CONTRIBUTORS, NOTICE, and ACKNOWLEDGEMENTS files for details.
++ * ------------------------------------------------------------------------------------------------------------
++ */
++
++/**
++ * @file MarmotSolidModel.cpp
++ */
++
++#include "MarmotSolidModel.hpp"
++#include "SolidFields.hpp"
++
++#include <Marmot/MarmotMaterialHypoElasticFactory.h>
++#include <Marmot/LinearElastic.h>
++
++#include <sstream>
++#include <stdexcept>
++
++namespace geos
++{
++using namespace dataRepository;
++namespace constitutive
++{
++
++namespace
++{
++
++/**
++ * @brief Register the Marmot materials exposed by this model.
++ *
++ * Marmot's hypoelastic factory starts empty; the solvers that use Marmot
++ * register the set they support.  Only small-strain materials are listed;
++ * the automatic-differentiation family needs a specific Eigen version and is
++ * intentionally excluded (docs/STAGE1_VERIFICATION.md §7.6).
++ */
++void ensureMarmotMaterialsRegistered()
++{
++  static bool const once = []()
++  {
++    using namespace Marmot::Registry;
++    MaterialHypoElasticFactory::registerMaterial< Marmot::Materials::LinearElastic >( "LinearElastic" );
++    return true;
++  }();
++  (void) once;
++}
++
++} // namespace
++
++
++MarmotSolidModelUpdates::MarmotSolidModelUpdates(
++  std::shared_ptr< Marmot::Materials::MaterialHypoElastic > const & material,
++  integer const stateSize,
++  real64 const characteristicLength,
++  arrayView3d< real64 > const & stateOld,
++  arrayView3d< real64 > const & stateNew,
++  arrayView1d< real64 const > const & thermalExpansionCoefficient,
++  arrayView3d< real64, solid::STRESS_USD > const & newStress,
++  arrayView3d< real64, solid::STRESS_USD > const & oldStress,
++  bool const disableInelasticity ):
++  SolidBaseUpdates( newStress, oldStress, thermalExpansionCoefficient, disableInelasticity ),
++  m_material( material ),
++  m_stateSize( stateSize ),
++  m_characteristicLength( characteristicLength ),
++  m_stateOld( stateOld ),
++  m_stateNew( stateNew )
++{
++  m_material->setCharacteristicElementLength( m_characteristicLength );
++}
++
++
++void MarmotSolidModelUpdates::computePoint( real64 const dt,
++                                            real64 const ( &strainInc )[6],
++                                            real64 ( &stress )[6],
++                                            real64 ( &stiffness )[6][6],
++                                            bool const wantTangent,
++                                            localIndex const k,
++                                            localIndex const q ) const
++{
++  using Material = Marmot::Materials::MaterialHypoElastic;
++
++  Material::state3D state;
++  for( integer i = 0; i < 6; ++i )
++  {
++    state.stress( i ) = m_oldStress[k][q][i];
++  }
++  state.stateVars = &m_stateNew[k][q][0];
++
++  Marmot::Math::Vector6d dStrain;
++  for( integer i = 0; i < 6; ++i )
++  {
++    dStrain( i ) = strainInc[i];
++  }
++
++  // GEOS' small-strain update gives only the increment; Marmot's timeInfo
++  // wants an absolute time for rate-dependent materials.  Rate-independent
++  // materials (the family exposed here) do not use it.
++  Material::timeInfo timeInfo{ 0.0, dt };
++
++  Marmot::Math::Matrix6d tangent = Marmot::Math::Matrix6d::Zero();
++  m_material->computeStress( state, tangent, dStrain, timeInfo );
++
++  for( integer i = 0; i < 6; ++i )
++  {
++    stress[i] = state.stress( i );
++  }
++  if( wantTangent )
++  {
++    for( integer i = 0; i < 6; ++i )
++    {
++      for( integer j = 0; j < 6; ++j )
++      {
++        stiffness[i][j] = tangent( i, j );
++      }
++    }
++  }
++}
++
++
++void MarmotSolidModelUpdates::smallStrainUpdate( localIndex const k,
++                                                 localIndex const q,
++                                                 real64 const & timeIncrement,
++                                                 real64 const ( &strainIncrement )[6],
++                                                 real64 ( &stress )[6],
++                                                 real64 ( &stiffness )[6][6] ) const
++{
++  computePoint( timeIncrement, strainIncrement, stress, stiffness, true, k, q );
++  saveStress( k, q, stress );
++}
++
++
++void MarmotSolidModelUpdates::smallStrainUpdate( localIndex const k,
++                                                 localIndex const q,
++                                                 real64 const & timeIncrement,
++                                                 real64 const ( &strainIncrement )[6],
++                                                 real64 ( &stress )[6],
++                                                 DiscretizationOps & stiffness ) const
++{
++  real64 stiffnessArray[6][6];
++  smallStrainUpdate( k, q, timeIncrement, strainIncrement, stress, stiffnessArray );
++  for( integer i = 0; i < 6; ++i )
++  {
++    for( integer j = 0; j < 6; ++j )
++    {
++      stiffness.m_c[i][j] = stiffnessArray[i][j];
++    }
++  }
++}
++
++
++void MarmotSolidModelUpdates::smallStrainUpdate_StressOnly( localIndex const k,
++                                                            localIndex const q,
++                                                            real64 const & timeIncrement,
++                                                            real64 const ( &strainIncrement )[6],
++                                                            real64 ( &stress )[6] ) const
++{
++  real64 stiffness[6][6];
++  computePoint( timeIncrement, strainIncrement, stress, stiffness, false, k, q );
++  saveStress( k, q, stress );
++}
++
++
++void MarmotSolidModelUpdates::getElasticStiffness( localIndex const k,
++                                                   localIndex const q,
++                                                   real64 ( & stiffness )[6][6] ) const
++{
++  real64 const zeroStrain[6] = {};
++  real64 stress[6];
++  computePoint( 0.0, zeroStrain, stress, stiffness, true, k, q );
++}
++
++
++void MarmotSolidModelUpdates::getElasticStrain( localIndex const k,
++                                                localIndex const q,
++                                                real64 ( & elasticStrain )[6] ) const
++{
++  auto const span = m_material->stateLayout.getSpan( "ElasticStrain", &m_stateNew[k][q][0] );
++  GEOS_ERROR_IF( span.size() != 6,
++                 GEOS_FMT( "Marmot material: ElasticStrain has {} component(s), "
++                           "6 expected", span.size() ) );
++  for( integer i = 0; i < 6; ++i )
++  {
++    elasticStrain[i] = span[i];
++  }
++}
++
++
++void MarmotSolidModelUpdates::saveConvergedState( localIndex const k,
++                                                  localIndex const q ) const
++{
++  SolidBaseUpdates::saveConvergedState( k, q );
++  for( integer i = 0; i < m_stateSize; ++i )
++  {
++    m_stateOld[k][q][i] = m_stateNew[k][q][i];
++  }
++}
++
++
++MarmotSolidModel::MarmotSolidModel( string const & name, Group * const parent ):
++  SolidBase( name, parent )
++{
++  registerWrapper( viewKeyStruct::modelString(), &m_model ).
++    setInputFlag( InputFlags::REQUIRED ).
++    setDescription( "Name of the material in the Marmot registry (e.g. LinearElastic)" );
++
++  registerWrapper( viewKeyStruct::materialPropertiesString(), &m_materialPropertiesString ).
++    setInputFlag( InputFlags::REQUIRED ).
++    setDescription( "Comma-separated numeric material properties, in the order "
++                    "the Marmot material expects" );
++
++  registerWrapper( viewKeyStruct::characteristicLengthString(), &m_characteristicLength ).
++    setApplyDefaultValue( 1.0 ).
++    setInputFlag( InputFlags::OPTIONAL ).
++    setDescription( "Characteristic element length (softening regularisation)" );
++
++  registerWrapper( SolidBase::viewKeyStruct::defaultDensityString(), &m_defaultDensity ).
++    setApplyDefaultValue( -1 ).
++    setInputFlag( InputFlags::OPTIONAL ).
++    setDescription( "Default density" );
++
++  registerWrapper( "marmotInternalState", &m_stateNew ).
++    setDescription( "Internal state variables of the Marmot material" );
++  registerWrapper( "marmotInternalStateOld", &m_stateOld ).
++    setDescription( "Converged internal state of the Marmot material" );
++}
++
++
++void MarmotSolidModel::postInputInitialization()
++{
++  SolidBase::postInputInitialization();
++
++  ensureMarmotMaterialsRegistered();
++
++  // numeric property list
++  m_materialProperties.clear();
++  {
++    std::stringstream stream( m_materialPropertiesString );
++    std::string token;
++    while( std::getline( stream, token, ',' ) )
++    {
++      if( token.find_first_not_of( " \t" ) == string::npos )
++      {
++        continue;
++      }
++      m_materialProperties.push_back( std::stod( token ) );
++    }
++  }
++
++  Marmot::Materials::MaterialHypoElastic * material =
++    Marmot::Registry::MaterialHypoElasticFactory::createMaterial(
++      m_model, m_materialProperties.data(),
++      static_cast< int >( m_materialProperties.size() ), 0 );
++  GEOS_ERROR_IF( material == nullptr,
++                 GEOS_FMT( "Marmot: cannot create material '{}' (supported: "
++                           "LinearElastic). Check the materialProperties count.",
++                           m_model ),
++                 getDataContext() );
++  m_material.reset( material );
++
++  m_stateSize = static_cast< integer >( m_material->stateLayout.totalSize() );
++  GEOS_ERROR_IF( m_stateSize > MarmotSolidModelUpdates::maxStateSize,
++                 GEOS_FMT( "Marmot material '{}': {} state scalars, the adapter "
++                           "supports at most {}", m_model, m_stateSize,
++                           MarmotSolidModelUpdates::maxStateSize ),
++                 getDataContext() );
++
++  GEOS_LOG_RANK_0( GEOS_FMT( "Marmot model '{}': material '{}' created "
++                             "({} properties, {} state scalars)",
++                             getName(), m_model, m_materialProperties.size(),
++                             m_stateSize ) );
++}
++
++
++void MarmotSolidModel::allocateConstitutiveData( Group & parent,
++                                                 localIndex const numPts )
++{
++  m_stateNew.resize( 0, numPts, m_stateSize );
++  m_stateOld.resize( 0, numPts, m_stateSize );
++  SolidBase::allocateConstitutiveData( parent, numPts );
++
++  // zero the state and let the material initialise it (Marmot's default
++  // initializer zeroes, materials may override it)
++  for( localIndex k = 0; k < numElem(); ++k )
++  {
++    for( localIndex q = 0; q < numQuad(); ++q )
++    {
++      for( integer i = 0; i < m_stateSize; ++i )
++      {
++        m_stateNew[k][q][i] = 0.0;
++      }
++      m_material->initializeYourself( &m_stateNew[k][q][0], m_stateSize );
++    }
++  }
++  for( localIndex k = 0; k < numElem(); ++k )
++  {
++    for( localIndex q = 0; q < numQuad(); ++q )
++    {
++      for( integer i = 0; i < m_stateSize; ++i )
++      {
++        m_stateOld[k][q][i] = m_stateNew[k][q][i];
++      }
++    }
++  }
++}
++
++
++void MarmotSolidModel::saveConvergedState() const
++{
++  SolidBase::saveConvergedState();
++  for( localIndex k = 0; k < numElem(); ++k )
++  {
++    for( localIndex q = 0; q < numQuad(); ++q )
++    {
++      for( integer i = 0; i < m_stateSize; ++i )
++      {
++        m_stateOld[k][q][i] = m_stateNew[k][q][i];
++      }
++    }
++  }
++}
++
++
++MarmotSolidModel::KernelWrapper MarmotSolidModel::createKernelUpdates() const
++{
++  return KernelWrapper( m_material,
++                        m_stateSize,
++                        m_characteristicLength,
++                        m_stateOld,
++                        m_stateNew,
++                        m_thermalExpansionCoefficient,
++                        m_newStress,
++                        m_oldStress,
++                        m_disableInelasticity );
++}
++
++
++REGISTER_CATALOG_ENTRY( ConstitutiveBase, MarmotSolidModel, string const &, Group * const )
++}
++} /* namespace geos */
+\ No newline at end of file
+diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp
+new file mode 100644
+index 0000000000..d9fbb097d4
+--- /dev/null
++++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp
+@@ -0,0 +1,195 @@
++/*
++ * ------------------------------------------------------------------------------------------------------------
++ * SPDX-License-Identifier: LGPL-2.1-only
++ *
++ * Copyright (c) 2016-2024 Lawrence Livermore National Security LLC
++ * Copyright (c) 2018-2024 TotalEnergies
++ * Copyright (c) 2018-2024 The Board of Trustees of the Leland Stanford Junior University
++ * Copyright (c) 2023-2024 Chevron
++ * Copyright (c) 2019-     GEOS/GEOSX Contributors
++ * All rights reserved
++ *
++ * See top level LICENSE, COPYRIGHT, CONTRIBUTORS, NOTICE, and ACKNOWLEDGEMENTS files for details.
++ * ------------------------------------------------------------------------------------------------------------
++ */
++
++/**
++ * @file MarmotSolidModel.hpp
++ *
++ * External constitutive models from the Marmot library
++ * (https://github.com/MAteRialMOdelingToolbox/Marmot), the C++ material
++ * library complementing MFront/MGIS.
++ *
++ * Marmot materials are C++ classes driven pointwise: the model creates one
++ * material instance from the registry by name, and the kernel calls its
++ * `computeStress()` for the current state and strain increment.  Only the
++ * *hypoelastic* (small-strain) family is wired here, matching the small-strain
++ * update interface of GEOS; the automatic-differentiation materials are
++ * excluded because they need a specific Eigen version (see
++ * docs/STAGE1_VERIFICATION.md §7.6).
++ *
++ * Deck contract:
++ *
++ *   <Marmot name="rock"
++ *           model="LinearElastic"
++ *           materialProperties="1.0e10,0.2" />
++ *
++ * (Marmot takes a flat numeric array; the order is the material's.)
++ */
++
++#ifndef GEOS_CONSTITUTIVE_SOLID_MARMOTSOLIDMODEL_HPP_
++#define GEOS_CONSTITUTIVE_SOLID_MARMOTSOLIDMODEL_HPP_
++
++#include "SolidBase.hpp"
++#include "SolidModelDiscretizationOpsFullyAnisotropic.hpp"
++#include "LvArray/src/tensorOps.hpp"
++
++#include <Marmot/MarmotMaterialHypoElastic.h>
++#include <Marmot/MarmotTypedefs.h>
++
++#include <memory>
++#include <string>
++#include <vector>
++
++namespace geos
++{
++namespace constitutive
++{
++
++class MarmotSolidModelUpdates : public SolidBaseUpdates
++{
++public:
++
++  /// Maximum number of internal-state scalars stored per point.
++  static constexpr integer maxStateSize = 256;
++
++  MarmotSolidModelUpdates( std::shared_ptr< Marmot::Materials::MaterialHypoElastic > const & material,
++                           integer const stateSize,
++                           real64 const characteristicLength,
++                           arrayView3d< real64 > const & stateOld,
++                           arrayView3d< real64 > const & stateNew,
++                           arrayView1d< real64 const > const & thermalExpansionCoefficient,
++                           arrayView3d< real64, solid::STRESS_USD > const & newStress,
++                           arrayView3d< real64, solid::STRESS_USD > const & oldStress,
++                           bool const disableInelasticity );
++
++  MarmotSolidModelUpdates() = delete;
++  MarmotSolidModelUpdates( MarmotSolidModelUpdates const & ) = default;
++  MarmotSolidModelUpdates( MarmotSolidModelUpdates && ) = default;
++  MarmotSolidModelUpdates & operator=( MarmotSolidModelUpdates const & ) = delete;
++  MarmotSolidModelUpdates & operator=( MarmotSolidModelUpdates && ) = delete;
++
++  /// A generic 6x6 tangent.
++  using DiscretizationOps = SolidModelDiscretizationOpsFullyAnisotropic;
++
++  using SolidBaseUpdates::saveConvergedState;
++
++  GEOS_HOST_DEVICE
++  void smallStrainUpdate( localIndex const k,
++                          localIndex const q,
++                          real64 const & timeIncrement,
++                          real64 const ( &strainIncrement )[6],
++                          real64 ( &stress )[6],
++                          real64 ( &stiffness )[6][6] ) const;
++
++  GEOS_HOST_DEVICE
++  virtual void smallStrainUpdate( localIndex const k,
++                                  localIndex const q,
++                                  real64 const & timeIncrement,
++                                  real64 const ( &strainIncrement )[6],
++                                  real64 ( &stress )[6],
++                                  DiscretizationOps & stiffness ) const;
++
++  GEOS_HOST_DEVICE
++  virtual void smallStrainUpdate_StressOnly( localIndex const k,
++                                             localIndex const q,
++                                             real64 const & timeIncrement,
++                                             real64 const ( &strainIncrement )[6],
++                                             real64 ( &stress )[6] ) const override final;
++
++  GEOS_HOST_DEVICE
++  virtual void getElasticStiffness( localIndex const k,
++                                    localIndex const q,
++                                    real64 ( & stiffness )[6][6] ) const override final;
++
++  GEOS_HOST_DEVICE
++  virtual void getElasticStrain( localIndex const k,
++                                 localIndex const q,
++                                 real64 ( & elasticStrain )[6] ) const override final;
++
++  GEOS_HOST_DEVICE
++  virtual void saveConvergedState( localIndex const k,
++                                   localIndex const q ) const override final;
++
++private:
++
++  GEOS_HOST_DEVICE
++  void computePoint( real64 const dt,
++                     real64 const ( &strainInc )[6],
++                     real64 ( &stress )[6],
++                     real64 ( &stiffness )[6][6],
++                     bool const wantTangent,
++                     localIndex const k,
++                     localIndex const q ) const;
++
++  std::shared_ptr< Marmot::Materials::MaterialHypoElastic > m_material;
++  integer m_stateSize;
++  real64 m_characteristicLength;
++  arrayView3d< real64 > const m_stateOld;
++  arrayView3d< real64 > const m_stateNew;
++};
++
++
++class MarmotSolidModel : public SolidBase
++{
++public:
++
++  using KernelWrapper = MarmotSolidModelUpdates;
++
++  MarmotSolidModel( string const & name, Group * const parent );
++
++  static std::string catalogName() { return "Marmot"; }
++  virtual string getCatalogName() const override { return catalogName(); }
++
++  struct viewKeyStruct : public SolidBase::viewKeyStruct
++  {
++    static constexpr char const * modelString() { return "model"; }
++    static constexpr char const * materialPropertiesString() { return "materialProperties"; }
++    static constexpr char const * characteristicLengthString() { return "characteristicLength"; }
++  };
++
++  virtual void postInputInitialization() override;
++  virtual void allocateConstitutiveData( dataRepository::Group & parent,
++                                         localIndex const numPts ) override;
++  virtual void saveConvergedState() const override;
++
++  KernelWrapper createKernelUpdates() const;
++
++  integer stateSize() const { return m_stateSize; }
++
++protected:
++
++  /// Material name in the Marmot registry (e.g. "LinearElastic").
++  string m_model;
++  /// Comma-separated numeric material properties.
++  string m_materialPropertiesString;
++  /// Characteristic element length (softening regularisation).
++  real64 m_characteristicLength = 1.0;
++  /// Default density.
++  real64 m_defaultDensity = 0;
++
++  /// The Marmot material instance.
++  std::shared_ptr< Marmot::Materials::MaterialHypoElastic > m_material;
++  /// Internally-owned copy of the properties (Marmot keeps the pointer).
++  std::vector< real64 > m_materialProperties;
++  /// Number of state scalars.
++  integer m_stateSize = 0;
++  /// Internal state, previous / current.
++  array3d< real64 > m_stateOld;
++  array3d< real64 > m_stateNew;
++};
++
++} /* namespace constitutive */
++} /* namespace geos */
++
++#endif /* GEOS_CONSTITUTIVE_SOLID_MARMOTSOLIDMODEL_HPP_ */
+\ No newline at end of file
 diff --git a/src/coreComponents/constitutiveDrivers/CMakeLists.txt b/src/coreComponents/constitutiveDrivers/CMakeLists.txt
-index 883a7c0014..a71e37a474 100644
+index 883a7c0014..fb1e07cbde 100644
 --- a/src/coreComponents/constitutiveDrivers/CMakeLists.txt
 +++ b/src/coreComponents/constitutiveDrivers/CMakeLists.txt
-@@ -73,3 +73,11 @@ blt_add_library( NAME       constitutiveDrivers
+@@ -73,3 +73,19 @@ blt_add_library( NAME       constitutiveDrivers
  
  target_include_directories( constitutiveDrivers PUBLIC ${CMAKE_SOURCE_DIR}/coreComponents )
  install( TARGETS constitutiveDrivers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
 +
-+# TriaxialDriver downcasts through ConstitutivePassThru<SolidBase>, which
-+# includes the MFront/MGIS model when ENABLE_MFRONT is ON; the MGIS headers
-+# need C++20, so this one file is compiled as C++20.
-+if( ENABLE_MFRONT )
++# External constitutive models (MFront/MGIS, Marmot): this file downcasts
++# through ConstitutivePassThru, which includes their headers when enabled;
++# both header sets need C++20.
++if( ENABLE_MFRONT OR ENABLE_MARMOT )
++  set( _geos_external_model_defs "" )
++  if( ENABLE_MFRONT )
++    list( APPEND _geos_external_model_defs GEOS_ENABLE_MFRONT )
++  endif()
++  if( ENABLE_MARMOT )
++    list( APPEND _geos_external_model_defs GEOS_ENABLE_MARMOT )
++  endif()
 +  set_source_files_properties( solid/TriaxialDriver.cpp
-+                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON )
++                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
++                                          COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
 +endif()
 diff --git a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-index c6f9a5b003..2be99e9431 100644
+index c6f9a5b003..bc84e75697 100644
 --- a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
 +++ b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-@@ -116,3 +116,11 @@ install( TARGETS solidMechanicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFI
+@@ -116,3 +116,19 @@ install( TARGETS solidMechanicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFI
  if( externalComponentDeps )
    target_include_directories( solidMechanicsSolvers PUBLIC ${CMAKE_SOURCE_DIR}/externalComponents )
  endif()
 +
-+# SolidMechanicsLagrangianFEM downcasts through ConstitutivePassThru<SolidBase>,
-+# which includes the MFront/MGIS model when ENABLE_MFRONT is ON; the MGIS
-+# headers need C++20, so this file is compiled as C++20.
-+if( ENABLE_MFRONT )
++# External constitutive models (MFront/MGIS, Marmot): this file downcasts
++# through ConstitutivePassThru, which includes their headers when enabled;
++# both header sets need C++20.
++if( ENABLE_MFRONT OR ENABLE_MARMOT )
++  set( _geos_external_model_defs "" )
++  if( ENABLE_MFRONT )
++    list( APPEND _geos_external_model_defs GEOS_ENABLE_MFRONT )
++  endif()
++  if( ENABLE_MARMOT )
++    list( APPEND _geos_external_model_defs GEOS_ENABLE_MARMOT )
++  endif()
 +  set_source_files_properties( SolidMechanicsLagrangianFEM.cpp
-+                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON )
++                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
++                                          COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
 +endif()

@@ -128,21 +128,39 @@ class BehaviourLibraryLocatorTests(unittest.TestCase):
 class GeosSnippetTests(unittest.TestCase):
     def test_snippet_is_valid_xml_and_carries_attributes(self):
         xml = MAT.geos_solid_snippet("HoekBrownC2", "lib/libHoekBrownC2.so",
-                                     {"YoungModulus": "1e10"},
+                                     {"YoungModulus": "1e10",
+                                      "PoissonRatio": "0.2"},
                                      material_name="rock_hb")
         frag = ET.fromstring(xml)
         self.assertEqual(frag.tag, "MFront")
         self.assertEqual(frag.get("behaviour"), "HoekBrownC2")
         self.assertEqual(frag.get("library"), "lib/libHoekBrownC2.so")
         self.assertEqual(frag.get("name"), "rock_hb")
-        prop = frag.find("MaterialProperties/MaterialProperty")
-        self.assertIsNotNone(prop)
-        self.assertEqual(prop.get("name"), "YoungModulus")
+        # GEOS-idiomatic attributes, semicolon-separated property list
+        self.assertEqual(frag.get("materialProperties"),
+                         "YoungModulus:1e10;PoissonRatio:0.2")
+
+    def test_snippet_matches_the_geos_adapter_contract(self):
+        """The XML the panel generates must be what MFrontSolidModel.cpp reads:
+        <MFront name library behaviour materialProperties="Name:value;..."/>"""
+        xml = MAT.geos_solid_snippet("B", "/opt/lib/libB.so", {})
+        self.assertIn("<MFront", xml)
+        self.assertNotIn("<MaterialProperties>", xml)
+        self.assertIn('name="mfront_B"', xml)
 
     def test_default_material_name_derived_from_behaviour(self):
         frag = ET.fromstring(
             MAT.geos_solid_snippet("MyModel", "libMyModel.so"))
         self.assertEqual(frag.get("name"), "mfront_MyModel")
+
+    def test_marmot_snippet_contract(self):
+        xml = MAT.marmot_solid_snippet("LinearElastic", [1.0e10, 0.2],
+                                       material_name="rock")
+        frag = ET.fromstring(xml)
+        self.assertEqual(frag.tag, "Marmot")
+        self.assertEqual(frag.get("name"), "rock")
+        self.assertEqual(frag.get("model"), "LinearElastic")
+        self.assertEqual(frag.get("materialProperties"), "10000000000.0,0.2")
 
 
 class InjectTests(unittest.TestCase):

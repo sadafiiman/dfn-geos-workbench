@@ -789,18 +789,37 @@ def geos_solid_snippet(behaviour: str, library: str,
     name = material_name or f"mfront_{behaviour}"
     props = ""
     if properties:
-        rows = "\n".join(
-            f'    <MaterialProperty name="{k}" value="{v}"/>'
-            for k, v in properties.items())
-        props = f"\n  <MaterialProperties>\n{rows}\n  </MaterialProperties>"
-    return f"""  <!-- External constitutive model (MFront/MGIS) — requires a
-       GEOS build with the external-material solid model interface
-       (Task-2 Stage 2). Until then GEOS will reject this block; use the
-       MTest deck to verify the behaviour itself. -->
+        # GEOS reads constitutive parameters as XML attributes; the adapter
+        # takes the arbitrary behaviour properties as one semicolon-separated
+        # list "Name:value;Name:value;..." (see MFrontSolidModel.cpp).
+        joined = ";".join(f"{k}:{v}" for k, v in properties.items())
+        props = f'\n          materialProperties="{joined}"'
+    return f"""  <!-- External constitutive model (MFront/MGIS). Requires the GEOS
+       build with the MFront external-model interface
+       (ENABLE_MFRONT=ON, the dfn-geos-mat image). Behaviour libraries are
+       loaded from `library` at runtime. -->
   <MFront name="{name}"
-    library="{library}"
-    behaviour="{behaviour}">{props}
-  </MFront>"""
+          library="{library}"
+          behaviour="{behaviour}"{props}/>"""
+
+
+def marmot_solid_snippet(model: str, properties, material_name: str = "") -> str:
+    """The GEOS `<Constitutive>` entry for a Marmot material.
+
+    Requires the GEOS build with the Marmot external-model interface
+    (`ENABLE_MARMOT=ON`, the dfn-geos-mat image built with Marmot).  Marmot
+    takes a flat numeric property array, so the values are comma-separated
+    in the order the material expects.
+    """
+    name = material_name or f"marmot_{model}"
+    props = ""
+    if properties:
+        joined = ",".join(str(v) for v in properties)
+        props = f'\n          materialProperties="{joined}"'
+    return f"""  <!-- External constitutive model (Marmot). Requires the GEOS build
+       with ENABLE_MARMOT (dfn-geos-mat image built with Marmot). -->
+  <Marmot name="{name}"
+          model="{model}"{props}/>"""
 
 
 def inject_solid_model(deck_text: str, snippet: str) -> str:
