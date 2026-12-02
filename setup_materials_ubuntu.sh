@@ -185,7 +185,11 @@ else
   warn "TBB not found — configuring MGIS with -Denable-parallel-stl-algorithms=OFF"
 fi
 MGIS_BUILD="${WORK}/mgis-build"
-cmake -S "${MGIS_SRC}" -B "${MGIS_BUILD}" \
+# TFELHOME in the environment makes MGIS skip `tfel-config --include-path`;
+# with TFEL_APPEND_VERSION that drops the versioned include directory
+# (MFront/MFrontDatabase.hxx). Unset it for configure; PATH + TFEL_DIR
+# carry the information instead.
+env -u TFELHOME cmake -S "${MGIS_SRC}" -B "${MGIS_BUILD}" \
   ${POLICY} \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
@@ -214,7 +218,7 @@ if [ "${WITH_GALLERY}" = "1" ]; then
   [ -d "${GAL_SRC}" ] || git clone --depth 1 \
       https://github.com/thelfer/MFrontGallery.git "${GAL_SRC}"
   GAL_BUILD="${WORK}/gallery-build"
-  cmake -S "${GAL_SRC}" -B "${GAL_BUILD}" \
+  env -u TFELHOME cmake -S "${GAL_SRC}" -B "${GAL_BUILD}" \
     ${POLICY} \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
