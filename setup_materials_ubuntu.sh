@@ -164,6 +164,23 @@ MFRONT="$(command -v mfront || ls "${PREFIX}"/bin/mfront-* 2>/dev/null | head -1
 MTEST="$(command -v mtest || ls "${PREFIX}"/bin/mtest-* 2>/dev/null | head -1 || true)"
 TFEL_VER="$("${MFRONT}" --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
 record "TFEL:      ${MFRONT} — version ${TFEL_VER:-unknown}"
+# With TFEL_APPEND_VERSION=ON only versioned executables exist
+# (mfront-5.1.0, tfel-config-5.1.0, ...).  MGIS and MFrontGallery look for
+# the *unversioned* names on PATH (find_program(mfront tfel-config ...)),
+# so provide plain-name compatibility symlinks in the prefix, plus the
+# unversioned share/tfel directory some build files assume.
+for tool in mfront mtest tfel-config tfel-check mfront-query mfront-doc \
+            mfm mfm-test-generator; do
+  if [ ! -e "${PREFIX}/bin/${tool}" ]; then
+    target="$(ls "${PREFIX}/bin/${tool}"-* 2>/dev/null | head -1 || true)"
+    [ -n "${target}" ] && ln -sf "$(basename "${target}")" "${PREFIX}/bin/${tool}"
+  fi
+done
+if [ ! -e "${PREFIX}/share/tfel" ]; then
+  tfeldir="$(ls -d "${PREFIX}"/share/tfel-* 2>/dev/null | head -1 || true)"
+  [ -n "${tfeldir}" ] && ln -sfn "$(basename "${tfeldir}")" "${PREFIX}/share/tfel"
+fi
+record "TFEL:      compatibility symlinks created (mfront, tfel-config, mtest, ...)"
 # MGIS' FindTFEL assumes the non-versioned share/tfel/cmake directory; with
 # TFEL_APPEND_VERSION the configs live in share/tfel-<ver>/cmake, so point it
 # there explicitly (otherwise find_package(TFELTests) fails).
