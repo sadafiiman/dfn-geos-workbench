@@ -1,0 +1,75 @@
+# =============================================================================
+# dfn–GEOS Workbench — material libraries on Windows (Task 2, Stage 1)
+#
+# TFEL/MFront + MGIS + the Hoek–Brown behaviour are installed inside WSL2
+# with the Ubuntu script (the recommended route, like GEOS itself — see
+# docs/INSTALL_windows.md). The panel then runs either natively on Windows
+# or inside WSL2 and talks to the toolchain through the WSL binaries.
+#
+# Native MSVC builds are possible but heavier:
+#   * TFEL 5.x requires Visual Studio 2022 (C++20),
+#     https://thelfer.github.io/tfel/web/install-windows-VisualStudio.html
+#   * Marmot builds as a DLL with MSVC (Release),
+#     https://materialmodelingtoolbox.github.io/Marmot/ (installation page)
+#   * MGIS builds with MSVC against those two.
+#   See docs/MATERIAL_LIBRARIES.md for the full manual walk-through.
+#
+# Usage (PowerShell):
+#   powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1
+#   powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -WithMarmot
+#   powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -WslDistro Ubuntu-22.04
+# =============================================================================
+param(
+    [string]$WslDistro = "Ubuntu",
+    [string]$ExtraArgs = "",
+    [switch]$WithMarmot
+)
+
+$ErrorActionPreference = "Stop"
+
+function Info($msg)  { Write-Host "==> $msg" -ForegroundColor Cyan }
+function Warn($msg)  { Write-Host "[warn] $msg" -ForegroundColor Yellow }
+function Fail($msg)  { Write-Host "[fail] $msg" -ForegroundColor Red; exit 1 }
+
+# --- locate the workbench -----------------------------------------------------
+$repo = Split-Path -Parent $MyInvocation.MyCommand.Path
+Info "workbench: $repo"
+
+# --- check WSL ----------------------------------------------------------------
+$wslOk = $false
+try {
+    $list = & wsl.exe -l -q 2>$null | Out-String
+    # wsl.exe emits UTF-16; strip null bytes so the -match works on PS 5.1
+    $list = ($list -replace "\x00", "")
+    $wslOk = ($list -split "\r?\n" | ForEach-Object { $_.Trim() }) -contains $WslDistro
+} catch { $wslOk = $false }
+if (-not $wslOk) {
+    Warn "WSL distro '$WslDistro' not found."
+    Info "install it once with:   wsl --install -d $WslDistro"
+    Fail "no WSL2 distro — that is the recommended host for the material toolchain"
+}
+
+# --- translate the repo path into the WSL namespace ---------------------------
+$winPath = $repo -replace '\\', '\\'
+$wslPath = (& wsl.exe -d $WslDistro wslpath -a "$repo") | Out-String
+$wslPath = ($wslPath -replace "\x00", "").Trim()
+if (-not $wslPath) { Fail "could not translate '$repo' into a WSL path" }
+Info "WSL path: $wslPath"
+
+# --- run the Ubuntu script inside WSL -----------------------------------------
+$flags = $ExtraArgs
+if ($WithMarmot) { $flags = "$flags --with-marmot" }
+
+Info "running setup_materials_ubuntu.sh inside WSL ($WslDistro)"
+& wsl.exe -d $WslDistro -- bash -lc "cd '$wslPath' && bash setup_materials_ubuntu.sh $flags"
+if ($LASTEXITCODE -ne 0) { Fail "the Ubuntu setup script failed inside WSL (exit $LASTEXITCODE)" }
+
+Info "done. The toolchain lives inside the WSL filesystem:"
+Write-Host "    wsl -d $WslDistro" 
+Write-Host "    mfront --version"
+Write-Host ""
+Write-Host "Panel tip: run the panel inside the same WSL distro so the"
+Write-Host "autodetected mfront/mtest binaries are on PATH:"
+Write-Host "    wsl -d $WslDistro -- bash -lc 'cd $wslPath && python3 run_panel.py --port 8765'"
+Write-Host ""
+Write-Host "Native MSVC builds (TFEL needs VS2022): see docs/MATERIAL_LIBRARIES.md."
