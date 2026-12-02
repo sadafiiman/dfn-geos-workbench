@@ -1,0 +1,42 @@
+name: materials-image
+
+# Builds and smoke-tests the material-toolchain image (docker/materials.Dockerfile).
+#
+# Kept off the per-PR path on purpose: the TFEL/MFront build takes 40-60
+# minutes, which would block contributors.  Run it manually when the
+# Dockerfile or setup_materials_ubuntu.sh changes — see CONTRIBUTING-style
+# note in docs/MATERIAL_LIBRARIES.md §5.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"          # weekly, Monday 04:00 UTC
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build dfn-materials:1.0
+        run: docker build -f docker/materials.Dockerfile -t dfn-materials:1.0 .
+
+      - name: Smoke-test the toolchain in the image
+        run: |
+          docker run --rm dfn-materials:1.0 mfront --version
+          docker run --rm dfn-materials:1.0 bash -lc \
+            "mtest --version >/dev/null \
+             && python3 -c 'import mgis; print(\"MGIS python bindings OK\")' \
+             && ls -l /opt/materials/hoek_brown/libHoekBrownC2.so"
+
+      - name: Run the Hoek–Brown verification inside the image (OGS benchmark load)
+        run: |
+          docker run --rm dfn-materials:1.0 bash -lc \
+            "cd /opt/materials/hoek_brown && mtest verify_hydrostatic.mtest | tail -5" \
+            | tee /tmp/hoekbrown.log
+          grep -q "SUCCESS" /tmp/hoekbrown.log
+
+      - name: Exercise the panel's docker backend against the image
+        run: |
+          docker run --rm -v "$PWD/materials:/work" -w /work dfn-materials:1.0 \
+            bash -lc "mfront --version && echo 'mounted /work OK'"
