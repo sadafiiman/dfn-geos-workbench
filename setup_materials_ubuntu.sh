@@ -29,6 +29,8 @@
 #   --python PATH     python for the MGIS bindings (default: /usr/bin/python3)
 #   --apt             install apt prerequisites first (needs sudo)
 #   --with-marmot     also build Marmot (Eigen >= 5 + Fastor)
+#   --docker          build the portable dfn-materials image instead of
+#                     installing on this host (the Windows route; needs docker)
 #   --skip-gallery    do not build MFrontGallery
 #   --skip-hoekbrown  do not fetch/compile/verify Hoek–Brown
 #   -h, --help        this help
@@ -54,6 +56,7 @@ WITH_MARMOT=0
 WITH_APT=0
 WITH_GALLERY=1
 WITH_HOEKBROWN=1
+WITH_DOCKER=0
 # CMake >= 4 removed compatibility with < 3.5 minimums; harmless on 3.x.
 POLICY="-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 
@@ -68,6 +71,7 @@ while [ $# -gt 0 ]; do
     --python)         PYTHON="$2"; shift 2 ;;
     --with-marmot)    WITH_MARMOT=1; shift ;;
     --apt)            WITH_APT=1; shift ;;
+    --docker)         WITH_DOCKER=1; shift ;;
     --skip-gallery)   WITH_GALLERY=0; shift ;;
     --skip-hoekbrown) WITH_HOEKBROWN=0; shift ;;
     -h|--help)        usage ;;
@@ -76,6 +80,16 @@ while [ $# -gt 0 ]; do
 done
 [ -n "${TFEL_JOBS}" ] || TFEL_JOBS=3
 [ -n "${PYTHON}" ] || { echo "no python3 found — pass --python PATH"; exit 2; }
+
+# --docker builds the portable image instead of touching this host — the
+# route Windows always uses (Docker Desktop), and the recommended one when
+# you would rather not install the C++ toolchain locally.
+if [ "${WITH_DOCKER}" = "1" ]; then
+  BASH_BIN="$(command -v bash)"
+  printf '\033[1;34m==> building the dfn-materials image (docker)\033[0m\n'
+  exec "${BASH_BIN}" "${HERE}/docker/build_materials_image.sh" \
+      "${DOCKER_TAG:-dfn-materials:1.0}"
+fi
 
 say()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*"; }

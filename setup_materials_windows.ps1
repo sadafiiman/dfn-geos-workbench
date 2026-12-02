@@ -30,7 +30,10 @@ param(
     [string]$ExtraArgs = "",
     [switch]$WithMarmot,
     [switch]$NoApt,
-    [switch]$Verify
+    [switch]$Verify,
+    # Build the dfn-materials:1.0 docker image instead of installing inside
+    # WSL2 — this is the Windows route (Docker Desktop), like dfnWorks/GEOS.
+    [switch]$WithMaterials
 )
 
 $ErrorActionPreference = "Stop"
@@ -42,6 +45,44 @@ function Fail($msg)  { Write-Host "[fail] $msg" -ForegroundColor Red; exit 1 }
 # --- locate the workbench -----------------------------------------------------
 $repo = Split-Path -Parent $MyInvocation.MyCommand.Path
 Info "workbench: $repo"
+
+# --- docker route (the default way to run the toolchain on Windows) -----------
+# Docker Desktop with Linux containers: no WSL distro, no C++ toolchain on
+# the host.  The panel detects the image automatically.
+if ($WithMaterials) {
+    Info "building the dfn-materials:1.0 image (Docker Desktop)"
+    $repoPath = (Resolve-Path $repo).Path
+    $dockerfile = Join-Path $repoPath "docker\materials.Dockerfile"
+    if (-not (Test-Path $dockerfile)) { Fail "docker\materials.Dockerfile not found in $repo" }
+
+    Push-Location $repoPath
+    try {
+        & docker build -f $dockerfile -t dfn-materials:1.0 .
+        if ($LASTEXITCODE -ne 0) {
+            Warn "docker build failed — retrying with the legacy builder (BuildKit disabled)"
+            $env:DOCKER_BUILDKIT = "0"
+            & docker build -f $dockerfile -t dfn-materials:1.0 .
+        }
+        if ($LASTEXITCODE -ne 0) {
+            Warn "if your environment cannot run 'docker build' (restricted/sandboxed Docker),"
+            Warn "build the image from Linux/WSL instead:"
+            Warn "    bash docker/build_materials_image.sh"
+            Fail "could not build dfn-materials:1.0"
+        }
+    } finally { Pop-Location }
+
+    Info "smoke-testing the image"
+    & docker run --rm dfn-materials:1.0 mfront --version
+    if ($LASTEXITCODE -ne 0) { Fail "the image built but did not run — check Docker Desktop" }
+
+    Info "dfn-materials:1.0 is ready — the panel detects it automatically"
+    Info "start the panel and open the Materials page (settings: backend 'auto' or 'docker')"
+    return
+}
+
+if ($WithMarmot -or $Verify) {
+    # those switches belong to the WSL/Ubuntu script; keep going below
+}
 
 # --- check WSL ----------------------------------------------------------------
 $wslOk = $false
