@@ -400,6 +400,22 @@ pass). The toolchain, source dependencies (Eigen 5.0.1-dev, Fastor 0.6.4)
 and build recipe are in §3.7; the conda package is the supported
 alternative on this ARM host.
 
+## 7.7 Windows
+
+The recorded run above is on Ubuntu (aarch64). Windows is supported with the
+same toolchain through **WSL2**, and the *panel-side* code is covered by CI
+on windows-latest:
+
+| Item | Status |
+|---|---|
+| `setup_materials_windows.ps1` (WSL2 wrapper: `--apt`, `--with-marmot`, `-Verify`) | written; runs the same Linux script/procedure recorded here |
+| Panel material code on Windows (compile check + all test modules, incl. `tests/test_materials.py`) | `.github/workflows/tests.yml` — `runs-on: windows-latest` |
+| Windows naming/layout in `panel/materials.py` (`mfront-5.1.0.exe`, `*.dll` behaviours, `Marmot*.dll`, `<prefix>\Lib\site-packages`, PATH-based DLL resolution) | unit-tested (platform-neutral tests, exercised on both CI OSes) |
+| Native MSVC toolchain (TFEL 5 + VS2022, Marmot DLL, MGIS) | documented only (`docs/MATERIAL_LIBRARIES.md` §5) — not automated |
+
+A native Windows toolchain cannot be exercised on the Linux reference host,
+so it is deliberately marked *documented, not verified* rather than claimed.
+
 ## 8. What Stage 1 does *not* include
 
 Loading the behaviours **inside GEOS** (Stages 2–3: GEOS–MGIS and

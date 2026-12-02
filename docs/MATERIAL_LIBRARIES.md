@@ -162,6 +162,19 @@ against them:
 Keep the panel's *GEOS* configuration as documented in
 `docs/INSTALL_windows.md` — the material stack does not change it.
 
+**What is verified where** (so you know what to expect):
+
+| Piece | Windows status |
+|---|---|
+| The panel's material code (detection, compilation, MGIS introspection, deck/MTest generation) | **CI-tested on `windows-latest`** — `.github/workflows/tests.yml` runs `tests/run_all.py` on Windows *and* Ubuntu |
+| Windows naming/layout handling in `panel/materials.py` | unit-tested: `mfront-5.1.0.exe`, `*.dll` behaviour libraries, `Marmot*.dll`, `<prefix>\Lib\site-packages`, PATH-based DLL resolution |
+| Installing TFEL/MGIS/Gallery/Marmot + compiling behaviours | **WSL2 route** (`setup_materials_windows.ps1`) — same Linux commands as Ubuntu, run inside the distro |
+| Native MSVC TFEL/MGIS/Marmot builds | documented, not automated: TFEL's VS2022 guide, Marmot's MSVC DLL build, then point *Settings → MFront executable* at `mfront.exe` |
+| MTest / mfront execution | works wherever the tools are installed — on Windows they come from the WSL or native install and the panel resolves DLLs through `PATH` |
+
+The panel itself runs natively on Windows too; only the *toolchain* is
+recommended inside WSL2 (as with GEOS).
+
 ## 6. Using the panel — the *Materials* page
 
 ![nav] Open **Materials** in the top navigation.
