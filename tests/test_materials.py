@@ -24,6 +24,11 @@ sys.path.insert(0, str(ROOT))
 
 from panel import materials as MAT  # noqa: E402
 
+# Stub executables below are POSIX shell scripts; skip those tests on
+# Windows (the CI runs this module on windows-latest too) — the Windows
+# naming/layout cases are covered by the platform-neutral tests instead.
+_POSIX = os.name != "nt"
+
 _HB_SOURCE = """// SPDX-License-Identifier: BSD-3-Clause
 @Author test;
 @DSL Implicit;
@@ -248,6 +253,28 @@ class DetectionTests(unittest.TestCase):
             finally:
                 os.environ["PATH"] = old
 
+    def test_find_mfront_accepts_windows_exe_suffix(self):
+        """Windows installs use `mfront-5.1.0.exe`; the glob must match it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            bindir = Path(tmp) / "bin"
+            bindir.mkdir()
+            (bindir / "mfront-5.1.0.exe").write_text("")
+            (bindir / "mtest-5.1.0.exe").write_text("")
+            old = os.environ.get("PATH", "")
+            try:
+                os.environ["PATH"] = str(bindir)
+                with mock.patch.object(MAT, "_candidate_prefixes",
+                                       lambda: [Path(tmp) / "missing"]), \
+                        mock.patch("panel.materials.os.access",
+                                   lambda *a, **k: True):
+                    found = MAT.find_mfront("")
+                    self.assertEqual(Path(found).name, "mfront-5.1.0.exe")
+                    self.assertEqual(Path(MAT.find_mtest(found)).name,
+                                     "mtest-5.1.0.exe")
+            finally:
+                os.environ["PATH"] = old
+
+    @unittest.skipUnless(_POSIX, "POSIX shell stub executable")
     def test_find_mfront_sees_versioned_sibling(self):
         with tempfile.TemporaryDirectory() as tmp:
             bindir = Path(tmp) / "bin"
@@ -266,6 +293,7 @@ class DetectionTests(unittest.TestCase):
             finally:
                 os.environ["PATH"] = old
 
+    @unittest.skipUnless(_POSIX, "POSIX shell stub executable")
     def test_find_mfront_scans_install_prefix_without_env(self):
         """The panel may not have sourced env.sh — the prefix still counts."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -368,6 +396,7 @@ class DetectionTests(unittest.TestCase):
             self.assertTrue(env["LD_LIBRARY_PATH"].startswith(
                 str(prefix / "lib")))
 
+    @unittest.skipUnless(_POSIX, "POSIX shell stub executable")
     def test_run_mtest_passes_and_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
             mtest = Path(tmp) / "mtest"
@@ -380,6 +409,7 @@ class DetectionTests(unittest.TestCase):
             self.assertIn("converged", res["log"])
             self.assertIn("d.mtest", res["cmd"])
 
+    @unittest.skipUnless(_POSIX, "POSIX shell stub executable")
     def test_run_mtest_reports_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             mtest = Path(tmp) / "mtest"
@@ -393,6 +423,7 @@ class DetectionTests(unittest.TestCase):
 
 
 class CompileCommandTests(unittest.TestCase):
+    @unittest.skipUnless(_POSIX, "POSIX shell stub executable")
     def test_compile_runs_generic_interface_and_finds_library(self):
         """Full round trip against a stub mfront that 'compiles' a file."""
         with tempfile.TemporaryDirectory() as tmp:
