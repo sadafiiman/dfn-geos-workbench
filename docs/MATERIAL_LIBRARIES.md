@@ -171,7 +171,12 @@ Keep the panel's *GEOS* configuration as documented in
    shows the produced library, the compiler log, and (with MGIS installed)
    the behaviour's interface: gradients, material properties, external and
    internal state variables.
-4. **GEOS deck section** — generates the `<Constitutive>` entry binding a
+4. **Behaviours in the install prefix** — lists every behaviour library
+   built into the TFEL/MGIS prefix (that is where the **MFrontGallery**
+   collection lands). *inspect* on a row loads it through MGIS and shows
+   its interface (gradients, material properties, state variables) — the
+   quickest way to check what a gallery behaviour expects.
+5. **GEOS deck section** — generates the `<Constitutive>` entry binding a
    compiled behaviour into a GEOS deck:
 
    ```xml

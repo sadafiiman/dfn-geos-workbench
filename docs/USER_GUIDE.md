@@ -153,6 +153,7 @@ The screen for the **external constitutive material libraries** (MFront/MGIS
 | **Toolchain** | live detection of TFEL/MFront (+version), MTest, the MGIS python bindings and Marmot, with install hints when something is missing |
 | **Hoek–Brown** | fetch → compile → verify-with-MTest of the OpenGeoSys `HoekBrownC2` model (BSD-3-Clause) — no OpenGeoSys install required |
 | **Compile your own behaviour** | upload or paste any `.mfront` source; the panel compiles it through the MFront *generic* interface and shows the library, the compiler log and the MGIS interface (gradients / material properties / state variables) |
+| **Behaviours in the install prefix** | every behaviour library found in the TFEL/MGIS prefix — e.g. everything built from **MFrontGallery** — with an *inspect* button that lists its MGIS interface |
 | **GEOS deck section** | generates the `<Constitutive>` entry (and an MTest deck) that binds a compiled behaviour into a GEOS deck |
 
 Everything is stored under `materials/` next to the cases. Installation of
