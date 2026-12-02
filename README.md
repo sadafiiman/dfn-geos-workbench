@@ -70,6 +70,7 @@ dfn-geos-workbench/
     ├── INSTALL_windows.md         ← deployment platform
     ├── MATERIAL_LIBRARIES.md      ← MFront/MGIS · Marmot install & usage
     ├── STAGE1_VERIFICATION.md     ← step-by-step install + verified results
+    ├── GEOS_MATERIAL_INTERFACE_PLAN.md ← Stages 2–3 + Windows plan (what's left)
     └── USER_GUIDE.md              ← panel manual
 ```
 

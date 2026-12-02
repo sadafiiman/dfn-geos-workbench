@@ -129,6 +129,12 @@ third-party behaviours (gallery/OGS) are used under their existing terms.
 
 ## 4. GEOS integration analysis (Stages 2–3)
 
+> **Concrete implementation plan:** `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` —
+> files to add, the `SolidBaseUpdates`/MGIS mapping, the deck contract, the
+> convention gate test (T1), milestones M0–M6 with acceptance criteria, and
+> the Windows-native work items W1–W4. This section is the assessment; the
+> plan document is the executable version of it.
+
 GEOS organises solid mechanics in
 `src/coreComponents/constitutive/solid`: every model derives from the
 constitutive-base hierarchy, is registered through the model catalog, and

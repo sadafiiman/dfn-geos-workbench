@@ -28,7 +28,7 @@ compiling the **Hoek–Brown** model developed for OpenGeoSys.
 | Verify a behaviour with **MTest** (OGS hydrostatic benchmark load) | ✅ panel *Materials → Verify* |
 | Introspect a compiled library through MGIS (gradients, properties, state variables) | ✅ when MGIS python bindings are installed |
 | Generate the GEOS `<Constitutive>` section binding a behaviour | ✅ snippet generator (see §6 caveat) |
-| **GEOS itself loading MFront/Marmot models** | ⏳ Stage 2/3 — needs the GEOS–MGIS / GEOS–Marmot C++ interface (see the report §5) |
+| **GEOS itself loading MFront/Marmot models** | ⏳ Stage 2/3 — planned in `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` (files, MGIS mapping, deck contract, milestones, acceptance tests) |
 
 The existing dfnWorks→GEOS pipeline is **unchanged**; the material stack is
 additive and every piece is optional.
@@ -174,7 +174,7 @@ Keep the panel's *GEOS* configuration as documented in
 | The panel's material code (detection, compilation, MGIS introspection, deck/MTest generation) | **CI-tested on `windows-latest`** — `.github/workflows/tests.yml` runs `tests/run_all.py` on Windows *and* Ubuntu |
 | Windows naming/layout handling in `panel/materials.py` | unit-tested: `mfront-5.1.0.exe`, `*.dll` behaviour libraries, `Marmot*.dll`, `<prefix>\Lib\site-packages`, PATH-based DLL resolution |
 | Installing TFEL/MGIS/Gallery/Marmot + compiling behaviours | **WSL2 route** (`setup_materials_windows.ps1`) — same Linux commands as Ubuntu, run inside the distro |
-| Native MSVC TFEL/MGIS/Marmot builds | documented, not automated: TFEL's VS2022 guide, Marmot's MSVC DLL build, then point *Settings → MFront executable* at `mfront.exe` |
+| Native MSVC TFEL/MGIS/Marmot builds | documented, not automated: TFEL's VS2022 guide, Marmot's MSVC DLL build, then point *Settings → MFront executable* at `mfront.exe`. Completion plan (script + `verify_materials.ps1` + a scheduled CI job): `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §7 |
 | MTest / mfront execution | works wherever the tools are installed — on Windows they come from the WSL or native install and the panel resolves DLLs through `PATH` |
 
 The panel itself runs natively on Windows too; only the *toolchain* is
