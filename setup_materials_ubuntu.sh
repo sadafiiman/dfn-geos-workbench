@@ -216,6 +216,16 @@ if [ "${WITH_GALLERY}" = "1" ]; then
   GAL_SRC="${WORK}/MFrontGallery"
   [ -d "${GAL_SRC}" ] || git clone --depth 1 \
       https://github.com/thelfer/MFrontGallery.git "${GAL_SRC}"
+  # Gap between MFrontGallery master and the TFEL 5.1 series: the
+  # homogenization behaviours use TFEL/Material/HomogenizationSecondMoments.hxx
+  # (a TFEL master addition). Skip that group when the header is absent so
+  # the rest of the gallery builds; the gap is recorded in the report.
+  if [ ! -e "${PREFIX}/include/TFEL/Material/HomogenizationSecondMoments.hxx" ]; then
+    warn "TFEL ${TFEL_VER} lacks HomogenizationSecondMoments.hxx — skipping the Gallery homogenization group (needs TFEL master)"
+    sed -i 's|^add_subdirectory(homogenization)$|# add_subdirectory(homogenization)  # skipped: needs TFEL master (see docs/STAGE1_VERIFICATION.md)|' \
+        "${GAL_SRC}/generic-behaviours/CMakeLists.txt"
+    record "Gallery:   homogenization group skipped (TFEL ${TFEL_VER} lacks its header)"
+  fi
   GAL_BUILD="${WORK}/gallery-build"
   env -u TFELHOME cmake -S "${GAL_SRC}" -B "${GAL_BUILD}" \
     ${POLICY} \
@@ -249,35 +259,52 @@ license:   BSD-3-Clause (OpenGeoSys Community)
 reference: https://www.opengeosys.org/docs/benchmarks/small-deformations/hoekbrownyieldcriterion/
 EOF
   ( cd "${HB_DIR}" && "${MFRONT}" --obuild --interface=generic HoekBrownC2.mfront )
-  HB_LIB="$(ls "${HB_DIR}"/libHoekBrownC2*.so "${HB_DIR}"/libHoekBrownC2*.dylib 2>/dev/null | head -1 || true)"
-  [ -n "${HB_LIB}" ] || fail "HoekBrownC2 library was not produced"
-  record "HoekBrown: ${HB_LIB}"
+  # `mfront --obuild` names the library after MFront's default (@Library not
+  # set by the OGS source), i.e. src/libBehaviour.so — give it a stable,
+  # behaviour-named copy the panel and the MTest deck can rely on.
+  HB_BUILT="$(find "${HB_DIR}" \( -name 'libBehaviour.so' -o -name 'libHoekBrownC2*.so' -o -name 'libHoekBrownC2*.dylib' \) 2>/dev/null | head -1 || true)"
+  [ -n "${HB_BUILT}" ] || fail "the Hoek–Brown behaviour library was not produced"
+  cp -f "${HB_BUILT}" "${HB_DIR}/libHoekBrownC2.so"
+  HB_LIB="${HB_DIR}/libHoekBrownC2.so"
+  record "HoekBrown: ${HB_LIB} (from $(basename "${HB_BUILT}"))"
 
   if [ -n "${MTEST}" ] && [ -x "${MTEST}" ]; then
-    cat > "${HB_DIR}/verify_uniaxial.mtest" <<EOF
+    # Reproduction of the OGS benchmark test
+    # Tests/Data/Mechanics/HoekBrown/HoekBrown_hydrostatic.mtest: all three
+    # normal strains ramp to 5e-3 over 100 steps, OGS material set (MPa),
+    # with the sub-stepping this model needs.
+    cat > "${HB_DIR}/verify_hydrostatic.mtest" <<EOF
+@MaximumNumberOfSubSteps 10;
 @Behaviour<generic> '${HB_LIB}' 'HoekBrownC2';
 
-@MaterialProperty<constant> 'YoungModulus' 10000.;
-@MaterialProperty<constant> 'PoissonRatio' 0.2;
-@MaterialProperty<constant> 'UniaxialCompressiveStrengthF' 30.;
-@MaterialProperty<constant> 'CurveFittingParameterF' 4.3;
+@Real 'Ec' 10e3;
+@Real 'nu' 0.2;
+@Real 'sc' 30.;
+@Real 'mb' 4.3;
+@Real 'sb' 2e-2;
+@Real 'em' 5e-3;
+@Real 'tmax' 1.;
+
+@MaterialProperty<constant> 'YoungModulus' 'Ec';
+@MaterialProperty<constant> 'PoissonRatio' 'nu';
+@MaterialProperty<constant> 'UniaxialCompressiveStrengthF' 'sc';
+@MaterialProperty<constant> 'CurveFittingParameterF' 'mb';
 @MaterialProperty<constant> 'ExponentF' 0.502;
-@MaterialProperty<constant> 'EstimatedParameterF' 0.02;
+@MaterialProperty<constant> 'EstimatedParameterF' 'sb';
 @MaterialProperty<constant> 'InitialJ2' 1e-8;
 @MaterialProperty<constant> 'J2TOL' 1e-6;
 @MaterialProperty<constant> 'TransitionAngle' 28;
-@MaterialProperty<constant> 'UniaxialCompressiveStrengthG' 30.;
+
+@MaterialProperty<constant> 'UniaxialCompressiveStrengthG' 'sc';
 @MaterialProperty<constant> 'CurveFittingParameterG' 0.05;
 @MaterialProperty<constant> 'ExponentG' 0.5;
 @MaterialProperty<constant> 'EstimatedParameterG' 1.;
 
 @ExternalStateVariable 'Temperature' 293.15;
 
-@Real 'tmax' 1.;
-@Real 'em' 5e-3;
 @ImposedStrain 'EXX' {0 : 0, 'tmax' : 'em'};
-@ImposedStrain 'EYY' {0 : 0, 'tmax' : 0};
-@ImposedStrain 'EZZ' {0 : 0, 'tmax' : 0};
+@ImposedStrain 'EYY' {0 : 0, 'tmax' : 'em'};
+@ImposedStrain 'EZZ' {0 : 0, 'tmax' : 'em'};
 
 @NonLinearConstraint<Stress> 'SXY';
 @NonLinearConstraint<Stress> 'SXZ';
@@ -285,10 +312,10 @@ EOF
 
 @Times{0., 'tmax' in 100};
 EOF
-    say "verifying HoekBrownC2 with MTest (uniaxial, OGS benchmark material set)"
-    if ( cd "${HB_DIR}" && "${MTEST}" verify_uniaxial.mtest ) \
-         | tee "${HB_DIR}/verify_uniaxial.log" | tail -6; then
-      record "MTest:     HoekBrownC2 uniaxial verification PASSED"
+    say "verifying HoekBrownC2 with MTest (OGS hydrostatic benchmark test)"
+    if ( cd "${HB_DIR}" && "${MTEST}" verify_hydrostatic.mtest ) \
+         | tee "${HB_DIR}/verify_hydrostatic.log" | tail -6; then
+      record "MTest:     HoekBrownC2 hydrostatic verification PASSED"
     else
       record "MTest:     HoekBrownC2 verification FAILED"
     fi

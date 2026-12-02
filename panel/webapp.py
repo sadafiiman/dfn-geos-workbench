@@ -1368,9 +1368,13 @@ class Handler(BaseHTTPRequestHandler):
         env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
                                      c["marmot_dir"])
         hb_src = MAT.hoek_brown_present(panel.materials_root)
-        hb_libs = MAT.find_libraries(
-            MAT.hoek_brown_source_dir(panel.materials_root),
-            MAT.HOEK_BROWN["behaviour"]) if hb_src else []
+        hb_lib = ""
+        if hb_src:
+            hb_lib = MAT.find_behaviour_library(
+                [MAT.hoek_brown_source_dir(panel.materials_root),
+                 panel.materials_root / "compiled"
+                 / MAT.HOEK_BROWN["behaviour"]],
+                MAT.HOEK_BROWN["behaviour"])
         libs = _list_compiled_libraries(panel.materials_root)
         lib_opts = "".join(
             f'<option value="{R.esc(p)}">{R.esc(n)}</option>'
@@ -1407,7 +1411,7 @@ class Handler(BaseHTTPRequestHandler):
               <input type="hidden" name="preset" value="hoek_brown">
               <button class="btn primary">⚙ Compile HoekBrownC2</button>
             </form>"""
-            if hb_libs:
+            if hb_lib:
                 hb_buttons += f"""
             <form method="post" action="/materials/verify" class="btn-row">
               <input type="hidden" name="preset" value="hoek_brown">
@@ -1688,13 +1692,15 @@ class Handler(BaseHTTPRequestHandler):
         if form.get("preset") != "hoek_brown":
             return self.page_materials(error="unknown verification preset")
         hb_dir = MAT.hoek_brown_source_dir(panel.materials_root)
-        libs = MAT.find_libraries(hb_dir, MAT.HOEK_BROWN["behaviour"])
-        if not libs:
+        library = MAT.find_behaviour_library(
+            [hb_dir, panel.materials_root / "compiled"
+             / MAT.HOEK_BROWN["behaviour"]],
+            MAT.HOEK_BROWN["behaviour"])
+        if not library:
             return self.page_materials(
                 error="<b>No compiled Hoek–Brown library.</b> Compile the "
                       "behaviour first.")
-        library = libs[0]
-        deck = hb_dir / "verify_uniaxial.mtest"
+        deck = hb_dir / "verify_hydrostatic.mtest"
         deck.write_text(MAT.hoek_brown_mtest(library), encoding="utf-8")
         return self.page_materials(
             verify_result=MAT.run_mtest(env["mtest_exe"], deck, cwd=hb_dir))

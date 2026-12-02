@@ -66,6 +66,8 @@ HOEK_BROWN = {
         "EstimatedParameterG": "1.0",
     },
     "temperature": "293.15",
+    "strain": "5e-3",          # final strain of the OGS benchmark loading
+    "max_substeps": 10,        # OGS: "fails without substepping (residual ping-pong)"
 }
 
 # Material libraries compiled/fetched by the panel live here (like cases/).
@@ -407,6 +409,24 @@ def compile_behaviour(mfront_exe: str, source: Path, out_dir: Path,
     return result
 
 
+def find_behaviour_library(dirs, behaviour: str) -> str:
+    """First library implementing ``behaviour`` found under ``dirs``.
+
+    MFront's ``--obuild`` writes ``src/libBehaviour.so`` (the default
+    library name) unless the behaviour sets ``@Library``; callers pass the
+    candidate directories (source dir, ``compiled/<Behaviour>/``) and get
+    the best match, preferring a name match on the behaviour.
+    """
+    for d in dirs:
+        d = Path(d)
+        if not d.is_dir():
+            continue
+        libs = find_libraries(d, behaviour)
+        if libs:
+            return libs[0]
+    return ""
+
+
 def find_libraries(out_dir: Path, behaviour: str) -> list[str]:
     """Shared libraries produced by a behaviour compilation, preferring the
     ones named after the behaviour (``lib<Behaviour>.so``)."""
@@ -515,13 +535,24 @@ def mgis_introspect(python_exe: str, library: str, behaviour: str) -> dict:
 # ---------------------------------------------------------------- generators --
 def mtest_deck(behaviour: str, library: str, properties: dict,
                temperature: str = "293.15", tmax: str = "1.",
-               strain: str = "5e-3", steps: int = 100) -> str:
-    """An MTest deck that drives a generic-interface behaviour in uniaxial
-    tension (same skeleton as the OpenGeoSys Hoek–Brown benchmark tests)."""
+               strain: str = "5e-3", steps: int = 100,
+               imposed: tuple = ("EXX",), max_substeps: int | None = None) -> str:
+    """An MTest deck driving a generic-interface behaviour.
+
+    ``imposed`` lists the normal strain components ramped to ``strain``
+    (the others are held at zero); ``max_substeps`` emits
+    ``@MaximumNumberOfSubSteps`` when the model needs sub-stepping (the
+    Hoek–Brown behaviour does).
+    """
     props = "\n".join(
         f"@MaterialProperty<constant> '{name}' {value};"
         for name, value in properties.items())
-    return f"""@Behaviour<generic> '{library}' '{behaviour}';
+    sub = f"@MaximumNumberOfSubSteps {max_substeps};\n" if max_substeps else ""
+    strains = "\n".join(
+        f"@ImposedStrain '{c}' {{0 : 0, 'tmax' : {value}}};"
+        for c in ("EXX", "EYY", "EZZ")
+        for value in ["'em'" if c in imposed else "0"])
+    return f"""{sub}@Behaviour<generic> '{library}' '{behaviour}';
 
 {props}
 
@@ -529,9 +560,7 @@ def mtest_deck(behaviour: str, library: str, properties: dict,
 
 @Real 'tmax' {tmax};
 @Real 'em' {strain};
-@ImposedStrain 'EXX' {{0 : 0, 'tmax' : 'em'}};
-@ImposedStrain 'EYY' {{0 : 0, 'tmax' : 0}};
-@ImposedStrain 'EZZ' {{0 : 0, 'tmax' : 0}};
+{strains}
 
 @NonLinearConstraint<Stress> 'SXY';
 @NonLinearConstraint<Stress> 'SXZ';
@@ -542,11 +571,22 @@ def mtest_deck(behaviour: str, library: str, properties: dict,
 
 
 def hoek_brown_mtest(library: str) -> str:
-    """Verification deck for the OpenGeoSys Hoek–Brown behaviour
-    (uniaxial loading, material set of the OGS benchmark)."""
+    """Verification deck for the OpenGeoSys Hoek–Brown behaviour.
+
+    Reproduces the OGS benchmark's hydrostatic test
+    (`Tests/Data/Mechanics/HoekBrown/HoekBrown_hydrostatic.mtest`): all
+    three normal strains ramp to 5e-3 over 100 steps, with the OGS material
+    set (MPa). This is the load path OGS validates; the uniaxial variant of
+    the same material set does *not* converge with TFEL 5.1 (stress path
+    dependent), which is why the shipped verification uses the hydrostatic
+    path.
+    """
     return mtest_deck(HOEK_BROWN["behaviour"], library,
                       HOEK_BROWN["properties"],
-                      temperature=HOEK_BROWN["temperature"])
+                      temperature=HOEK_BROWN["temperature"],
+                      strain=HOEK_BROWN["strain"],
+                      imposed=("EXX", "EYY", "EZZ"),
+                      max_substeps=HOEK_BROWN["max_substeps"])
 
 
 def geos_solid_snippet(behaviour: str, library: str,

@@ -83,6 +83,41 @@ class MTestDeckTests(unittest.TestCase):
         self.assertIn("'CurveFittingParameterF' 4.3;", deck)
         self.assertIn("'TransitionAngle' 28;", deck)
 
+    def test_hoek_brown_deck_is_hydrostatic_with_substeps(self):
+        # the load path OGS validates (all three strains ramp) and the
+        # sub-stepping the model needs
+        deck = MAT.hoek_brown_mtest("lib/libHoekBrownC2.so")
+        self.assertIn("@MaximumNumberOfSubSteps 10;", deck)
+        for comp in ("EXX", "EYY", "EZZ"):
+            self.assertIn(f"@ImposedStrain '{comp}' {{0 : 0, 'tmax' : 'em'}};",
+                          deck)
+
+    def test_mtest_deck_imposed_selection(self):
+        deck = MAT.mtest_deck("B", "libB.so", {}, imposed=("EXX",))
+        self.assertIn("@ImposedStrain 'EXX' {0 : 0, 'tmax' : 'em'};", deck)
+        self.assertIn("@ImposedStrain 'EYY' {0 : 0, 'tmax' : 0};", deck)
+        self.assertNotIn("@MaximumNumberOfSubSteps", deck)
+
+
+class BehaviourLibraryLocatorTests(unittest.TestCase):
+    def test_prefers_name_match_then_falls_back_to_src_library(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # MFront --obuild default name inside src/
+            srcdir = root / "src"
+            srcdir.mkdir()
+            (srcdir / "libBehaviour.so").write_text("x")
+            self.assertEqual(MAT.find_behaviour_library([root], "HoekBrownC2"),
+                             str(srcdir / "libBehaviour.so"))
+            # a name match wins when both are present
+            (root / "libHoekBrownC2.so").write_text("x")
+            self.assertEqual(MAT.find_behaviour_library([root], "HoekBrownC2"),
+                             str(root / "libHoekBrownC2.so"))
+
+    def test_returns_empty_when_absent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(MAT.find_behaviour_library([tmp], "Nope"), "")
+
 
 class GeosSnippetTests(unittest.TestCase):
     def test_snippet_is_valid_xml_and_carries_attributes(self):
@@ -207,12 +242,13 @@ class DetectionTests(unittest.TestCase):
             try:
                 os.environ["PATH"] = str(bindir)
                 found = MAT.find_mfront("")
+                # mtest is found through the same versioned sibling logic
+                # (assert while the temporary PATH is still in effect)
+                self.assertEqual(Path(found).name, "mfront-5.1.0")
+                self.assertEqual(Path(MAT.find_mtest(found)).name,
+                                 "mtest-5.1.0")
             finally:
                 os.environ["PATH"] = old
-            self.assertEqual(Path(found).name, "mfront-5.1.0")
-            # mtest is found through the same versioned sibling logic
-            self.assertEqual(Path(MAT.find_mtest(found)).name,
-                             "mtest-5.1.0")
 
     def test_find_mfront_scans_install_prefix_without_env(self):
         """The panel may not have sourced env.sh — the prefix still counts."""
