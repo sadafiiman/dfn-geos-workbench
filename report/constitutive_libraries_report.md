@@ -197,10 +197,18 @@ deployable image (`docker/build_geos_mat_image.sh` → `dfn-geos-mat:1.0`):
   dispatch to it), so the default build is untouched and the incremental
   build is small.
 * **Verification**: `geos-tests/stage2/` — T1 (adapter vs built-in
-  `ElasticIsotropic`, machine precision) and T2 (Hoek–Brown hydrostatic vs its
-  MTest result); CI builds the image and runs both
-  (`.github/workflows/geos-mfront.yml`).  Results: see
-  `geos-tests/stage2/README.md` and the verification record below.
+  `ElasticIsotropic`, machine precision), T2 (Hoek–Brown hydrostatic vs its
+  MTest result) and T2b (three stress paths vs MTest); CI builds the image and
+  runs them (`.github/workflows/geos-mfront.yml`).
+
+**Stage 3 — Marmot (implemented, same pattern).** `MarmotSolidModel.*` in the
+same patch loads a Marmot material by registry name and calls its
+`computeStress()` pointwise; `<Marmot name= model= materialProperties="p1,p2"/>`.
+It covers Marmot's **small-strain (hypoelastic) family** (verified with
+`LinearElastic`); the automatic-differentiation materials need a specific
+Eigen version (Stage-1 observation, §7.6) and are excluded from the current
+registration list.  The image builder gains `WITH_MARMOT=1`.
+Results: see `geos-tests/stage2/` and the Stage-2/3 verification record.
 
 ## 5. The Hoek–Brown model — standalone compilation (evidence)
 

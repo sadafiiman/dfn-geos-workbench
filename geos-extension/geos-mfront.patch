@@ -159,10 +159,10 @@ index d78d7bb1bf..ea6359cff5 100644
                                   DuvautLionsSolid< DruckerPrager >,
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
 new file mode 100644
-index 0000000000..046ba96230
+index 0000000000..b7ed078a93
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
-@@ -0,0 +1,565 @@
+@@ -0,0 +1,571 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -327,7 +327,10 @@ index 0000000000..046ba96230
 +    for( integer seg = 0; seg < nSeg; ++seg )
 +    {
 +      real64 nextState[ maxStateSize ];
-+      std::memcpy( nextState, curState, sizeof( real64 ) * m_stateSize );
++      if( m_stateSize > 0 )
++      {
++        std::memcpy( nextState, curState, sizeof( real64 ) * m_stateSize );
++      }
 +
 +      char errorMessage[512] = {};
 +      real64 rdt = 1.0;
@@ -345,7 +348,7 @@ index 0000000000..046ba96230
 +      view.s1.gradients = strainSegMF;
 +      view.s1.thermodynamic_forces = curStress;
 +      view.s1.material_properties = props;
-+      view.s1.internal_state_variables = nextState;
++      view.s1.internal_state_variables = m_stateSize > 0 ? nextState : nullptr;
 +      if( !m_behaviour->esvs.empty() )
 +      {
 +        view.s0.external_state_variables = &m_temperature;
@@ -462,14 +465,17 @@ index 0000000000..046ba96230
 +  view.s0.gradients = zeroStrain;
 +  view.s0.thermodynamic_forces = stress;
 +  view.s0.material_properties = m_materialProperties->data();
-+  view.s0.internal_state_variables = &m_stateOld[k][q][0];
++  view.s0.internal_state_variables = m_stateSize > 0 ? &m_stateOld[k][q][0] : nullptr;
 +  view.s1.gradients = zeroStrain;
 +  view.s1.thermodynamic_forces = stress;
 +  view.s1.material_properties = m_materialProperties->data();
 +  // write into a staging buffer so the model state is not modified
-+  real64 stateCopy[ maxStateSize ];
-+  std::memcpy( stateCopy, &m_stateOld[k][q][0], sizeof( real64 ) * m_stateSize );
-+  view.s1.internal_state_variables = stateCopy;
++  real64 stateCopy[ maxStateSize ] = {};
++  if( m_stateSize > 0 )
++  {
++    std::memcpy( stateCopy, &m_stateOld[k][q][0], sizeof( real64 ) * m_stateSize );
++  }
++  view.s1.internal_state_variables = m_stateSize > 0 ? stateCopy : nullptr;
 +  if( !m_behaviour->esvs.empty() )
 +  {
 +    view.s0.external_state_variables = &m_temperature;
@@ -1042,10 +1048,10 @@ index 0000000000..93072554fc
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
 new file mode 100644
-index 0000000000..cfe96dded3
+index 0000000000..5a32ade672
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
-@@ -0,0 +1,348 @@
+@@ -0,0 +1,351 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1141,7 +1147,7 @@ index 0000000000..cfe96dded3
 +  {
 +    state.stress( i ) = m_oldStress[k][q][i];
 +  }
-+  state.stateVars = &m_stateNew[k][q][0];
++  state.stateVars = m_stateSize > 0 ? &m_stateNew[k][q][0] : nullptr;
 +
 +  Marmot::Math::Vector6d dStrain;
 +  for( integer i = 0; i < 6; ++i )
@@ -1345,7 +1351,10 @@ index 0000000000..cfe96dded3
 +      {
 +        m_stateNew[k][q][i] = 0.0;
 +      }
-+      m_material->initializeYourself( &m_stateNew[k][q][0], m_stateSize );
++      if( m_stateSize > 0 )
++      {
++        m_material->initializeYourself( &m_stateNew[k][q][0], m_stateSize );
++      }
 +    }
 +  }
 +  for( localIndex k = 0; k < numElem(); ++k )

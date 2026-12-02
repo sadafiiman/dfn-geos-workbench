@@ -30,7 +30,7 @@ compiling the **Hoek–Brown** model developed for OpenGeoSys.
 | Introspect a compiled library through MGIS (gradients, properties, state variables) | ✅ when MGIS python bindings are installed |
 | Generate the GEOS `<Constitutive>` section binding a behaviour | ✅ snippet generator (see §6 caveat) |
 | **GEOS itself loading MFront models** | ✅ Stage 2 — `geos-extension/` (patch: `MFront` solid model on MGIS) + `docker/build_geos_mat_image.sh` (`dfn-geos-mat:1.0`); verified by `geos-tests/stage2/` (T1/T2) |
-| **GEOS loading Marmot models** | ⏳ Stage 3 — designed in `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §4; blocked on the Eigen/Fastor constraint recorded in `docs/STAGE1_VERIFICATION.md` §7.6 |
+| **GEOS loading Marmot models** | ✅ Stage 3 for the **small-strain (hypoelastic)** family: `<Marmot name= model= materialProperties="p1,p2"/>` in the same patch; image `WITH_MARMOT=1`. The automatic-differentiation materials stay excluded (Eigen constraint, `docs/STAGE1_VERIFICATION.md` §7.6) |
 
 The existing dfnWorks→GEOS pipeline is **unchanged**; the material stack is
 additive and every piece is optional.
@@ -242,7 +242,9 @@ Keep the panel's *GEOS* configuration as documented in
    its interface (gradients, material properties, state variables) — the
    quickest way to check what a gallery behaviour expects.
 5. **GEOS deck section** — generates the `<Constitutive>` entry binding a
-   compiled behaviour into a GEOS deck:
+   compiled behaviour into a GEOS deck.  Two forms are produced: `<MFront>`
+   for MFront/MGIS behaviours and `<Marmot>` for Marmot materials in the
+   small-strain family (a flat comma-separated property list):
 
    ```xml
    <MFront name="rock_hoek_brown"

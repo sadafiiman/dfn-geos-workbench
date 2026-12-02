@@ -323,5 +323,5 @@ scheduled job.
 | **T3** circular-hole benchmark geometry | ⬜ not implemented (needs a GEOS deck + mesh for the OGS geometry; T2/T2b cover the constitutive acceptance) |
 | **T4** 78-deck `validation/` regression | ⬜ not run in this environment (needs the full harness + hours); the binary is a different build of the same GEOS commit |
 | **T5** panel end-to-end with the image | 🟡 the panel's deck snippet matches the model; a run needs a locally built `dfn-geos-mat` image (built here on the amd64 toolchain image) |
-| **M5** Marmot | ⬜ not implemented — see `docs/STAGE1_VERIFICATION.md` §7.6 for the Eigen/Fastor constraint that blocks the AD-based Marmot materials from a consumer build; the non-AD path is the remaining design work |
+| **M5** Marmot | 🟡 implemented for the **small-strain (hypoelastic) family**: `MarmotSolidModel.*` (registry name + `computeStress`), `<Marmot>` deck contract, image `WITH_MARMOT=1`; verified with `LinearElastic` (T6). The automatic-differentiation materials stay excluded (Eigen constraint, `docs/STAGE1_VERIFICATION.md` §7.6) |
 | **M6** full verification/deploy | ⬜ follows M5 |
