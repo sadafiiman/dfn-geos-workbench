@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -30,6 +31,7 @@ from .db import Database
 from . import render as R
 from . import dfn_input
 from . import ingest
+from . import materials as MAT
 from . import preview as PV
 from .jobs import (STAGE_CONVERT, STAGE_DFN_MESH, STAGE_GEOS_RUN, JobRunner)
 from .pipeline import DEFAULT_FAMILIES
@@ -333,6 +335,77 @@ def _uf_row_html(i: int, uf: dict) -> str:
     </tr>"""
 
 
+def _materials_status_html(c: Config) -> str:
+    """One-line toolchain status for the Settings page."""
+    env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
+                                 c["marmot_dir"])
+    if env["mfront_version"]:
+        status = f"✅ MFront <code>{R.esc(env['mfront_version'])}</code>"
+        if env["mgis_version"]:
+            status += (f" · MGIS bindings <code>{R.esc(env['mgis_version'])}"
+                       "</code>")
+        else:
+            status += (" · <span class=\"warn\">MGIS python bindings not "
+                       "found</span>")
+        if env["marmot_dir"]:
+            status += " · Marmot found"
+        return (status + " — manage behaviours on the "
+                "<a href=\"/materials\">Materials page</a>")
+    return ("<span class=\"warn\">⚠ MFront not found</span> — external "
+            "constitutive models (MFront/MGIS · Marmot) are disabled; "
+            "install them with <code>setup_materials_ubuntu.sh</code> "
+            "(Ubuntu / WSL2), see <a href=\"/materials\">Materials</a> "
+            "and <code>docs/MATERIAL_LIBRARIES.md</code>")
+
+
+def _list_compiled_libraries(root: Path) -> list[tuple[str, str]]:
+    """Compiled behaviour libraries under the materials directory as
+    ``(guessed behaviour name, path)`` — ``lib<Behaviour>.so`` is the
+    MFront naming convention."""
+    out = []
+    for p in sorted(Path(root).rglob("*")):
+        if p.is_file() and p.suffix in (".so", ".dll", ".dylib") \
+                and "src" not in p.parts:
+            stem = p.stem
+            name = stem[3:] if stem.lower().startswith("lib") else stem
+            out.append((name, str(p)))
+    return out
+
+
+def _env_rows_html(env: dict) -> str:
+    def ok(cell):     return f"<span class='badge badge-done'>{cell}</span>"
+    def warn(cell):   return f"<span class='warn'>⚠ {cell}</span>"
+
+    if env["mfront_version"]:
+        mfront = f"{ok('found')} <code>{R.esc(env['mfront_exe'])}</code> (v{R.esc(env['mfront_version'])})"
+    else:
+        mfront = warn("not found") + \
+            " — install TFEL/MFront (<code>setup_materials_ubuntu.sh</code>, docs/MATERIAL_LIBRARIES.md)"
+    if env["mtest_exe"]:
+        mtest = f"<code>{R.esc(env['mtest_exe'])}</code>"
+    else:
+        mtest = "— (installed with TFEL; needed to run verification decks)"
+    if env["mgis_version"]:
+        mgis = f"{ok('found')} <code>{R.esc(env['mgis_version'])}</code>"
+        if env["expected_mgis"] and env["pairing_ok"] is False:
+            mgis += (f" <span class='warn'>⚠ expected MGIS "
+                     f"{R.esc(env['expected_mgis'])} for this TFEL "
+                     "version</span>")
+    else:
+        mgis = warn("not importable") + \
+            " — build MGIS with <code>-Denable-python-bindings=ON</code>"
+    if env["marmot_dir"]:
+        marmot = f"{ok('found')} <code>{R.esc(env['marmot_dir'])}</code>"
+    else:
+        marmot = warn("not found") + \
+            " — conda package or source build (docs/MATERIAL_LIBRARIES.md)"
+    return f"""
+            <tr><td>TFEL / MFront</td><td>{mfront}</td></tr>
+            <tr><td>MTest</td><td>{mtest}</td></tr>
+            <tr><td>MGIS (python bindings)</td><td>{mgis}</td></tr>
+            <tr><td>Marmot</td><td>{marmot}</td></tr>"""
+
+
 class Panel:
     """Application state shared by request handlers."""
 
@@ -342,6 +415,8 @@ class Panel:
         self.config.detect_lagrit()
         self.cases_root = Path(self.config.home) / "cases"
         self.cases_root.mkdir(parents=True, exist_ok=True)
+        self.materials_root = MAT.materials_root(Path(self.config.home))
+        self.materials_root.mkdir(parents=True, exist_ok=True)
         self.db = Database(Path(self.config.home) / "panel.db")
         self.runner = JobRunner(self.config, self.db, self.cases_root)
 
@@ -475,10 +550,14 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/job/(\d+)", path)
         if m:
             return self.page_job(int(m.group(1)))
+        if path == "/materials":
+            return self.page_materials()
         if path == "/settings":
             return self.page_settings()
         if path == "/docs":
             return self.page_docs()
+        if path == "/api/materials/env":   # toolchain snapshot as JSON
+            return self.api_materials_env()
         if path == "/api/job":  # /api/job?id=3
             return self.api_job(int(query.get("id", 0)))
         if path == "/api/cases":
@@ -526,15 +605,25 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             panel.runner.cancel(int(m.group(1)))
             return self._redirect(self.headers.get("Referer") or "/")
+        if path == "/materials/compile":
+            return self.action_material_compile()
+        if path == "/materials/fetch-hoekbrown":
+            return self.action_fetch_hoekbrown()
+        if path == "/materials/verify":
+            return self.action_material_verify()
+        if path == "/materials/snippet":
+            return self.action_material_snippet()
         if path == "/settings":
             form = self._form()
             for key in ("dfnworks_path", "lagrit_exe", "geos_exe",
                         "python_exe", "dfnworks_backend", "dfnworks_docker_image",
-                        "geos_backend", "geos_docker_image"):
+                        "geos_backend", "geos_docker_image",
+                        "mfront_exe", "mgis_python", "marmot_dir"):
                 panel.config[key] = form.get(key, "").strip()
             panel.config["use_compat_pythonpath"] = \
                 1 if form.get("use_compat_pythonpath") else 0
             panel.config.save()
+            MAT.invalidate_env_cache()
             return self._redirect("/settings")
         self._html(404, "Not found", "<div class='card'><h2>404</h2></div>")
 
@@ -570,11 +659,19 @@ class Handler(BaseHTTPRequestHandler):
             geos = panel.config["geos_exe"]
         else:
             geos = "(not configured)"
+        mat_env = MAT.detect_environment(panel.config["mfront_exe"],
+                                         panel.config["mgis_python"],
+                                         panel.config["marmot_dir"])
+        mfront = (f"v{mat_env['mfront_version']}" if mat_env["mfront_version"]
+                  else "(not installed)")
         body = f"""
         <div class="cards">
           <div class="card"><h3>dfnWorks</h3><code>{R.esc(dw)}</code></div>
           <div class="card"><h3>LaGriT</h3><code>{R.esc(lg)}</code></div>
           <div class="card"><h3>GEOS</h3><code>{R.esc(geos)}</code></div>
+          <div class="card"><h3>MFront</h3>
+            <code>{R.esc(mfront)}</code>
+            <p class="muted"><a href="/materials">Material libraries →</a></p></div>
         </div>
         <div class="card quick-cta">
           <div>
@@ -1165,6 +1262,15 @@ class Handler(BaseHTTPRequestHandler):
             ("geos_docker_image",
              "GEOS docker image (blank = auto-detect dfn-geos:1.1)",
              c["geos_docker_image"]),
+            ("mfront_exe",
+             "MFront executable (blank = autodetect on PATH)",
+             c["mfront_exe"]),
+            ("mgis_python",
+             "Python with MGIS bindings (blank = autodetect python3)",
+             c["mgis_python"]),
+            ("marmot_dir",
+             "Marmot install prefix (blank = autodetect)",
+             c["marmot_dir"]),
         ]
         inputs = "".join(
             f"<label>{R.esc(label)}"
@@ -1198,6 +1304,7 @@ class Handler(BaseHTTPRequestHandler):
           <button class="btn primary">Save</button>
         </form>
         <p class="muted"><strong>GEOS solver:</strong> {solver}</p>
+        <p class="muted"><strong>Material libraries:</strong> {_materials_status_html(c)}</p>
         <p class="muted">Settings are stored in <code>{R.esc(c.path)}</code>.</p></div>
         """
         self._html(200, "Settings", body, active="settings")
@@ -1238,9 +1345,360 @@ class Handler(BaseHTTPRequestHandler):
               (configure the GEOS executable in Settings).</li>
         </ol>
         <p>See <code>report/feasibility_report.md</code> in the workbench for
-        the full Task-1 feasibility study.</p></div>
+        the full Task-1 feasibility study.</p>
+        <p><b>Material libraries</b> — the <a href="/materials">Materials
+        page</a> manages external constitutive models (MFront/MGIS, Marmot):
+        it detects the toolchain, compiles <code>.mfront</code> behaviours
+        into shared libraries, verifies them with MTest (including the
+        OpenGeoSys Hoek–Brown model) and generates the GEOS XML section for
+        them. See <code>docs/MATERIAL_LIBRARIES.md</code> and
+        <code>report/constitutive_libraries_report.md</code>.</p></div>
         """
         self._html(200, "Guide", body, active="docs")
+
+    # ------------------------------------------------------------- materials --
+    def page_materials(self, compile_result: dict | None = None,
+                       verify_result: dict | None = None,
+                       snippet: dict | None = None,
+                       notice: str = "", error: str = "") -> None:
+        panel = self.panel
+        c = panel.config
+        env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
+                                     c["marmot_dir"])
+        hb_src = MAT.hoek_brown_present(panel.materials_root)
+        hb_libs = MAT.find_libraries(
+            MAT.hoek_brown_source_dir(panel.materials_root),
+            MAT.HOEK_BROWN["behaviour"]) if hb_src else []
+        libs = _list_compiled_libraries(panel.materials_root)
+        lib_opts = "".join(
+            f'<option value="{R.esc(p)}">{R.esc(n)}</option>'
+            for n, p in libs)
+        err_html = f"<div class='card error'>{error}</div>" if error else ""
+        ok_html = f"<div class='card ok-card'>{notice}</div>" if notice else ""
+
+        compile_html = self._materials_compile_card(compile_result)
+        verify_html = self._materials_verify_card(verify_result)
+        snippet_html = self._materials_snippet_card(snippet)
+
+        hb_buttons = ""
+        if hb_src:
+            hb_buttons = f"""
+            <form method="post" action="/materials/compile" class="btn-row">
+              <input type="hidden" name="preset" value="hoek_brown">
+              <button class="btn primary">⚙ Compile HoekBrownC2</button>
+            </form>"""
+            if hb_libs:
+                hb_buttons += f"""
+            <form method="post" action="/materials/verify" class="btn-row">
+              <input type="hidden" name="preset" value="hoek_brown">
+              <button class="btn">▶ Verify with MTest (OGS benchmark load)</button>
+            </form>"""
+        else:
+            hb_buttons = """
+            <form method="post" action="/materials/fetch-hoekbrown">
+              <button class="btn primary">⬇ Fetch HoekBrownC2.mfront from OpenGeoSys</button>
+            </form>"""
+        hb_status = (f"<code>{R.esc(hb_src.relative_to(panel.materials_root))}</code>"
+                     if hb_src else "<span class='warn'>source not fetched yet</span>")
+
+        body = f"""
+        <div class="card-head"><h2>Material libraries</h2>
+          <span class="muted">external constitutive models for GEOS —
+          MFront/MGIS · Marmot (Task-2 extension)</span>
+          <span class="btn-row"><a class="btn" href="/docs">← guide</a></span></div>
+        {err_html}{ok_html}
+        <div class="card"><h3>Toolchain</h3>
+          <table><thead><tr><th>Component</th><th>Status</th></tr></thead>
+          <tbody>{_env_rows_html(env)}</tbody></table>
+          <p class="muted">Install everything with
+          <code>bash setup_materials_ubuntu.sh</code> (Ubuntu / WSL2) —
+          details, Windows notes and the version-pairing table:
+          <code>docs/MATERIAL_LIBRARIES.md</code>. Behaviour libraries are
+          compiled into <code>{R.esc(panel.materials_root)}</code>.</p>
+        </div>
+        <div class="card"><h3>Hoek–Brown model (OpenGeoSys benchmark)</h3>
+          <p class="muted">Non-associated Hoek–Brown plasticity with a C²
+          smooth yield surface ({R.esc(MAT.HOEK_BROWN['license'])}). The
+          single <code>.mfront</code> source compiles independently of
+          OpenGeoSys — only MFront is needed. <a
+          href="{R.esc(MAT.HOEK_BROWN['reference'])}" target="_blank"
+          rel="noopener">Benchmark reference</a>.</p>
+          <p>Source: {hb_status}</p>
+          {hb_buttons}
+        </div>
+        <div class="card"><h3>Compile your own behaviour</h3>
+          <form method="post" action="/materials/compile"
+                enctype="multipart/form-data" class="stack">
+            <label>Upload a <code>.mfront</code> source
+              <input type="file" name="source" accept=".mfront"></label>
+            <label>… or paste the source
+              <textarea name="source_text" rows="8"
+                placeholder="@Behaviour MyModel;&#10;@DSL Implicit; ..."></textarea></label>
+            <button class="btn primary">⚙ Compile (mfront --obuild --interface=generic)</button>
+          </form>
+          <p class="muted">Compilation runs your source through
+          <code>mfront</code> and the C++ compiler — only submit sources you
+          trust. Compiled libraries land under
+          <code>materials/compiled/&lt;Behaviour&gt;/</code>.</p>
+        </div>
+        {compile_html}{verify_html}
+        <div class="card"><h3>GEOS deck section for an external model</h3>
+          <p class="muted">Generates the <code>&lt;Constitutive&gt;</code>
+          entry that binds a compiled behaviour library into a GEOS deck.
+          Requires a GEOS build with the external-material interface (Task-2
+          Stage 2 — see the report); the MTest deck verifies the behaviour
+          itself today.</p>
+          <form method="post" action="/materials/snippet" class="stack">
+            <label>Behaviour name
+              <input name="behaviour" list="known_behaviours" required
+                     placeholder="HoekBrownC2"></label>
+            <datalist id="known_behaviours">{lib_opts}</datalist>
+            <label>Behaviour library (path of the shared library)
+              <input name="library" list="known_libraries"
+                     placeholder="libHoekBrownC2.so"></label>
+            <datalist id="known_libraries">{lib_opts}</datalist>
+            <label>GEOS material name
+              <input name="material_name" placeholder="rock_hoek_brown"></label>
+            <label>Material properties (JSON, stress in Pa)
+              <textarea name="properties" rows="6"
+                placeholder='{{"YoungModulus": 1.0e10, ...}}'></textarea></label>
+            <button class="btn primary">Generate section + MTest deck</button>
+          </form>
+        </div>
+        {snippet_html}
+        """
+        self._html(200, "Materials", body, active="materials")
+
+    def _materials_compile_card(self, res: dict | None) -> str:
+        if not res:
+            return ""
+        badge = ("<span class='badge badge-done'>ok</span>" if res["ok"]
+                 else "<span class='badge badge-failed'>failed</span>")
+        libs = ""
+        if res["libraries"]:
+            rows = "".join(f"<li><code>{R.esc(p)}</code></li>"
+                           for p in res["libraries"])
+            libs = f"<p><b>Library:</b></p><ul>{rows}</ul>"
+        intro = ""
+        data = res.get("introspect") or {}
+        if "error" not in data and data:
+            rows = "".join(
+                f"<tr><td>{R.esc(k)}</td><td><code>{R.esc(', '.join(v) if isinstance(v, list) else v)}</code></td></tr>"
+                for k, v in data.items() if v)
+            intro = f"""<p><b>MGIS interface of the behaviour:</b></p>
+            <table><tbody>{rows}</tbody></table>"""
+        elif data.get("error"):
+            intro = (f"<p class='muted'>MGIS introspection unavailable "
+                     f"({R.esc(data['error'])[:200]}).</p>")
+        mtest = ""
+        if res.get("mtest_text"):
+            mtest = f"""<p><b>MTest verification deck</b>
+            (<code>{R.esc(res.get('mtest_path', ''))}</code>):</p>
+            <details><summary>show MTest deck</summary>
+              <button class="btn copy-btn" data-copy-target="#mtestpre">⧉ Copy</button>
+              <pre class="log" id="mtestpre">{R.esc(res['mtest_text'])}</pre></details>"""
+        log = f"""<p><b>mfront log</b></p>
+            <details><summary>show compiler log</summary>
+              <button class="btn copy-btn" data-copy-target="#cmpre">⧉ Copy</button>
+              <pre class="log" id="cmpre">{R.esc(res['log']) or '(empty)'}</pre></details>"""
+        return f"""
+        <div class="card"><h3>Compilation result — {R.esc(res.get('behaviour', ''))}
+          {badge}</h3>
+          {libs}{intro}{mtest}{log}
+        </div>"""
+
+    def _materials_verify_card(self, res: dict | None) -> str:
+        if not res:
+            return ""
+        badge = ("<span class='badge badge-done'>passed</span>" if res["ok"]
+                 else "<span class='badge badge-failed'>failed</span>")
+        tail = (res["log"] or "")[-20000:]
+        return f"""
+        <div class="card"><h3>MTest verification {badge}</h3>
+          <p class="muted"><code>{R.esc(res['cmd'])}</code></p>
+          <pre class="log">{R.esc(tail) or '(no output)'}</pre>
+        </div>"""
+
+    def _materials_snippet_card(self, snip: dict | None) -> str:
+        if not snip:
+            return ""
+        return f"""
+        <div class="card"><h3>Generated GEOS section — {R.esc(snip['behaviour'])}</h3>
+          <p><b>GEOS <code>&lt;Constitutive&gt;</code> entry:</b></p>
+          <button class="btn copy-btn" data-copy-target="#snipxml">⧉ Copy</button>
+          <pre class="log" id="snipxml">{R.esc(snip['xml'])}</pre>
+          {f"<p><b>MTest deck:</b></p><pre class='log'>{R.esc(snip['mtest'])}</pre>" if snip.get('mtest') else ''}
+        </div>"""
+
+    def action_fetch_hoekbrown(self):
+        panel = self.panel
+        try:
+            dest = MAT.fetch_hoek_brown(panel.materials_root)
+        except Exception as exc:  # noqa: BLE001 — network/HTTP errors
+            return self.page_materials(
+                error=f"Could not fetch the Hoek–Brown source: {R.esc(exc)}<br>"
+                      "Download "
+                      f"<code>{R.esc(MAT.HOEK_BROWN['source_url'])}</code> "
+                      "manually and upload it on this page instead.")
+        return self.page_materials(
+            notice=f"<b>Hoek–Brown source fetched</b> → "
+                   f"<code>{R.esc(dest.name)}</code>. Press "
+                   "<b>⚙ Compile</b> to build the behaviour library.")
+
+    def action_material_compile(self):
+        panel = self.panel
+        c = panel.config
+        env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
+                                     c["marmot_dir"])
+        if not env["mfront_exe"]:
+            return self.page_materials(
+                error="<b>MFront not found.</b> Install TFEL/MFront first — "
+                      "<code>bash setup_materials_ubuntu.sh</code> (Ubuntu / "
+                      "WSL2), then set the executable in Settings if it is "
+                      "not on the panel's PATH.")
+        # form parsing (file upload, pasted source, or the Hoek-Brown preset)
+        ctype = self.headers.get("Content-Type", "")
+        m = re.search(r'boundary="?([^";]+)"?', ctype)
+        if not m:
+            return self.page_materials(error="malformed form (no boundary)")
+        boundary = m.group(1).encode()
+        body = self._body()
+        upload, source_text, preset = None, "", ""
+        for part in body.split(b"--" + boundary):
+            part = part.strip(b"\r\n")
+            if not part or part == b"--" or b"\r\n\r\n" not in part:
+                continue
+            head, data = part.split(b"\r\n\r\n", 1)
+            headers = head.decode("utf-8", "replace")
+            if 'name="preset"' in headers:
+                preset = data.decode("utf-8", "replace").strip()
+            elif 'name="source_text"' in headers:
+                source_text = data.decode("utf-8", "replace")
+            else:
+                fn = re.search(r'filename="([^"]*)"', headers)
+                if fn and fn.group(1) and data:
+                    upload = (os.path.basename(
+                        fn.group(1).replace("\\", "/")), data)
+        sources_dir = panel.materials_root / "sources"
+        sources_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            if preset == "hoek_brown":
+                src = MAT.hoek_brown_present(panel.materials_root)
+                if not src:
+                    return self.page_materials(
+                        error="<b>Hoek–Brown source not fetched yet.</b> "
+                              "Press “⬇ Fetch” first.")
+            elif upload:
+                name = upload[0]
+                if not name.endswith(".mfront"):
+                    name += ".mfront"
+                src = sources_dir / name
+                src.write_bytes(upload[1])
+            elif source_text.strip():
+                try:
+                    behaviour = MAT.behaviour_name(source_text)
+                except ValueError as exc:
+                    return self.page_materials(error=R.esc(str(exc)))
+                src = sources_dir / f"{behaviour}.mfront"
+                src.write_text(source_text, encoding="utf-8")
+            else:
+                return self.page_materials(
+                    error="<b>Nothing to compile.</b> Upload or paste a "
+                          "<code>.mfront</code> source.")
+        except OSError as exc:
+            return self.page_materials(error=f"could not save the source: {R.esc(exc)}")
+
+        issues = MAT.check_source(src.read_text(errors="replace"))
+        if issues:
+            return self.page_materials(
+                error="<b>Source check failed:</b><br>" +
+                      "<br>".join(R.esc(i) for i in issues))
+        out_dir = panel.materials_root / "compiled" / \
+            MAT.behaviour_name(src.read_text(errors="replace"))
+        res = MAT.compile_behaviour(env["mfront_exe"], src, out_dir)
+        res["introspect"] = {}
+        res["mtest_text"] = ""
+        res["mtest_path"] = ""
+        if res["ok"] and res["libraries"]:
+            res["introspect"] = MAT.mgis_introspect(
+                c["mgis_python"], res["libraries"][0], res["behaviour"])
+            if res["behaviour"] == MAT.HOEK_BROWN["behaviour"]:
+                res["mtest_text"] = MAT.hoek_brown_mtest(res["libraries"][0])
+                deck = out_dir / "verify_uniaxial.mtest"
+                deck.write_text(res["mtest_text"], encoding="utf-8")
+                res["mtest_path"] = str(deck)
+        return self.page_materials(compile_result=res)
+
+    def action_material_verify(self):
+        panel = self.panel
+        c = panel.config
+        env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
+                                     c["marmot_dir"])
+        form = self._form()
+        if not env["mtest_exe"]:
+            return self.page_materials(
+                error="<b>MTest not found</b> — it is installed together "
+                      "with TFEL. Reinstall TFEL or point Settings at the "
+                      "versioned <code>mtest-*</code> binary.")
+        if form.get("preset") != "hoek_brown":
+            return self.page_materials(error="unknown verification preset")
+        hb_dir = MAT.hoek_brown_source_dir(panel.materials_root)
+        libs = MAT.find_libraries(hb_dir, MAT.HOEK_BROWN["behaviour"])
+        if not libs:
+            return self.page_materials(
+                error="<b>No compiled Hoek–Brown library.</b> Compile the "
+                      "behaviour first.")
+        library = libs[0]
+        deck = hb_dir / "verify_uniaxial.mtest"
+        deck.write_text(MAT.hoek_brown_mtest(library), encoding="utf-8")
+        argv = [env["mtest_exe"], str(deck)]
+        try:
+            proc = subprocess.run(argv, capture_output=True, text=True,
+                                  timeout=600, cwd=str(hb_dir))
+            ok = proc.returncode == 0
+            log = proc.stdout + proc.stderr
+        except (OSError, subprocess.SubprocessError) as exc:
+            ok, log = False, f"failed to run {env['mtest_exe']}: {exc}"
+        return self.page_materials(verify_result={
+            "ok": ok, "cmd": " ".join(argv), "log": log[-200000:]})
+
+    def action_material_snippet(self):
+        panel = self.panel
+        form = self._form()
+        behaviour = (form.get("behaviour") or "").strip()
+        library = (form.get("library") or "").strip()
+        material_name = (form.get("material_name") or "").strip()
+        if not behaviour or not library:
+            return self.page_materials(
+                error="<b>Behaviour name and library path are required.</b>")
+        if not re.fullmatch(r"[A-Za-z_]\w*", behaviour):
+            return self.page_materials(
+                error=f"<b>“{R.esc(behaviour)}”</b> is not a valid MFront "
+                      "behaviour name (letters, digits, _, starting with a "
+                      "letter).")
+        props = None
+        raw = (form.get("properties") or "").strip()
+        if raw:
+            try:
+                props = {str(k): str(v) for k, v in json.loads(raw).items()}
+            except ValueError as exc:
+                return self.page_materials(
+                    error=f"<b>Material properties:</b> not valid JSON "
+                          f"({R.esc(exc)}).")
+        xml = MAT.geos_solid_snippet(behaviour, library, props,
+                                     material_name=material_name)
+        mtest = MAT.mtest_deck(behaviour, library, props or {}) if props \
+            else ""
+        return self.page_materials(
+            snippet={"xml": xml, "mtest": mtest, "behaviour": behaviour})
+
+    def api_materials_env(self):
+        c = self.panel.config
+        env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
+                                     c["marmot_dir"])
+        env["hoek_brown_source"] = str(
+            MAT.hoek_brown_present(self.panel.materials_root) or "")
+        self._send(200, json.dumps(env).encode(), "application/json")
 
     # --------------------------------------------------------------- actions --
     def action_case_new(self):

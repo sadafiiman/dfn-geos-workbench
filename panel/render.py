@@ -29,6 +29,7 @@ def layout(title: str, body: str, active: str = "") -> str:
     nav = [
         ("", "Dashboard"),
         ("quick", "Quick process"),
+        ("materials", "Materials"),
         ("settings", "Settings"),
         ("docs", "Guide"),
     ]

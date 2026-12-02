@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Material-library module tests (panel.materials).
+
+Covers the MFront/MGIS + Marmot support added in the Task-2 extension:
+behaviour-source parsing and pre-flight checks, MTest deck generation
+(OpenGeoSys Hoek–Brown skeleton), the GEOS external-model XML section and
+deck injection (comments preserved, idempotent placement), MGIS↔TFEL
+version pairing, toolchain detection against a fake PATH, and the
+compilation command the panel builds.
+
+Run from the workbench root:  python3 tests/test_materials.py
+"""
+import os
+import stat
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from panel import materials as MAT  # noqa: E402
+
+_HB_SOURCE = """// SPDX-License-Identifier: BSD-3-Clause
+@Author test;
+@DSL Implicit;
+@Behaviour HoekBrownC2;
+@Algorithm NewtonRaphson;
+@Brick StandardElasticity;
+@MaterialProperty stress sigma_ci;
+@StateVariable real lam;
+"""
+
+
+class BehaviourNameTests(unittest.TestCase):
+    def test_name_from_source(self):
+        self.assertEqual(MAT.behaviour_name(_HB_SOURCE), "HoekBrownC2")
+
+    def test_missing_declaration_raises(self):
+        with self.assertRaises(ValueError):
+            MAT.behaviour_name("// not an mfront file\nint main(){}")
+
+    def test_check_source_flags_empty_file(self):
+        issues = MAT.check_source("")
+        self.assertTrue(any("Behaviour" in i for i in issues))
+        self.assertTrue(any("MFront" in i for i in issues))
+
+    def test_check_source_passes_real_source(self):
+        self.assertEqual(MAT.check_source(_HB_SOURCE), [])
+
+
+class MTestDeckTests(unittest.TestCase):
+    def test_deck_contains_behaviour_and_properties(self):
+        deck = MAT.mtest_deck("MyBehaviour", "/tmp/libMyBehaviour.so",
+                              {"YoungModulus": "1e10"})
+        self.assertIn("@Behaviour<generic> '/tmp/libMyBehaviour.so' "
+                      "'MyBehaviour';", deck)
+        self.assertIn("@MaterialProperty<constant> 'YoungModulus' 1e10;",
+                      deck)
+        self.assertIn("@ExternalStateVariable 'Temperature'", deck)
+        self.assertIn("@Times{0., 'tmax' in 100};", deck)
+
+    def test_tmax_declared_before_use(self):
+        deck = MAT.mtest_deck("B", "lib.so", {})
+        self.assertLess(deck.index("@Real 'tmax'"),
+                        deck.index("@ImposedStrain 'EXX'"))
+
+    def test_hoek_brown_deck_matches_ogs_benchmark(self):
+        deck = MAT.hoek_brown_mtest("lib/libHoekBrownC2.so")
+        self.assertIn("'HoekBrownC2'", deck)
+        self.assertIn("'UniaxialCompressiveStrengthF' 30.;", deck)
+        self.assertIn("'CurveFittingParameterF' 4.3;", deck)
+        self.assertIn("'TransitionAngle' 28;", deck)
+
+
+class GeosSnippetTests(unittest.TestCase):
+    def test_snippet_is_valid_xml_and_carries_attributes(self):
+        xml = MAT.geos_solid_snippet("HoekBrownC2", "lib/libHoekBrownC2.so",
+                                     {"YoungModulus": "1e10"},
+                                     material_name="rock_hb")
+        frag = ET.fromstring(xml)
+        self.assertEqual(frag.tag, "MFront")
+        self.assertEqual(frag.get("behaviour"), "HoekBrownC2")
+        self.assertEqual(frag.get("library"), "lib/libHoekBrownC2.so")
+        self.assertEqual(frag.get("name"), "rock_hb")
+        prop = frag.find("MaterialProperties/MaterialProperty")
+        self.assertIsNotNone(prop)
+        self.assertEqual(prop.get("name"), "YoungModulus")
+
+    def test_default_material_name_derived_from_behaviour(self):
+        frag = ET.fromstring(
+            MAT.geos_solid_snippet("MyModel", "libMyModel.so"))
+        self.assertEqual(frag.get("name"), "mfront_MyModel")
+
+
+class InjectTests(unittest.TestCase):
+    _DECK = """<?xml version="1.0"?>
+<Problem>
+  <!-- existing deck comment -->
+  <Constitutive>
+    <ElasticIsotropic name="matrix" youngsModulus="1e9"/>
+  </Constitutive>
+</Problem>"""
+
+    def test_injection_appends_to_constitutive(self):
+        out = MAT.inject_solid_model(
+            self._DECK, MAT.geos_solid_snippet("B", "libB.so"))
+        root = ET.fromstring(out)
+        constitutive = root.find("Constitutive")
+        names = [child.tag for child in constitutive]
+        self.assertEqual(names, ["ElasticIsotropic", "MFront"])
+
+    def test_injection_preserves_comments(self):
+        out = MAT.inject_solid_model(
+            self._DECK, MAT.geos_solid_snippet("B", "libB.so"))
+        self.assertIn("existing deck comment", out)
+
+    def test_injection_creates_missing_constitutive_block(self):
+        deck = "<Problem><NumericalMethods/></Problem>"
+        out = MAT.inject_solid_model(deck,
+                                     MAT.geos_solid_snippet("B", "l.so"))
+        root = ET.fromstring(out)
+        self.assertIsNotNone(root.find("Constitutive/MFront"))
+
+
+class PairingTests(unittest.TestCase):
+    def test_known_pairs(self):
+        self.assertEqual(MAT.TFEL_MGIS_PAIRING["5.1"], "3.1")
+        self.assertEqual(MAT.TFEL_MGIS_PAIRING["4.2"], "2.2")
+
+    def test_environment_reports_expected_mgis(self):
+        env = MAT.detect_environment(ttl=0)
+        self.assertEqual(env["expected_mgis"],
+                         MAT.TFEL_MGIS_PAIRING.get(
+                             ".".join(env["mfront_version"].split(".")[:2]),
+                             ""))
+
+
+class DetectionTests(unittest.TestCase):
+    def test_find_mfront_empty_when_absent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_path = tmp + "/bin-empty"
+            os.makedirs(fake_path)
+            old = os.environ.get("PATH", "")
+            try:
+                os.environ["PATH"] = fake_path
+                self.assertEqual(MAT.find_mfront(""), "")
+            finally:
+                os.environ["PATH"] = old
+
+    def test_find_mfront_sees_versioned_sibling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bindir = Path(tmp) / "bin"
+            bindir.mkdir()
+            mtest = bindir / "mtest-5.1.0"
+            mfront = bindir / "mfront-5.1.0"
+            for exe in (mtest, mfront):
+                exe.write_text("#!/bin/sh\nexit 0\n")
+                exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+            old = os.environ.get("PATH", "")
+            try:
+                os.environ["PATH"] = str(bindir)
+                found = MAT.find_mfront("")
+            finally:
+                os.environ["PATH"] = old
+            self.assertEqual(Path(found).name, "mfront-5.1.0")
+            # mtest is found through the same versioned sibling logic
+            self.assertEqual(Path(MAT.find_mtest(found)).name,
+                             "mtest-5.1.0")
+
+    def test_detect_marmot_env_and_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inc = Path(tmp) / "include" / "Marmot"
+            inc.mkdir(parents=True)
+            self.assertEqual(MAT.detect_marmot(tmp), tmp)
+            old = os.environ.get("MARMOT_INSTALL_DIR")
+            try:
+                os.environ["MARMOT_INSTALL_DIR"] = tmp
+                self.assertEqual(MAT.detect_marmot(""), tmp)
+            finally:
+                if old is None:
+                    os.environ.pop("MARMOT_INSTALL_DIR", None)
+                else:
+                    os.environ["MARMOT_INSTALL_DIR"] = old
+
+    def test_detect_marmot_missing(self):
+        self.assertEqual(MAT.detect_marmot("/nonexistent-xyz"), "")
+
+
+class CompileCommandTests(unittest.TestCase):
+    def test_compile_runs_generic_interface_and_finds_library(self):
+        """Full round trip against a stub mfront that 'compiles' a file."""
+        with tempfile.TemporaryDirectory() as tmp:
+            bindir = Path(tmp) / "bin"
+            bindir.mkdir()
+            fake = bindir / "mfront"
+            fake.write_text(
+                "#!/bin/sh\n"
+                "for a in \"$@\"; do :; done\n"
+                "mkdir -p src\n"
+                "printf 'lib' > libHoekBrownC2.so\n"
+                "exit 0\n")
+            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+            src = Path(tmp) / "HoekBrownC2.mfront"
+            src.write_text(_HB_SOURCE)
+            out = Path(tmp) / "out"
+            res = MAT.compile_behaviour(str(fake), src, out)
+            self.assertTrue(res["ok"], res["log"])
+            self.assertEqual(res["behaviour"], "HoekBrownC2")
+            self.assertEqual([Path(p).name for p in res["libraries"]],
+                             ["libHoekBrownC2.so"])
+
+    def test_compile_reports_missing_behaviour_declaration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "bad.mfront"
+            src.write_text("nothing here")
+            res = MAT.compile_behaviour("/bin/true", src, Path(tmp) / "o")
+            self.assertFalse(res["ok"])
+            self.assertIn("@Behaviour", res["log"])
+
+
+class HoekBrownTests(unittest.TestCase):
+    def test_constants_point_at_the_ogs_model(self):
+        self.assertEqual(MAT.HOEK_BROWN["behaviour"], "HoekBrownC2")
+        self.assertTrue(MAT.HOEK_BROWN["source_url"].endswith(
+            "MaterialLib/SolidModels/MFront/HoekBrownC2.mfront"))
+        self.assertIn("BSD-3-Clause", MAT.HOEK_BROWN["license"])
+
+    def test_presence_and_root_layout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            self.assertIsNone(MAT.hoek_brown_present(home))
+            d = MAT.hoek_brown_source_dir(home)
+            d.mkdir(parents=True)
+            src = d / MAT.HOEK_BROWN["source_name"]
+            src.write_text(_HB_SOURCE)
+            self.assertEqual(MAT.hoek_brown_present(home), src)
+            self.assertEqual(MAT.materials_root(home), home / "materials")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
