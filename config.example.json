@@ -8,5 +8,8 @@
     "dfnworks_backend": "auto",
     "geos_backend": "native",
     "geos_docker_image": "",
+    "mfront_exe": "",
+    "mgis_python": "",
+    "marmot_dir": "",
     "panel_port": 8765
 }

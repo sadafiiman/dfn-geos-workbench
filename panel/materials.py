@@ -1,0 +1,472 @@
+"""External constitutive material libraries — MFront/TFEL, MGIS, Marmot.
+
+Stage-1 support of the material-library extension described in
+``report/constitutive_libraries_report.md`` (Task 2):
+
+* detect the local toolchain (``mfront`` executable, MGIS python bindings,
+  Marmot installation) and report versions;
+* compile ``.mfront`` behaviour sources into shared libraries through the
+  MFront *generic* interface — the interface MGIS consumers (GEOS, OGS,
+  FEniCS, ...) load at runtime;
+* introspect a compiled behaviour library through the MGIS python bindings;
+* generate MTest verification decks and the GEOS XML section that a
+  Stage-2 GEOS build (with the MGIS-backed solid model) consumes.
+
+The panel itself stays standard-library only: detection shells out to
+``mfront`` / a python one-liner, and every generated artefact is plain text.
+Compiling and running behaviours always happens in dedicated sub-processes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+import urllib.request
+from pathlib import Path
+
+PKG_DIR = Path(__file__).resolve().parent
+
+# MGIS release ↔ TFEL release (from the MGIS README "Versions, branches").
+# Used both for install guidance and to warn about mismatched stacks.
+TFEL_MGIS_PAIRING = {
+    "5.2": "3.2", "5.1": "3.1", "5.0": "3.0",
+    "4.2": "2.2", "4.1": "2.1", "4.0": "2.0",
+    "3.4": "1.2", "3.3": "1.1", "3.2": "1.0",
+}
+
+# The Hoek–Brown behaviour developed for OpenGeoSys (BSD-3-Clause), the
+# priority model of the Task-2 extension.  Compiled independently of OGS:
+# the source is a single self-contained .mfront file.
+HOEK_BROWN = {
+    "behaviour": "HoekBrownC2",
+    "source_url": ("https://raw.githubusercontent.com/ufz/ogs/master/"
+                   "MaterialLib/SolidModels/MFront/HoekBrownC2.mfront"),
+    "source_name": "HoekBrownC2.mfront",
+    "license": "BSD-3-Clause (OpenGeoSys Community)",
+    "reference": ("https://www.opengeosys.org/docs/benchmarks/"
+                  "small-deformations/hoekbrownyieldcriterion/"),
+    # Material set of the OGS benchmark (stress unit: MPa).
+    "properties": {
+        "YoungModulus": "10000.",
+        "PoissonRatio": "0.2",
+        "UniaxialCompressiveStrengthF": "30.",
+        "CurveFittingParameterF": "4.3",
+        "ExponentF": "0.502",
+        "EstimatedParameterF": "0.02",
+        "InitialJ2": "1e-8",
+        "J2TOL": "1e-6",
+        "TransitionAngle": "28",
+        "UniaxialCompressiveStrengthG": "30.",
+        "CurveFittingParameterG": "0.05",
+        "ExponentG": "0.5",
+        "EstimatedParameterG": "1.0",
+    },
+    "temperature": "293.15",
+}
+
+# Material libraries compiled/fetched by the panel live here (like cases/).
+def materials_root(home: Path) -> Path:
+    return Path(home) / "materials"
+
+
+# ------------------------------------------------------------------ detection --
+_env_cache: dict[tuple, tuple[float, dict]] = {}
+_ENV_TTL = 20.0          # seconds; `mfront --version` costs ~0.1 s but the
+                         # python probe can take longer on cold caches
+
+
+def invalidate_env_cache() -> None:
+    """Drop the cached toolchain snapshot (called after Settings change)."""
+    _env_cache.clear()
+
+
+def find_mfront(configured: str = "") -> str:
+    """Locate the mfront executable ('' when absent).
+
+    Handles both plain ``mfront`` and the version-suffixed binaries produced
+    by ``TFEL_APPEND_VERSION=ON`` (e.g. ``mfront-5.1.0``).
+    """
+    if configured and Path(configured).is_file():
+        return str(Path(configured).resolve())
+    exe = shutil.which("mfront")
+    if exe:
+        return exe
+    # version-suffixed binaries anywhere on PATH (and next to sibling tools)
+    searched = [Path(d) for d in os.environ.get("PATH", "").split(os.pathsep)
+                if d.strip()]
+    for tool in filter(None, (shutil.which("mtest"),
+                              shutil.which("tfel-config"))):
+        d = Path(tool).parent
+        if d not in searched:
+            searched.append(d)
+    for d in searched:
+        for p in sorted(d.glob("mfront-*")):
+            if p.is_file() and os.access(str(p), os.X_OK):
+                return str(p)
+    return ""
+
+
+def mfront_version(exe: str) -> str:
+    """'5.1.0' style version string, or '' when it cannot be parsed."""
+    if not exe:
+        return ""
+    try:
+        proc = subprocess.run([exe, "--version"], capture_output=True,
+                              text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    m = re.search(r"(\d+\.\d+\.\d+)", proc.stdout + proc.stderr)
+    return m.group(1) if m else ""
+
+
+def find_mtest(mfront_exe: str = "") -> str:
+    """Locate the mtest executable (installed together with TFEL)."""
+    for cand in ("mtest",):
+        exe = shutil.which(cand)
+        if exe:
+            return exe
+    if mfront_exe:                      # versioned sibling of mfront
+        d = Path(mfront_exe).parent
+        stem = Path(mfront_exe).name
+        m = re.match(r"mfront-(.+)$", stem)
+        if m:
+            p = d / f"mtest-{m.group(1)}"
+            if p.is_file():
+                return str(p)
+        for p in sorted(d.glob("mtest-*")):
+            if p.is_file() and os.access(str(p), os.X_OK):
+                return str(p)
+    return ""
+
+
+def detect_python_mgis(python_exe: str = "") -> str:
+    """MGIS python-bindings version ('' when not importable).
+
+    ``python_exe`` may point at any interpreter — MGIS bindings are usually
+    installed into the python TFEL was built against, not necessarily the
+    panel's venv.
+    """
+    py = python_exe or shutil.which("python3") or shutil.which("python") or ""
+    if not py:
+        return ""
+    probe = (
+        "import json,sys\n"
+        "try:\n"
+        "    import mgis\n"
+        "    v = getattr(mgis, '__version__', None) or "
+        "getattr(mgis, 'version', '')\n"
+        "    print(json.dumps({'ok': True, 'version': str(v),\n"
+        "                        'path': getattr(mgis, '__file__', '')}))\n"
+        "except Exception as exc:\n"
+        "    print(json.dumps({'ok': False, 'error': str(exc)}))\n"
+    )
+    try:
+        proc = subprocess.run([py, "-c", probe], capture_output=True,
+                              text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    try:
+        data = json.loads(proc.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return ""
+    return str(data.get("version") or "present") if data.get("ok") else ""
+
+
+def detect_marmot(marmot_dir: str = "") -> str:
+    """Marmot install prefix ('' when absent).
+
+    Checks the configured directory, then ``MARMOT_INSTALL_DIR``, then the
+    usual prefixes.  A prefix counts when it contains the Marmot headers or
+    the shared library (``libMarmotCore`` / ``MarmotCore.dll``).
+    """
+    candidates = []
+    if marmot_dir:
+        candidates.append(Path(marmot_dir))
+    env = os.environ.get("MARMOT_INSTALL_DIR")
+    if env:
+        candidates.append(Path(env))
+    candidates += [Path.home() / ".local", Path("/usr/local"),
+                   Path.home() / "miniconda3" / "envs" / "marmot-env",
+                   Path.home() / "anaconda3" / "envs" / "marmot-env"]
+    for cand in candidates:
+        if (cand / "include" / "Marmot").is_dir():
+            return str(cand)
+        for sub in ("lib", "lib64", "bin"):
+            d = cand / sub
+            if d.is_dir() and any(d.glob("libMarmot*")):
+                return str(cand)
+    return ""
+
+
+def detect_environment(mfront_exe: str = "", mgis_python: str = "",
+                       marmot_dir: str = "", ttl: float = _ENV_TTL) -> dict:
+    """One snapshot of the material toolchain, cached briefly."""
+    key = (mfront_exe, mgis_python, marmot_dir)
+    now = time.monotonic()
+    hit = _env_cache.get(key)
+    if hit and now - hit[0] < ttl:
+        return dict(hit[1])
+
+    mfront = find_mfront(mfront_exe)
+    version = mfront_version(mfront)
+    mgis = detect_python_mgis(mgis_python)
+    marmot = detect_marmot(marmot_dir)
+    parts = version.split(".")
+    mgis_wanted = TFEL_MGIS_PAIRING.get(
+        f"{parts[0]}.{parts[1]}" if len(parts) > 1 else version, "")
+    if mgis and mgis != "present" and mgis_wanted:
+        pairing_ok = mgis.startswith(mgis_wanted)
+    elif mgis:
+        pairing_ok = None        # installed, version unknown — cannot compare
+    else:
+        pairing_ok = False
+    env = {
+        "mfront_exe": mfront,
+        "mfront_version": version,
+        "mtest_exe": find_mtest(mfront),
+        "mgis_version": mgis,
+        "mgis_python": mgis_python or "",
+        "marmot_dir": marmot,
+        "expected_mgis": mgis_wanted,
+        "pairing_ok": pairing_ok,
+    }
+    _env_cache[key] = (now, env)
+    return dict(env)
+
+
+# ---------------------------------------------------------------- compilation --
+_BEHAVIOUR_RE = re.compile(r"^\s*@Behaviour\s+([A-Za-z_]\w*)\s*;", re.M)
+_DSL_RE = re.compile(r"^\s*@(?:DSL|Model|MaterialProperty|Behaviour)\b", re.M)
+
+
+def behaviour_name(source_text: str) -> str:
+    """The behaviour name declared with ``@Behaviour`` in a .mfront source."""
+    m = _BEHAVIOUR_RE.search(source_text)
+    if not m:
+        raise ValueError(
+            "no '@Behaviour <name>;' declaration found — is this an MFront "
+            "behaviour source file?")
+    return m.group(1)
+
+
+def check_source(source_text: str) -> list[str]:
+    """Cheap pre-flight checks before shelling out to mfront."""
+    issues = []
+    if not _BEHAVIOUR_RE.search(source_text):
+        issues.append("no '@Behaviour <name>;' declaration found")
+    if not _DSL_RE.search(source_text):
+        issues.append("no '@DSL' / behaviour keywords found — the file does "
+                      "not look like an MFront source")
+    return issues
+
+
+def compile_behaviour(mfront_exe: str, source: Path, out_dir: Path,
+                      timeout: float = 1800.0) -> dict:
+    """Compile a .mfront behaviour into a shared library (generic interface).
+
+    Runs ``mfront --obuild --interface=generic <source>`` with ``out_dir``
+    as working directory (MFront writes the generated sources and the
+    library there) and returns ``{ok, log, behaviour, libraries}``.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    source = Path(source)
+    result = {"ok": False, "log": "", "behaviour": "", "libraries": []}
+    try:
+        result["behaviour"] = behaviour_name(source.read_text(errors="replace"))
+    except (OSError, ValueError) as exc:
+        result["log"] = str(exc)
+        return result
+    argv = [mfront_exe, "--obuild", "--interface=generic", str(source)]
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True,
+                              timeout=timeout, cwd=str(out_dir))
+        result["log"] = (proc.stdout + proc.stderr)[-200000:]
+        result["ok"] = proc.returncode == 0
+    except (OSError, subprocess.SubprocessError) as exc:
+        result["log"] = f"failed to run {mfront_exe}: {exc}"
+        return result
+    if result["ok"]:
+        result["libraries"] = find_libraries(out_dir, result["behaviour"])
+        result["ok"] = bool(result["libraries"])
+        if not result["ok"]:
+            result["log"] += ("\n(panel) mfront reported success but no "
+                              "shared library was produced in "
+                              f"{out_dir}")
+    return result
+
+
+def find_libraries(out_dir: Path, behaviour: str) -> list[str]:
+    """Shared libraries produced by a behaviour compilation, preferring the
+    ones named after the behaviour (``lib<Behaviour>.so``)."""
+    exts = (".so", ".dll", ".dylib")
+    found = []
+    for p in sorted(out_dir.rglob("*")):
+        if p.is_file() and p.suffix in exts:
+            found.append(p)
+    named = [p for p in found
+             if behaviour.lower() in p.stem.lower().replace("-", "").replace("_", "")]
+    return [str(p) for p in (named or found)]
+
+
+# -------------------------------------------------------------- introspection --
+_MGIS_PROBE = (
+    "import json\n"
+    "from mgis import behaviour as mgis_b\n"
+    "import sys\n"
+    "lib, beh = sys.argv[1], sys.argv[2]\n"
+    "out = {}\n"
+    "try:\n"
+    "    b = mgis_b.load(lib, beh)\n"
+    "    def names(xs):\n"
+    "        try:\n"
+    "            return [x.name for x in xs]\n"
+    "        except Exception:\n"
+    "            return [str(x) for x in xs]\n"
+    "    out['behaviour'] = getattr(b, 'behaviour', beh)\n"
+    "    out['hypothesis'] = str(getattr(b, 'hypothesis', ''))\n"
+    "    out['gradients'] = names(getattr(b, 'gradients', []))\n"
+    "    out['material_properties'] = names(getattr(b, 'material_properties', []))\n"
+    "    out['external_state_variables'] = names(getattr(b, 'external_state_variables', []))\n"
+    "    out['internal_state_variables'] = names(getattr(b, 'internal_state_variables', []))\n"
+    "    print(json.dumps(out))\n"
+    "except Exception as exc:\n"
+    "    print(json.dumps({'error': str(exc)}))\n"
+)
+
+
+def mgis_introspect(python_exe: str, library: str, behaviour: str) -> dict:
+    """Load a behaviour library through MGIS and describe its interface."""
+    py = python_exe or shutil.which("python3") or shutil.which("python") or ""
+    if not py:
+        return {"error": "no python interpreter available"}
+    try:
+        proc = subprocess.run(
+            [py, "-c", _MGIS_PROBE, str(library), behaviour],
+            capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"error": f"failed to run {py}: {exc}"}
+    try:
+        line = proc.stdout.strip().splitlines()[-1]
+        data = json.loads(line)
+    except (ValueError, IndexError):
+        return {"error": (proc.stderr or proc.stdout or "no output")[-2000:]}
+    return data
+
+
+# ---------------------------------------------------------------- generators --
+def mtest_deck(behaviour: str, library: str, properties: dict,
+               temperature: str = "293.15", tmax: str = "1.",
+               strain: str = "5e-3", steps: int = 100) -> str:
+    """An MTest deck that drives a generic-interface behaviour in uniaxial
+    tension (same skeleton as the OpenGeoSys Hoek–Brown benchmark tests)."""
+    props = "\n".join(
+        f"@MaterialProperty<constant> '{name}' {value};"
+        for name, value in properties.items())
+    return f"""@Behaviour<generic> '{library}' '{behaviour}';
+
+{props}
+
+@ExternalStateVariable 'Temperature' {temperature};
+
+@Real 'tmax' {tmax};
+@ImposedStrain 'EXX' {{0 : 0, 'tmax' : '{strain}'}};
+@ImposedStrain 'EYY' {{0 : 0, 'tmax' : 0}};
+@ImposedStrain 'EZZ' {{0 : 0, 'tmax' : 0}};
+
+@NonLinearConstraint<Stress> 'SXY';
+@NonLinearConstraint<Stress> 'SXZ';
+@NonLinearConstraint<Stress> 'SYZ';
+
+@Times{{0., 'tmax' in {steps}}};
+"""
+
+
+def hoek_brown_mtest(library: str) -> str:
+    """Verification deck for the OpenGeoSys Hoek–Brown behaviour
+    (uniaxial loading, material set of the OGS benchmark)."""
+    return mtest_deck(HOEK_BROWN["behaviour"], library,
+                      HOEK_BROWN["properties"],
+                      temperature=HOEK_BROWN["temperature"])
+
+
+def geos_solid_snippet(behaviour: str, library: str,
+                       properties: dict | None = None,
+                       material_name: str = "") -> str:
+    """The GEOS `<Constitutive>` section for an MFront-backed solid model.
+
+    Requires a GEOS build providing the external-material (MGIS) solid model
+    — the Stage-2 deliverable described in the Task-2 report.  The attribute
+    names follow the convention of the reference MFront integrations
+    (library path + behaviour name + material properties); once the GEOS
+    interface lands, only the element name may need a mechanical rename.
+    """
+    name = material_name or f"mfront_{behaviour}"
+    props = ""
+    if properties:
+        rows = "\n".join(
+            f'    <MaterialProperty name="{k}" value="{v}"/>'
+            for k, v in properties.items())
+        props = f"\n  <MaterialProperties>\n{rows}\n  </MaterialProperties>"
+    return f"""  <!-- External constitutive model (MFront/MGIS) — requires a
+       GEOS build with the external-material solid model interface
+       (Task-2 Stage 2). Until then GEOS will reject this block; use the
+       MTest deck to verify the behaviour itself. -->
+  <MFront name="{name}"
+    library="{library}"
+    behaviour="{behaviour}">{props}
+  </MFront>"""
+
+
+def inject_solid_model(deck_text: str, snippet: str) -> str:
+    """Insert a generated solid-model snippet into a GEOS deck.
+
+    The snippet is parsed as XML and appended to the deck's
+    ``<Constitutive>`` block (created at the end of ``<Problem>`` when the
+    deck has none).  XML comments in the deck are preserved.
+    """
+    import xml.etree.ElementTree as ET
+
+    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
+    root = ET.fromstring(deck_text, parser=parser)
+    constitutive = root.find("Constitutive")
+    if constitutive is None:
+        constitutive = ET.SubElement(root, "Constitutive")
+    frag = ET.fromstring(snippet)
+    constitutive.append(frag)
+    return ET.tostring(root, encoding="unicode")
+
+
+# --------------------------------------------------------------- hoek brown --
+def hoek_brown_source_dir(home: Path) -> Path:
+    return materials_root(home) / "hoek_brown"
+
+
+def hoek_brown_present(home: Path) -> Path | None:
+    src = hoek_brown_source_dir(home) / HOEK_BROWN["source_name"]
+    return src if src.is_file() else None
+
+
+def fetch_hoek_brown(home: Path, timeout: float = 60.0) -> Path:
+    """Download the OpenGeoSys Hoek–Brown MFront source (BSD-3-Clause)."""
+    dest_dir = hoek_brown_source_dir(home)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / HOEK_BROWN["source_name"]
+    req = urllib.request.Request(
+        HOEK_BROWN["source_url"],
+        headers={"User-Agent": "dfn-geos-workbench/1.1"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = resp.read()
+    if b"@Behaviour" not in data:
+        raise ValueError("downloaded file does not look like an MFront source")
+    dest.write_bytes(data)
+    (dest_dir / "README.txt").write_text(
+        f"source: {HOEK_BROWN['source_url']}\n"
+        f"license: {HOEK_BROWN['license']}\n"
+        f"reference: {HOEK_BROWN['reference']}\n",
+        encoding="utf-8")
+    return dest

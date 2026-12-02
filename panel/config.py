@@ -39,6 +39,11 @@ DEFAULTS = {
     "dfnworks_backend": "auto",   # auto | native | docker
     "geos_backend": "auto",       # auto | native | docker (image name below)
     "geos_docker_image": "",
+    # external constitutive material libraries (Task-2 extension; see
+    # report/constitutive_libraries_report.md and docs/MATERIAL_LIBRARIES.md)
+    "mfront_exe": "",             # MFront executable (blank = autodetect on PATH)
+    "mgis_python": "",            # python with MGIS bindings (blank = autodetect)
+    "marmot_dir": "",             # Marmot install prefix (blank = autodetect)
     "panel_port": 8765,
 }
 
