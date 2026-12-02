@@ -162,7 +162,13 @@ fi
 MFRONT="$(command -v mfront || ls "${PREFIX}"/bin/mfront-* 2>/dev/null | head -1)"
 [ -n "${MFRONT}" ] || fail "mfront not found after the TFEL install"
 MTEST="$(command -v mtest || ls "${PREFIX}"/bin/mtest-* 2>/dev/null | head -1 || true)"
-record "TFEL:      ${MFRONT} — $("${MFRONT}" --version 2>&1 | head -1)"
+TFEL_VER="$("${MFRONT}" --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+record "TFEL:      ${MFRONT} — version ${TFEL_VER:-unknown}"
+# MGIS' FindTFEL assumes the non-versioned share/tfel/cmake directory; with
+# TFEL_APPEND_VERSION the configs live in share/tfel-<ver>/cmake, so point it
+# there explicitly (otherwise find_package(TFELTests) fails).
+TFEL_CMAKE_DIR="$(ls -d "${PREFIX}"/share/tfel*/cmake 2>/dev/null | head -1 || true)"
+[ -n "${TFEL_CMAKE_DIR}" ] || warn "TFEL cmake config directory not found"
 
 # ----------------------------------------------------------------- step 2 --
 say "Step 2 — MGIS (${MGIS_TAG})"
@@ -183,6 +189,7 @@ cmake -S "${MGIS_SRC}" -B "${MGIS_BUILD}" \
   ${POLICY} \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
+  -DTFEL_DIR="${TFEL_CMAKE_DIR}" \
   -Denable-python-bindings=${PYBINDINGS} \
   -Denable-c-bindings=OFF \
   -Denable-parallel-stl-algorithms=${PSTM} \
@@ -211,6 +218,7 @@ if [ "${WITH_GALLERY}" = "1" ]; then
     ${POLICY} \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
+    -DTFEL_DIR="${TFEL_CMAKE_DIR}" \
     -Denable-generic-behaviours=ON \
     -Denable-generic-material-properties=ON \
     -Denable-website=OFF

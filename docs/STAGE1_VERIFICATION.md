@@ -110,6 +110,14 @@ mfront --version
    TBB absent, configure with `-Denable-parallel-stl-algorithms=OFF`; the
    script detects `libtbb` and sets the flag automatically (`--apt`
    installs `libtbb-dev` so the feature stays on).
+5. **MGIS' `FindTFEL` assumes the non-versioned cmake directory.**
+   `env.sh` exports `TFELHOME`, which makes MGIS derive
+   `TFEL_DIR=<prefix>/share/tfel/cmake`; with `TFEL_APPEND_VERSION=ON` the
+   configs are in `share/tfel-5.1.0/cmake`, so
+   `find_package(TFELTests)` fails (the library and its config *are*
+   installed — TFEL ships `libTFELTests` even without its test suite).
+   Passing `-DTFEL_DIR=<prefix>/share/tfel-5.1.0/cmake` to the MGIS (and
+   MFrontGallery) configure fixes it; the script derives that path.
 
 ### 3.3 MGIS 3.1 (python bindings)
 
