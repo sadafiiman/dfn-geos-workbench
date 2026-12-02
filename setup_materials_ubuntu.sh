@@ -368,7 +368,7 @@ fi
   echo "PATH exports for the panel:"
   echo "  export PATH=${PREFIX}/bin:\$PATH"
   echo "  export LD_LIBRARY_PATH=${PREFIX}/lib:\${LD_LIBRARY_PATH:-}"
-  echo "  source ${PREFIX}/share/tfel-*/env/env.sh   # versioned install dir"
+  echo "  source ${PREFIX}/share/tfel/env/env.sh     # TFEL environment"
   echo "  (the panel detects all of this on its own — see Materials page)"
 } >> "${REPORT}"
 
