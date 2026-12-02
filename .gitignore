@@ -10,6 +10,9 @@ materials/
 panel.db
 config.json
 
+# --- material-toolchain sources + build trees (setup_materials_ubuntu.sh) ---
+external/
+
 # --- dfnWorks / LaGriT binaries and regenerable intermediates ---
 # (everything excluded here is reproducible: rerun poc/run_dfn_example.py
 #  and poc/run_dfm.py in the ees16/dfnworks docker image, then
