@@ -84,6 +84,49 @@ def invalidate_env_cache() -> None:
     _env_cache.clear()
 
 
+def _candidate_prefixes() -> list[Path]:
+    """Install prefixes where the TFEL stack is typically found."""
+    prefixes = []
+    for env in ("TFELHOME", "MFRONT_PREFIX", "MGIS_PREFIX"):
+        val = os.environ.get(env)
+        if val:
+            prefixes.append(Path(val))
+    prefixes += [Path.home() / ".local", Path("/usr/local"), Path("/opt/tfel")]
+    return prefixes
+
+
+def _bin_dirs() -> list[Path]:
+    """Directories searched for the TFEL executables: PATH, then prefixes.
+
+    The panel may run in an environment that never sourced
+    ``<prefix>/share/tfel/env/env.sh``; scanning the standard prefixes keeps
+    autodetection working in that case (Settings can always override).
+    """
+    dirs: list[Path] = []
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        if d.strip():
+            dirs.append(Path(d))
+    for prefix in _candidate_prefixes():
+        bg = prefix / "bin"
+        if bg.is_dir():
+            dirs.append(bg)
+    out = []
+    for d in dirs:
+        if d not in out:
+            out.append(d)
+    return out
+
+
+def _versioned_tool(dirs: list[Path], stem: str) -> str:
+    """Newest version-suffixed binary (``mfront-5.1.0``) in ``dirs``."""
+    for d in dirs:
+        cands = [p for p in sorted(d.glob(f"{stem}-*"))
+                 if p.is_file() and os.access(str(p), os.X_OK)]
+        if cands:
+            return str(cands[-1])
+    return ""
+
+
 def find_mfront(configured: str = "") -> str:
     """Locate the mfront executable ('' when absent).
 
@@ -95,19 +138,12 @@ def find_mfront(configured: str = "") -> str:
     exe = shutil.which("mfront")
     if exe:
         return exe
-    # version-suffixed binaries anywhere on PATH (and next to sibling tools)
-    searched = [Path(d) for d in os.environ.get("PATH", "").split(os.pathsep)
-                if d.strip()]
+    dirs = _bin_dirs()
     for tool in filter(None, (shutil.which("mtest"),
                               shutil.which("tfel-config"))):
-        d = Path(tool).parent
-        if d not in searched:
-            searched.append(d)
-    for d in searched:
-        for p in sorted(d.glob("mfront-*")):
-            if p.is_file() and os.access(str(p), os.X_OK):
-                return str(p)
-    return ""
+        if Path(tool).parent not in dirs:
+            dirs.insert(0, Path(tool).parent)
+    return _versioned_tool(dirs, "mfront")
 
 
 def mfront_version(exe: str) -> str:
@@ -125,22 +161,17 @@ def mfront_version(exe: str) -> str:
 
 def find_mtest(mfront_exe: str = "") -> str:
     """Locate the mtest executable (installed together with TFEL)."""
-    for cand in ("mtest",):
-        exe = shutil.which(cand)
-        if exe:
-            return exe
+    exe = shutil.which("mtest")
+    if exe:
+        return exe
     if mfront_exe:                      # versioned sibling of mfront
         d = Path(mfront_exe).parent
-        stem = Path(mfront_exe).name
-        m = re.match(r"mfront-(.+)$", stem)
+        m = re.match(r"mfront-(.+)$", Path(mfront_exe).name)
         if m:
             p = d / f"mtest-{m.group(1)}"
             if p.is_file():
                 return str(p)
-        for p in sorted(d.glob("mtest-*")):
-            if p.is_file() and os.access(str(p), os.X_OK):
-                return str(p)
-    return ""
+    return _versioned_tool(_bin_dirs(), "mtest")
 
 
 def _python_version(py: str) -> str:

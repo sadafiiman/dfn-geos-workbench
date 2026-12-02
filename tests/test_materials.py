@@ -17,6 +17,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -147,14 +148,26 @@ class PairingTests(unittest.TestCase):
 
 
 class DetectionTests(unittest.TestCase):
+    """The prefix scan is isolated with mock.patch so the tests do not pick
+    up a real TFEL install in ~/.local or /usr/local."""
+
+    def _fake_tool(self, bindir: Path, name: str) -> Path:
+        exe = bindir / name
+        exe.write_text("#!/bin/sh\nexit 0\n")
+        exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+        return exe
+
     def test_find_mfront_empty_when_absent(self):
         with tempfile.TemporaryDirectory() as tmp:
-            fake_path = tmp + "/bin-empty"
-            os.makedirs(fake_path)
+            empty = Path(tmp) / "empty"
+            empty.mkdir()
             old = os.environ.get("PATH", "")
             try:
-                os.environ["PATH"] = fake_path
-                self.assertEqual(MAT.find_mfront(""), "")
+                os.environ["PATH"] = str(empty)
+                with mock.patch.object(MAT, "_candidate_prefixes",
+                                       lambda: [Path(tmp) / "nope"]):
+                    self.assertEqual(MAT.find_mfront(""), "")
+                    self.assertEqual(MAT.find_mtest(""), "")
             finally:
                 os.environ["PATH"] = old
 
@@ -162,11 +175,8 @@ class DetectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             bindir = Path(tmp) / "bin"
             bindir.mkdir()
-            mtest = bindir / "mtest-5.1.0"
-            mfront = bindir / "mfront-5.1.0"
-            for exe in (mtest, mfront):
-                exe.write_text("#!/bin/sh\nexit 0\n")
-                exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+            self._fake_tool(bindir, "mtest-5.1.0")
+            self._fake_tool(bindir, "mfront-5.1.0")
             old = os.environ.get("PATH", "")
             try:
                 os.environ["PATH"] = str(bindir)
@@ -177,6 +187,25 @@ class DetectionTests(unittest.TestCase):
             # mtest is found through the same versioned sibling logic
             self.assertEqual(Path(MAT.find_mtest(found)).name,
                              "mtest-5.1.0")
+
+    def test_find_mfront_scans_install_prefix_without_env(self):
+        """The panel may not have sourced env.sh — the prefix still counts."""
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = Path(tmp) / "prefix"
+            (prefix / "bin").mkdir(parents=True)
+            self._fake_tool(prefix / "bin", "mfront-5.1.0")
+            self._fake_tool(prefix / "bin", "mtest-5.1.0")
+            old = os.environ.get("PATH", "")
+            try:
+                os.environ["PATH"] = str(Path(tmp) / "nowhere")
+                with mock.patch.object(MAT, "_candidate_prefixes",
+                                       lambda: [prefix]):
+                    found = MAT.find_mfront("")
+                    self.assertEqual(Path(found).name, "mfront-5.1.0")
+                    self.assertEqual(Path(MAT.find_mtest(found)).name,
+                                     "mtest-5.1.0")
+            finally:
+                os.environ["PATH"] = old
 
     def test_detect_marmot_env_and_prefix(self):
         with tempfile.TemporaryDirectory() as tmp:
