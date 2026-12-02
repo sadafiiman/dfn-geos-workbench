@@ -170,31 +170,41 @@ cmake --build gallery-build --parallel 9 && cmake --install gallery-build
 mkdir -p materials/hoek_brown && cd materials/hoek_brown
 curl -fsSL -O \
   https://raw.githubusercontent.com/ufz/ogs/master/MaterialLib/SolidModels/MFront/HoekBrownC2.mfront
-mfront --obuild --interface=generic HoekBrownC2.mfront     # → libHoekBrownC2.so
+mfront --obuild --interface=generic HoekBrownC2.mfront     # → src/libBehaviour.so
+cp src/libBehaviour.so libHoekBrownC2.so                  # stable name (MFront default)
 ```
+
+`--obuild` names the library `libBehaviour.so` (MFront's default, since the
+OGS source declares no `@Library`); the copy keeps a behaviour-named file.
 
 ### 3.6 Verify Hoek–Brown with MTest
 
-`materials/hoek_brown/verify_uniaxial.mtest` (the script writes it; the
-panel generates the same deck):
+`materials/hoek_brown/verify_hydrostatic.mtest` — a reproduction of OGS'
+`Tests/Data/Mechanics/HoekBrown/HoekBrown_hydrostatic.mtest` (the script
+writes it; the panel generates the same deck):
 
 ```
+@MaximumNumberOfSubSteps 10;
 @Behaviour<generic> '<abs path>/libHoekBrownC2.so' 'HoekBrownC2';
 @MaterialProperty<constant> 'YoungModulus' 10000.;
    ... (OGS benchmark material set, stress in MPa) ...
 @Real 'tmax' 1.;
 @Real 'em' 5e-3;
 @ImposedStrain 'EXX' {0 : 0, 'tmax' : 'em'};
+@ImposedStrain 'EYY' {0 : 0, 'tmax' : 'em'};
+@ImposedStrain 'EZZ' {0 : 0, 'tmax' : 'em'};
 @NonLinearConstraint<Stress> 'SXY'; ...
 @Times{0., 'tmax' in 100};
 ```
 
 ```bash
-mtest verify_uniaxial.mtest
+mtest verify_hydrostatic.mtest
 ```
 
-Success criterion: the Newton integration converges at **every** one of the
-100 time steps and MTest exits with status 0.
+Success criterion: the integration converges at **every** one of the 100
+steps and MTest exits 0. The **hydrostatic** path is used deliberately —
+OGS validates it, and an uniaxial variant of the same material set does not
+converge with TFEL 5.1 (§7.2).
 
 ### 3.7 Marmot (optional)
 
@@ -226,7 +236,7 @@ Alternative (easier): the conda package
 | 4 | MGIS loads a behaviour | panel *Materials* → introspection table, or `mgis.behaviour.load` | gradient/property/state-variable names listed |
 | 5 | Gallery built | `ls ~/.local/lib/lib*.so` | behaviour libraries present |
 | 6 | Hoek–Brown compiles | `mfront --obuild --interface=generic HoekBrownC2.mfront` | `libHoekBrownC2.so` produced |
-| 7 | Hoek–Brown verifies | `mtest verify_uniaxial.mtest` | exit 0, 100 converged steps |
+| 7 | Hoek–Brown verifies | `mtest verify_hydrostatic.mtest` | exit 0 (100 periods, SUCCESS) |
 | 8 | Marmot found (opt.) | `ls ~/.local/include/Marmot` | headers present |
 | 9 | Panel sees everything | `curl -s localhost:8765/api/materials/env` | versions filled in |
 

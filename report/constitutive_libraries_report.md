@@ -180,7 +180,8 @@ wired into this package:
 * **Standalone build** (no OpenGeoSys anywhere):
   ```bash
   mfront --obuild --interface=generic HoekBrownC2.mfront   # → libHoekBrownC2.so
-  mtest verify_uniaxial.mtest                              # OGS benchmark material set
+  mtest verify_hydrostatic.mtest                            # OGS benchmark load path
+  #   → 100 periods, 300 iterations, SUCCESS (executed; STAGE1_VERIFICATION §7.2)
   ```
   OGS itself consumes MFront behaviours through MGIS (`-DOGS_USE_MFRONT`),
   so the generic-interface build is the canonical one — the same library
@@ -228,7 +229,7 @@ that limitation is stated on the page, in the docs, and here.
 
 | Stage | Content | Estimate | Depends on |
 |---|---|---|---|
-| 1 — Installation | TFEL/MGIS/Gallery/Marmot installs, Hoek–Brown standalone | **done** (this version) | — |
+| 1 — Installation | TFEL/MGIS/Gallery/Marmot installs, Hoek–Brown standalone | **done & verified** (this version; see `docs/STAGE1_VERIFICATION.md`) | — |
 | 2 — MFront integration | GEOS fork: `MFront` solid model on MGIS; deck interface; CI build matrix (Linux first) | 4–6 person-weeks | Stage 1 |
 | 2b — Hoek–Brown in GEOS | run the model through the Stage-2 interface; verify against OGS benchmark results | 0.5–1 person-week | Stage 2 |
 | 3 — Marmot integration | `Marmot` solid model on Marmot's material-point API; deck interface | 3–5 person-weeks | Stage 2 (shared plumbing) |

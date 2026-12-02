@@ -22,7 +22,7 @@ compiling the **Hoek–Brown** model developed for OpenGeoSys.
 | Install TFEL/MFront + MGIS + MFrontGallery from source (version-pinned pair) | ✅ `setup_materials_ubuntu.sh` (Windows: `setup_materials_windows.ps1` via WSL2) |
 | Compile any `.mfront` behaviour into a shared library (generic interface) | ✅ panel *Materials → Compile* |
 | Fetch + compile the OpenGeoSys **Hoek–Brown** model standalone (no OGS install) | ✅ panel *Materials → Hoek–Brown* |
-| Verify a behaviour with **MTest** (uniaxial load, OGS benchmark material set) | ✅ panel *Materials → Verify* |
+| Verify a behaviour with **MTest** (OGS hydrostatic benchmark load) | ✅ panel *Materials → Verify* |
 | Introspect a compiled library through MGIS (gradients, properties, state variables) | ✅ when MGIS python bindings are installed |
 | Generate the GEOS `<Constitutive>` section binding a behaviour | ✅ snippet generator (see §6 caveat) |
 | **GEOS itself loading MFront/Marmot models** | ⏳ Stage 2/3 — needs the GEOS–MGIS / GEOS–Marmot C++ interface (see the report §5) |
@@ -205,7 +205,7 @@ materials/
 ├── hoek_brown/                # source (BSD-3-Clause) + lib + verify deck
 │   ├── HoekBrownC2.mfront
 │   ├── libHoekBrownC2.so
-│   └── verify_uniaxial.mtest
+│   └── verify_hydrostatic.mtest    # OGS benchmark verification deck (+ .log)
 ├── compiled/<Behaviour>/      # one directory per compiled behaviour
 └── sources/                   # uploaded/pasted .mfront sources
 ```
@@ -232,11 +232,23 @@ The GSI relations (m_b, s, a from GSI/D) are documented in the OGS benchmark
 page; the panel stores the benchmark's parameter set as defaults for the
 verification deck.
 
-Expected MTest verification (materials/hoek_brown/verify_uniaxial.mtest):
-the run integrates 100 time steps of uniaxial loading and ends with the
-final state (stress, `EquivalentPlasticStrain`); MTest exits 0 when the
-Newton integration converges at every step — that is the Stage-1 acceptance
-test for the behaviour.
+Expected MTest verification (`materials/hoek_brown/verify_hydrostatic.mtest`
+— a reproduction of OGS' `HoekBrown_hydrostatic.mtest`): all three normal
+strains ramp to 5e-3 over 100 steps with the benchmark material set, and
+the run ends
+
+```
+-number of period:     100
+-number of iterations: 300
+-number of sub-steps:  0
+Result of test 'unit behaviour test' of group 'MTest' : SUCCESS
+End of Test Suite                                     : SUCCESS
+```
+
+MTest exits 0 when the integration converges at every step — the Stage-1
+acceptance test. This was executed and passed on the reference host
+(`docs/STAGE1_VERIFICATION.md` §7.2). MTest's `@MaximumNumberOfSubSteps 10`
+is required by this model; the deck sets it.
 
 ## 8. Troubleshooting
 
