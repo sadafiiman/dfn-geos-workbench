@@ -1,0 +1,38 @@
+name: geos-mfront
+
+# Stage-2 verification: builds the dfn-geos-mat image (GEOS + the MFront/MGIS
+# external-model interface) and runs the acceptance tests T1/T2 in it.
+#
+# Off the per-PR path on purpose (the GEOS + TFEL build takes > 1 hour);
+# run it manually when geos-extension/ or the stage-2 tests change.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"          # weekly, Monday 05:00 UTC
+
+jobs:
+  stage2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build dfn-geos-mat:1.0 (GEOS with ENABLE_MFRONT)
+        run: bash docker/build_geos_mat_image.sh
+
+      - name: Smoke-test the image
+        run: |
+          docker run --rm dfn-geos-mat:1.0 bash -lc "mfront --version && geosx --help >/dev/null"
+
+      - name: Stage-2 acceptance tests (T1 adapter vs built-in, T2 Hoek-Brown vs MTest)
+        run: |
+          docker run --rm -v "$PWD/geos-tests/stage2:/tests" dfn-geos-mat:1.0 \
+            bash /tests/run_stage2.sh
+
+      - name: Keep the driver tables and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage2-results
+          path: /tmp/geos-stage2.*/
+          if-no-files-found: ignore

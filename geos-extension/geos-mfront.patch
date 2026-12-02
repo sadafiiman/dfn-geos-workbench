@@ -1,0 +1,1028 @@
+diff --git a/src/cmake/GeosOptions.cmake b/src/cmake/GeosOptions.cmake
+index 2804dce0c0..43e98bd29e 100644
+--- a/src/cmake/GeosOptions.cmake
++++ b/src/cmake/GeosOptions.cmake
+@@ -54,6 +54,16 @@ option( ENABLE_VTK "Enables VTK" ON )
+ 
+ option( ENABLE_TOTALVIEW_OUTPUT "Enables Totalview custom view" OFF )
+ 
++# External constitutive models written with MFront and loaded at runtime
++# through MGIS (MFrontGenericInterfaceSupport).  Off by default: without it
++# the build is untouched.  MFRONT_PREFIX points at the TFEL/MGIS install
++# (the dfn-materials image uses /opt/materials).
++option( ENABLE_MFRONT "Enables the MFront/MGIS external constitutive model" OFF )
++set( MFRONT_PREFIX "" CACHE PATH "TFEL/MGIS install prefix (used by ENABLE_MFRONT)" )
++if( ENABLE_MFRONT )
++  add_compile_definitions( GEOS_ENABLE_MFRONT )
++endif()
++
+ option( ENABLE_SUPERLU_DIST "Enables SUPERLU_DIST" ON )
+ option( ENABLE_TRILINOS "Enables TRILINOS" ON )
+ option( ENABLE_HYPRE "Enables HYPRE" ON )
+diff --git a/src/coreComponents/constitutive/CMakeLists.txt b/src/coreComponents/constitutive/CMakeLists.txt
+index 39ddb39771..780501d835 100644
+--- a/src/coreComponents/constitutive/CMakeLists.txt
++++ b/src/coreComponents/constitutive/CMakeLists.txt
+@@ -197,6 +197,7 @@ set( constitutive_headers
+      solid/PropertyConversions.hpp
+      solid/ReactiveSolid.hpp
+      solid/SolidBase.hpp
++     solid/MFrontSolidModel.hpp
+      solid/SolidUtilities.hpp
+      solid/SolidInternalEnergy.hpp
+      solid/SolidModelDiscretizationOps.hpp
+@@ -335,6 +336,7 @@ set( constitutive_sources
+      solid/ModifiedCamClay.cpp
+      solid/DelftEgg.cpp
+      solid/ElasticIsotropic.cpp
++     solid/MFrontSolidModel.cpp
+      solid/ElasticIsotropicPressureDependent.cpp
+      solid/ElasticTransverseIsotropic.cpp
+      solid/ElasticOrthotropic.cpp
+@@ -393,6 +395,34 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
+ 
+ install( TARGETS constitutive LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
+ 
++# ---------------------------------------------------------------------------
++# MFront/MGIS external constitutive model (ENABLE_MFRONT).
++#
++# The model and everything that downcasts to it through ConstitutivePassThru
++# (the TriaxialDriver and the solid-mechanics solver) include the MGIS
++# headers, which need C++20, so those files are compiled with C++20 while the
++# rest of GEOS keeps its default standard.
++# ---------------------------------------------------------------------------
++if( ENABLE_MFRONT )
++  if( NOT MFRONT_PREFIX )
++    message( FATAL_ERROR "ENABLE_MFRONT requires -DMFRONT_PREFIX=<TFEL/MGIS install prefix>" )
++  endif()
++  set_source_files_properties( solid/MFrontSolidModel.cpp
++                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON )
++  target_include_directories( constitutive PUBLIC "${MFRONT_PREFIX}/include" )
++  target_link_libraries( constitutive PUBLIC
++      "${MFRONT_PREFIX}/lib/libMFrontGenericInterface.so"
++      "${MFRONT_PREFIX}/lib/libTFELMFrontDatabase.so"
++      "${MFRONT_PREFIX}/lib/libTFELMaterial.so"
++      "${MFRONT_PREFIX}/lib/libTFELMath.so"
++      "${MFRONT_PREFIX}/lib/libTFELUtilities.so"
++      "${MFRONT_PREFIX}/lib/libTFELException.so" )
++  set_target_properties( constitutive PROPERTIES
++      BUILD_RPATH "${MFRONT_PREFIX}/lib"
++      INSTALL_RPATH "${MFRONT_PREFIX}/lib" )
++  message( STATUS "MFront/MGIS external model enabled (prefix: ${MFRONT_PREFIX})" )
++endif()
++
+ if( GEOS_ENABLE_TESTS )
+   add_subdirectory( unitTests )
+   add_subdirectory( relativePermeability/unitTests )
+diff --git a/src/coreComponents/constitutive/ConstitutivePassThru.hpp b/src/coreComponents/constitutive/ConstitutivePassThru.hpp
+index d78d7bb1bf..8f779c3548 100644
+--- a/src/coreComponents/constitutive/ConstitutivePassThru.hpp
++++ b/src/coreComponents/constitutive/ConstitutivePassThru.hpp
+@@ -42,6 +42,9 @@
+ #include "solid/ProppantSolid.hpp"
+ #include "solid/CeramicDamage.hpp"
+ #include "solid/ReactiveSolid.hpp"
++#ifdef GEOS_ENABLE_MFRONT
++#include "solid/MFrontSolidModel.hpp"
++#endif
+ #include "solid/porosity/PressurePorosity.hpp"
+ #include "solid/porosity/ProppantPorosity.hpp"
+ #include "solid/porosity/ReactivePorosity.hpp"
+@@ -154,7 +157,11 @@ struct ConstitutivePassThru< SolidBase >
+   static
+   void execute( ConstitutiveBase & constitutiveRelation, LAMBDA && lambda )
+   {
+-    ConstitutivePassThruHandler< DamageSpectral< ElasticIsotropic >,
++    ConstitutivePassThruHandler<
++#ifdef GEOS_ENABLE_MFRONT
++                                 MFrontSolidModel,
++#endif
++                                 DamageSpectral< ElasticIsotropic >,
+                                  DamageVolDev< ElasticIsotropic >,
+                                  Damage< ElasticIsotropic >,
+                                  DuvautLionsSolid< DruckerPrager >,
+@@ -227,7 +234,11 @@ struct ConstitutivePassThruTriaxialDriver< SolidBase >
+   static
+   void execute( ConstitutiveBase & constitutiveRelation, LAMBDA && lambda )
+   {
+-    ConstitutivePassThruHandler< DamageSpectral< ElasticIsotropic >,
++    ConstitutivePassThruHandler<
++#ifdef GEOS_ENABLE_MFRONT
++                                 MFrontSolidModel,
++#endif
++                                 DamageSpectral< ElasticIsotropic >,
+                                  DamageVolDev< ElasticIsotropic >,
+                                  Damage< ElasticIsotropic >,
+                                  DuvautLionsSolid< DruckerPrager >,
+diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
+new file mode 100644
+index 0000000000..f92213407a
+--- /dev/null
++++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
+@@ -0,0 +1,564 @@
++/*
++ * ------------------------------------------------------------------------------------------------------------
++ * SPDX-License-Identifier: LGPL-2.1-only
++ *
++ * Copyright (c) 2016-2024 Lawrence Livermore National Security LLC
++ * Copyright (c) 2018-2024 TotalEnergies
++ * Copyright (c) 2018-2024 The Board of Trustees of the Leland Stanford Junior University
++ * Copyright (c) 2023-2024 Chevron
++ * Copyright (c) 2019-     GEOS/GEOSX Contributors
++ * All rights reserved
++ *
++ * See top level LICENSE, COPYRIGHT, CONTRIBUTORS, NOTICE, and ACKNOWLEDGEMENTS files for details.
++ * ------------------------------------------------------------------------------------------------------------
++ */
++
++/**
++ * @file MFrontSolidModel.cpp
++ */
++
++#include "MFrontSolidModel.hpp"
++#include "SolidFields.hpp"
++
++#include "common/MpiWrapper.hpp"
++
++#include <algorithm>
++#include <cmath>
++#include <cstring>
++#include <map>
++#include <sstream>
++
++namespace geos
++{
++using namespace dataRepository;
++namespace constitutive
++{
++
++namespace
++{
++
++/**
++ * @brief Map a 6-component vector between GEOS and MFront Voigt conventions.
++ *
++ * GEOS stores symmetric tensors as {xx, yy, zz, xy, yz, xz} with tensorial
++ * shear components (see ElasticIsotropicUpdates: stress[3] = G * strain[3]),
++ * which is exactly MFront's generic-interface ordering for tensors
++ * {11, 22, 33, 12, 23, 31}.  The identity mapping is therefore expected; the
++ * explicit loop keeps the assumption in one place (the verification test T1
++ * checks it against the built-in models).
++ */
++GEOS_HOST_DEVICE
++inline void toMFront( real64 const ( &geos )[6], real64 ( &mf )[6] )
++{
++  mf[0] = geos[0];
++  mf[1] = geos[1];
++  mf[2] = geos[2];
++  mf[3] = geos[3];
++  mf[4] = geos[4];
++  mf[5] = geos[5];
++}
++
++GEOS_HOST_DEVICE
++inline void fromMFront( real64 const ( &mf )[6], real64 ( &geos )[6] )
++{
++  geos[0] = mf[0];
++  geos[1] = mf[1];
++  geos[2] = mf[2];
++  geos[3] = mf[3];
++  geos[4] = mf[4];
++  geos[5] = mf[5];
++}
++
++/**
++ * @brief Copy the tangent operator from an MGIS buffer into GEOS' 6x6 form.
++ *
++ * MGIS stores tangent-operator blocks as TFEL `tmatrix` objects, which are
++ * column-major: C(i,j) is at K[j*6 + i].
++ */
++GEOS_HOST_DEVICE
++inline void copyTangent( real64 const ( &K )[36], real64 ( & stiffness )[6][6] )
++{
++  for( integer i = 0; i < 6; ++i )
++  {
++    for( integer j = 0; j < 6; ++j )
++    {
++      stiffness[i][j] = K[j*6 + i];
++    }
++  }
++}
++
++} // namespace
++
++
++MFrontSolidModelUpdates::MFrontSolidModelUpdates(
++  std::shared_ptr< mgis::behaviour::Behaviour const > const & behaviour,
++  std::shared_ptr< std::vector< real64 > const > const & materialProperties,
++  std::vector< integer > const & stateOffsets,
++  integer const stateSize,
++  integer const elasticStrainOffset,
++  real64 const temperature,
++  integer const maxSubSteps,
++  arrayView3d< real64 > const & stateOld,
++  arrayView3d< real64 > const & stateNew,
++  arrayView1d< real64 const > const & thermalExpansionCoefficient,
++  arrayView3d< real64, solid::STRESS_USD > const & newStress,
++  arrayView3d< real64, solid::STRESS_USD > const & oldStress,
++  bool const disableInelasticity ):
++  SolidBaseUpdates( newStress, oldStress, thermalExpansionCoefficient, disableInelasticity ),
++  m_behaviour( behaviour ),
++  m_materialProperties( materialProperties ),
++  m_stateOffsets( stateOffsets ),
++  m_stateSize( stateSize ),
++  m_elasticStrainOffset( elasticStrainOffset ),
++  m_temperature( temperature ),
++  m_maxSubSteps( maxSubSteps ),
++  m_stateOld( stateOld ),
++  m_stateNew( stateNew )
++{}
++
++
++bool MFrontSolidModelUpdates::integratePoint( real64 const dt,
++                                              real64 const ( &strainInc )[6],
++                                              real64 ( &stress )[6],
++                                              real64 ( &stiffness )[6][6],
++                                              bool const wantTangent,
++                                              localIndex const k,
++                                              localIndex const q ) const
++{
++  // previous stress and internal state at this point
++  real64 stressOld[6];
++  LvArray::tensorOps::copy< 6 >( stressOld, m_oldStress[k][q] );
++
++  real64 strainIncMF[6];
++  toMFront( strainInc, strainIncMF );
++
++  real64 stateAtStart[ maxStateSize ];
++  for( integer i = 0; i < m_stateSize; ++i )
++  {
++    stateAtStart[i] = m_stateOld[k][q][i];
++  }
++
++  real64 const * const props = m_materialProperties->data();
++
++  // Sub-stepping: some behaviours (e.g. Hoek-Brown on some stress paths)
++  // need smaller increments to converge; bisect up to m_maxSubSteps.
++  for( integer nSeg = 1; nSeg <= std::max( integer( 1 ), m_maxSubSteps ); nSeg *= 2 )
++  {
++    real64 curStress[6];
++    LvArray::tensorOps::copy< 6 >( curStress, stressOld );
++    real64 curState[ maxStateSize ];
++    std::memcpy( curState, stateAtStart, sizeof( real64 ) * m_stateSize );
++
++    real64 dtSeg = dt / real64( nSeg );
++    real64 strainSegMF[6];
++    for( integer i = 0; i < 6; ++i )
++    {
++      strainSegMF[i] = strainIncMF[i] / real64( nSeg );
++    }
++
++    bool converged = true;
++    real64 tangent[36] = {};
++
++    for( integer seg = 0; seg < nSeg; ++seg )
++    {
++      real64 nextState[ maxStateSize ];
++      std::memcpy( nextState, curState, sizeof( real64 ) * m_stateSize );
++
++      char errorMessage[512] = {};
++      real64 rdt = 1.0;
++      mgis::behaviour::BehaviourDataView view{};
++      view.error_message = errorMessage;
++      view.dt = dtSeg;
++      view.K = tangent;
++      // 4 = consistent tangent operator, 0 = integration only
++      view.K[0] = ( wantTangent && seg == nSeg - 1 ) ? 4.0 : 0.0;
++      view.rdt = &rdt;
++      view.s0.gradients = strainSegMF;
++      view.s0.thermodynamic_forces = curStress;
++      view.s0.material_properties = props;
++      view.s0.internal_state_variables = curState;
++      view.s1.gradients = strainSegMF;
++      view.s1.thermodynamic_forces = curStress;
++      view.s1.material_properties = props;
++      view.s1.internal_state_variables = nextState;
++      if( !m_behaviour->external_state_variables.empty() )
++      {
++        view.s0.external_state_variables = &m_temperature;
++        view.s1.external_state_variables = &m_temperature;
++      }
++
++      int const result = mgis::behaviour::integrate( view, *m_behaviour );
++      if( result < 0 )
++      {
++        if( errorMessage[0] != '\0' )
++        {
++          GEOS_LOG_RANK_0( "MFront integration failed: " << errorMessage );
++        }
++        converged = false;
++        break;
++      }
++      std::memcpy( curState, nextState, sizeof( real64 ) * m_stateSize );
++    }
++
++    if( converged )
++    {
++      LvArray::tensorOps::copy< 6 >( stress, curStress );
++      if( wantTangent )
++      {
++        copyTangent( tangent, stiffness );
++      }
++      for( integer i = 0; i < m_stateSize; ++i )
++      {
++        m_stateNew[k][q][i] = curState[i];
++      }
++      return true;
++    }
++  }
++  return false;
++}
++
++
++void MFrontSolidModelUpdates::smallStrainUpdate( localIndex const k,
++                                                 localIndex const q,
++                                                 real64 const & timeIncrement,
++                                                 real64 const ( &strainIncrement )[6],
++                                                 real64 ( &stress )[6],
++                                                 real64 ( &stiffness )[6][6] ) const
++{
++  if( m_disableInelasticity )
++  {
++    GEOS_ERROR( "MFrontSolidModel: elastic-only updates are not supported; "
++                "remove disableInelasticity or use an elastic behaviour." );
++  }
++  bool const ok = integratePoint( timeIncrement, strainIncrement, stress,
++                                  stiffness, true, k, q );
++  GEOS_ERROR_IF( !ok,
++                 GEOS_FMT( "MFront behaviour '{}' failed to integrate the "
++                           "increment at element {} quadrature {} (dt={})",
++                           m_behaviour->behaviour, k, q, timeIncrement ) );
++  saveStress( k, q, stress );
++}
++
++
++void MFrontSolidModelUpdates::smallStrainUpdate( localIndex const k,
++                                                 localIndex const q,
++                                                 real64 const & timeIncrement,
++                                                 real64 const ( &strainIncrement )[6],
++                                                 real64 ( &stress )[6],
++                                                 DiscretizationOps & stiffness ) const
++{
++  real64 stiffnessArray[6][6];
++  smallStrainUpdate( k, q, timeIncrement, strainIncrement, stress, stiffnessArray );
++  for( integer i = 0; i < 6; ++i )
++  {
++    for( integer j = 0; j < 6; ++j )
++    {
++      stiffness.m_c[i][j] = stiffnessArray[i][j];
++    }
++  }
++}
++
++
++void MFrontSolidModelUpdates::smallStrainUpdate_StressOnly( localIndex const k,
++                                                            localIndex const q,
++                                                            real64 const & timeIncrement,
++                                                            real64 const ( &strainIncrement )[6],
++                                                            real64 ( &stress )[6] ) const
++{
++  real64 stiffness[6][6];
++  bool const ok = integratePoint( timeIncrement, strainIncrement, stress,
++                                  stiffness, false, k, q );
++  GEOS_ERROR_IF( !ok,
++                 GEOS_FMT( "MFront behaviour '{}' failed to integrate the "
++                           "increment at element {} quadrature {} (dt={})",
++                           m_behaviour->behaviour, k, q, timeIncrement ) );
++  saveStress( k, q, stress );
++}
++
++
++void MFrontSolidModelUpdates::getElasticStiffness( localIndex const k,
++                                                   localIndex const q,
++                                                   real64 ( & stiffness )[6][6] ) const
++{
++  // elastic operator only: no increment, K[0] = 1 (see the MGIS view docs)
++  real64 zeroStrain[6] = {};
++  real64 stress[6];
++  LvArray::tensorOps::copy< 6 >( stress, m_oldStress[k][q] );
++
++  char errorMessage[512] = {};
++  real64 rdt = 1.0;
++  real64 K[36] = {};
++  K[0] = 1.0;
++  mgis::behaviour::BehaviourDataView view{};
++  view.error_message = errorMessage;
++  view.dt = 0;
++  view.K = K;
++  view.rdt = &rdt;
++  view.s0.gradients = zeroStrain;
++  view.s0.thermodynamic_forces = stress;
++  view.s0.material_properties = m_materialProperties->data();
++  view.s0.internal_state_variables = &m_stateOld[k][q][0];
++  view.s1.gradients = zeroStrain;
++  view.s1.thermodynamic_forces = stress;
++  view.s1.material_properties = m_materialProperties->data();
++  // write into a staging buffer so the model state is not modified
++  real64 stateCopy[ maxStateSize ];
++  std::memcpy( stateCopy, &m_stateOld[k][q][0], sizeof( real64 ) * m_stateSize );
++  view.s1.internal_state_variables = stateCopy;
++  if( !m_behaviour->external_state_variables.empty() )
++  {
++    view.s0.external_state_variables = &m_temperature;
++    view.s1.external_state_variables = &m_temperature;
++  }
++  int const result = mgis::behaviour::integrate( view, *m_behaviour );
++  GEOS_ERROR_IF( result < 0,
++                 GEOS_FMT( "MFront behaviour '{}': elastic stiffness computation "
++                           "failed at element {} quadrature {} ({})",
++                           m_behaviour->behaviour, k, q, errorMessage ) );
++  copyTangent( K, stiffness );
++}
++
++
++void MFrontSolidModelUpdates::getElasticStrain( localIndex const k,
++                                                localIndex const q,
++                                                real64 ( & elasticStrain )[6] ) const
++{
++  GEOS_ERROR_IF( m_elasticStrainOffset < 0,
++                 GEOS_FMT( "MFront behaviour '{}' has no 'ElasticStrain' "
++                           "internal state variable", m_behaviour->behaviour ) );
++  for( integer i = 0; i < 6; ++i )
++  {
++    elasticStrain[i] = m_stateNew[k][q][m_elasticStrainOffset + i];
++  }
++}
++
++
++void MFrontSolidModelUpdates::saveConvergedState( localIndex const k,
++                                                  localIndex const q ) const
++{
++  SolidBaseUpdates::saveConvergedState( k, q );
++  for( integer i = 0; i < m_stateSize; ++i )
++  {
++    m_stateOld[k][q][i] = m_stateNew[k][q][i];
++  }
++}
++
++
++MFrontSolidModel::MFrontSolidModel( string const & name, Group * const parent ):
++  SolidBase( name, parent )
++{
++  registerWrapper( viewKeyStruct::libraryString(), &m_library ).
++    setInputFlag( InputFlags::REQUIRED ).
++    setDescription( "Path of the MFront behaviour shared library (generic interface)" );
++
++  registerWrapper( viewKeyStruct::behaviourString(), &m_behaviourName ).
++    setInputFlag( InputFlags::REQUIRED ).
++    setDescription( "Name of the behaviour in that library" );
++
++  registerWrapper( viewKeyStruct::materialPropertiesString(), &m_materialPropertiesString ).
++    setApplyDefaultValue( "" ).
++    setInputFlag( InputFlags::OPTIONAL ).
++    setDescription( "Material properties as a semicolon-separated list "
++                    "\"Name:value;Name:value;...\" (in the order declared by "
++                    "the behaviour; the panel generates this string)" );
++
++  registerWrapper( viewKeyStruct::temperatureString(), &m_temperature ).
++    setApplyDefaultValue( 293.15 ).
++    setInputFlag( InputFlags::OPTIONAL ).
++    setDescription( "Value of the Temperature external state variable" );
++
++  registerWrapper( viewKeyStruct::maxSubStepsString(), &m_maxSubSteps ).
++    setApplyDefaultValue( 8 ).
++    setInputFlag( InputFlags::OPTIONAL ).
++    setDescription( "Maximum number of sub-increments when an integration fails" );
++
++  registerWrapper( SolidBase::viewKeyStruct::defaultDensityString(), &m_defaultDensity ).
++    setApplyDefaultValue( -1 ).
++    setInputFlag( InputFlags::OPTIONAL ).
++    setDescription( "Default density" );
++
++  // Internal state of the behaviour: one flat vector per point in the order
++  // declared by the behaviour; old/new for saveConvergedState.
++  registerWrapper( "mfrontInternalState", &m_stateNew ).
++    setDescription( "Internal state variables of the MFront behaviour (MGIS order)" );
++  registerWrapper( "mfrontInternalStateOld", &m_stateOld ).
++    setDescription( "Converged internal state of the MFront behaviour" );
++}
++
++
++void MFrontSolidModel::postInputInitialization()
++{
++  SolidBase::postInputInitialization();
++
++  // 1. load the behaviour from the library --------------------------------
++  try
++  {
++    m_behaviour = mgis::behaviour::load( m_library, m_behaviourName,
++                                         mgis::behaviour::Hypothesis::TRIDIMENSIONAL );
++  }
++  catch( std::exception const & e )
++  {
++    GEOS_ERROR( GEOS_FMT( "MFront: cannot load behaviour '{}' from '{}': {}",
++                          m_behaviourName, m_library, e.what() ),
++                getDataContext() );
++  }
++
++  // 2. it must be a small-strain mechanical behaviour ---------------------
++  GEOS_ERROR_IF( m_behaviour.gradients.size() != 1
++                   || m_behaviour.gradients[0].size != 6,
++                 GEOS_FMT( "MFront behaviour '{}': expected a single 6-component "
++                           "gradient (Strain); got {} variable(s)",
++                           m_behaviourName, m_behaviour.gradients.size() ),
++                 getDataContext() );
++  GEOS_ERROR_IF( m_behaviour.thermodynamic_forces.size() != 1
++                   || m_behaviour.thermodynamic_forces[0].size != 6,
++                 GEOS_FMT( "MFront behaviour '{}': expected a single 6-component "
++                           "thermodynamic force (Stress)",
++                           m_behaviourName ),
++                 getDataContext() );
++
++  // 3. internal state layout ----------------------------------------------
++  m_stateOffsets.clear();
++  m_stateSize     = 0;
++  m_elasticStrainOffset = -1;
++  for( auto const & variable : m_behaviour.internal_state_variables )
++  {
++    if( variable.name == "ElasticStrain" )
++    {
++      m_elasticStrainOffset = m_stateSize;
++    }
++    m_stateOffsets.push_back( m_stateSize );
++    m_stateSize += static_cast< integer >( variable.size );
++  }
++  GEOS_ERROR_IF( m_stateSize > MFrontSolidModelUpdates::maxStateSize,
++                 GEOS_FMT( "MFront behaviour '{}': {} internal state scalars, "
++                           "the adapter supports at most {}",
++                           m_behaviourName, m_stateSize,
++                           MFrontSolidModelUpdates::maxStateSize ),
++                 getDataContext() );
++
++  // 4. material properties ------------------------------------------------
++  std::map< string, std::vector< real64 > > parsed;
++  {
++    std::stringstream stream( m_materialPropertiesString );
++    std::string entry;
++    while( std::getline( stream, entry, ';' ) )
++    {
++      if( entry.find_first_not_of( " \t" ) == string::npos )
++      {
++        continue;
++      }
++      auto const colon = entry.find( ':' );
++      GEOS_ERROR_IF( colon == string::npos,
++                     GEOS_FMT( "MFront behaviour '{}': malformed material "
++                               "property entry '{}' (expected Name:value)",
++                               m_behaviourName, entry ),
++                     getDataContext() );
++      string const name = entry.substr( 0, colon );
++      std::vector< real64 > values;
++      std::stringstream valuesStream( entry.substr( colon + 1 ) );
++      std::string token;
++      while( std::getline( valuesStream, token, ',' ) )
++      {
++        values.push_back( std::stod( token ) );
++      }
++      parsed[name] = values;
++    }
++  }
++
++  m_materialProperties.clear();
++  for( auto const & property : m_behaviour.material_properties )
++  {
++    auto const it = parsed.find( property.name );
++    GEOS_ERROR_IF( it == parsed.end(),
++                   GEOS_FMT( "MFront behaviour '{}': missing material property "
++                             "'{}' in materialProperties", m_behaviourName,
++                             property.name ),
++                   getDataContext() );
++    GEOS_ERROR_IF( it->second.size() != property.size,
++                   GEOS_FMT( "MFront behaviour '{}': material property '{}' "
++                             "expects {} value(s), {} given", m_behaviourName,
++                             property.name, property.size, it->second.size() ),
++                   getDataContext() );
++    m_materialProperties.insert( m_materialProperties.end(),
++                                 it->second.begin(), it->second.end() );
++  }
++  for( auto const & unused : parsed )
++  {
++    bool declared = false;
++    for( auto const & property : m_behaviour.material_properties )
++    {
++      declared = declared || ( property.name == unused.first );
++    }
++    GEOS_LOG_RANK_0_IF( !declared,
++                        GEOS_FMT( "MFront behaviour '{}': materialProperties "
++                                  "entry '{}' is not used by the behaviour",
++                                  m_behaviourName, unused.first ) );
++  }
++
++  // 5. external state variables -------------------------------------------
++  if( !m_behaviour.external_state_variables.empty() )
++  {
++    GEOS_ERROR_IF( m_behaviour.external_state_variables.size() != 1
++                     || m_behaviour.external_state_variables[0].size != 1,
++                   GEOS_FMT( "MFront behaviour '{}': external state variables "
++                             "other than a single scalar are not supported",
++                             m_behaviourName ),
++                   getDataContext() );
++  }
++
++  GEOS_LOG_RANK_0( GEOS_FMT( "MFront model '{}': behaviour '{}' loaded from "
++                             "'{}' ({} material properties, {} internal state "
++                             "scalars, hypothesis 3D)",
++                             getName(), m_behaviourName, m_library,
++                             m_materialProperties.size(), m_stateSize ) );
++}
++
++
++void MFrontSolidModel::allocateConstitutiveData( Group & parent,
++                                                 localIndex const numPts )
++{
++  m_stateNew.resize( 0, numPts, m_stateSize );
++  m_stateOld.resize( 0, numPts, m_stateSize );
++  SolidBase::allocateConstitutiveData( parent, numPts );
++}
++
++
++void MFrontSolidModel::saveConvergedState() const
++{
++  SolidBase::saveConvergedState();
++
++  for( localIndex k = 0; k < numElem(); ++k )
++  {
++    for( localIndex q = 0; q < numQuad(); ++q )
++    {
++      for( integer i = 0; i < m_stateSize; ++i )
++      {
++        m_stateOld[k][q][i] = m_stateNew[k][q][i];
++      }
++    }
++  }
++}
++
++
++MFrontSolidModel::KernelWrapper MFrontSolidModel::createKernelUpdates() const
++{
++  return KernelWrapper( std::make_shared< mgis::behaviour::Behaviour const >( m_behaviour ),
++                        std::make_shared< std::vector< real64 > const >( m_materialProperties ),
++                        m_stateOffsets,
++                        m_stateSize,
++                        m_elasticStrainOffset,
++                        m_temperature,
++                        m_maxSubSteps,
++                        m_stateOld,
++                        m_stateNew,
++                        m_thermalExpansionCoefficient,
++                        m_newStress,
++                        m_oldStress,
++                        m_disableInelasticity );
++}
++
++
++REGISTER_CATALOG_ENTRY( ConstitutiveBase, MFrontSolidModel, string const &, Group * const )
++}
++} /* namespace geos */
+\ No newline at end of file
+diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp
+new file mode 100644
+index 0000000000..ee73f88bab
+--- /dev/null
++++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp
+@@ -0,0 +1,302 @@
++/*
++ * ------------------------------------------------------------------------------------------------------------
++ * SPDX-License-Identifier: LGPL-2.1-only
++ *
++ * Copyright (c) 2016-2024 Lawrence Livermore National Security LLC
++ * Copyright (c) 2018-2024 TotalEnergies
++ * Copyright (c) 2018-2024 The Board of Trustees of the Leland Stanford Junior University
++ * Copyright (c) 2023-2024 Chevron
++ * Copyright (c) 2019-     GEOS/GEOSX Contributors
++ * All rights reserved
++ *
++ * See top level LICENSE, COPYRIGHT, CONTRIBUTORS, NOTICE, and ACKNOWLEDGEMENTS files for details.
++ * ------------------------------------------------------------------------------------------------------------
++ */
++
++/**
++ * @file MFrontSolidModel.hpp
++ *
++ * External constitutive models written with MFront, loaded at runtime
++ * through MGIS (MFrontGenericInterfaceSupport).
++ *
++ * The model is a thin adapter: it owns the MGIS `Behaviour` description (the
++ * shared library and behaviour name come from the XML deck), maps GEOS'
++ * per-quadrature-point state onto `mgis::behaviour::BehaviourDataView`, and
++ * copies the stress / consistent tangent / internal state back.  All the
++ * constitutive work is done by MFront-generated code, so the same GEOS build
++ * can run any behaviour compiled for the MFront *generic* interface
++ * (MFrontGallery, the OpenGeoSys Hoek-Brown model, user models, ...).
++ *
++ * Deck contract:
++ *
++ *   <MFront name="rock"
++ *           library="/path/to/libHoekBrownC2.so"
++ *           behaviour="HoekBrownC2"
++ *           materialProperties="YoungModulus:1.0e10;PoissonRatio:0.2;..."/>
++ *
++ * Only small-strain, mechanical behaviours are supported (gradients = Strain,
++ * thermodynamic forces = Stress).  The model is host-only: it is meant for
++ * CPU runs (or GEOS hybrid runs where constitutive updates stay on the host),
++ * because MGIS/MFront code is host code.
++ */
++
++#ifndef GEOS_CONSTITUTIVE_SOLID_MFRONTSOLIDMODEL_HPP_
++#define GEOS_CONSTITUTIVE_SOLID_MFRONTSOLIDMODEL_HPP_
++
++#include "SolidBase.hpp"
++#include "SolidModelDiscretizationOpsFullyAnisotropic.hpp"
++#include "LvArray/src/tensorOps.hpp"
++
++#include <mgis/Behaviour/Behaviour.hxx>
++#include <mgis/Behaviour/BehaviourDataView.hxx>
++#include <mgis/Behaviour/Integrate.hxx>
++
++#include <memory>
++#include <string>
++#include <vector>
++
++namespace geos
++{
++namespace constitutive
++{
++
++/**
++ * @class MFrontSolidModelUpdates
++ *
++ * Kernel wrapper: integrates one MFront behaviour at a material point.
++ */
++class MFrontSolidModelUpdates : public SolidBaseUpdates
++{
++public:
++
++  /// Maximum number of internal-state scalars a behaviour may declare.
++  static constexpr integer maxStateSize = 128;
++
++  /**
++   * @param[in] behaviour the MGIS behaviour description (shared, immutable)
++   * @param[in] materialProperties values in MGIS declaration order
++   * @param[in] stateOffsets offset of each internal state variable
++   * @param[in] stateSize total number of internal state scalars
++   * @param[in] stateOld previous internal state  [numElem][numQuad][stateSize]
++   * @param[in] stateNew current internal state   [numElem][numQuad][stateSize]
++   * @param[in] elasticStrainOffset offset of the `ElasticStrain` variable, or -1
++   * @param[in] temperature external state variable value
++   * @param[in] maxSubSteps maximum number of sub-increments on failure
++   */
++  MFrontSolidModelUpdates( std::shared_ptr< mgis::behaviour::Behaviour const > const & behaviour,
++                           std::shared_ptr< std::vector< real64 > const > const & materialProperties,
++                           std::vector< integer > const & stateOffsets,
++                           integer const stateSize,
++                           integer const elasticStrainOffset,
++                           real64 const temperature,
++                           integer const maxSubSteps,
++                           arrayView3d< real64 > const & stateOld,
++                           arrayView3d< real64 > const & stateNew,
++                           arrayView1d< real64 const > const & thermalExpansionCoefficient,
++                           arrayView3d< real64, solid::STRESS_USD > const & newStress,
++                           arrayView3d< real64, solid::STRESS_USD > const & oldStress,
++                           bool const disableInelasticity );
++
++  /// Deleted default constructor
++  MFrontSolidModelUpdates() = delete;
++
++  /// Default copy constructor
++  MFrontSolidModelUpdates( MFrontSolidModelUpdates const & ) = default;
++
++  /// Default move constructor
++  MFrontSolidModelUpdates( MFrontSolidModelUpdates && ) = default;
++
++  /// Deleted copy assignment
++  MFrontSolidModelUpdates & operator=( MFrontSolidModelUpdates const & ) = delete;
++
++  /// Deleted move assignment
++  MFrontSolidModelUpdates & operator=( MFrontSolidModelUpdates && ) = delete;
++
++  /// A generic 6x6 tangent: an external behaviour has no exploitable structure.
++  using DiscretizationOps = SolidModelDiscretizationOpsFullyAnisotropic;
++
++  /// Use base version of saveConvergedState (stress only) when not overridden.
++  using SolidBaseUpdates::saveConvergedState;
++
++  GEOS_HOST_DEVICE
++  void smallStrainUpdate( localIndex const k,
++                          localIndex const q,
++                          real64 const & timeIncrement,
++                          real64 const ( &strainIncrement )[6],
++                          real64 ( &stress )[6],
++                          real64 ( &stiffness )[6][6] ) const;
++
++  GEOS_HOST_DEVICE
++  virtual void smallStrainUpdate( localIndex const k,
++                                  localIndex const q,
++                                  real64 const & timeIncrement,
++                                  real64 const ( &strainIncrement )[6],
++                                  real64 ( &stress )[6],
++                                  DiscretizationOps & stiffness ) const override final;
++
++  GEOS_HOST_DEVICE
++  virtual void smallStrainUpdate_StressOnly( localIndex const k,
++                                             localIndex const q,
++                                             real64 const & timeIncrement,
++                                             real64 const ( &strainIncrement )[6],
++                                             real64 ( &stress )[6] ) const override final;
++
++  GEOS_HOST_DEVICE
++  virtual void getElasticStiffness( localIndex const k,
++                                    localIndex const q,
++                                    real64 ( & stiffness )[6][6] ) const override final;
++
++  GEOS_HOST_DEVICE
++  virtual void getElasticStrain( localIndex const k,
++                                 localIndex const q,
++                                 real64 ( & elasticStrain )[6] ) const override final;
++
++  GEOS_HOST_DEVICE
++  virtual void saveConvergedState( localIndex const k,
++                                   localIndex const q ) const override final;
++
++private:
++
++  /**
++   * @brief Integrate the behaviour at one point, with sub-stepping on failure.
++   * @param[in]  dt            time increment
++   * @param[in]  strainInc     strain increment (GEOS Voigt order)
++   * @param[out] stress        stress at the end of the step (GEOS Voigt order)
++   * @param[out] stiffness     6x6 consistent tangent, if requested
++   * @param[in]  wantTangent   fill @p stiffness
++   * @param[in]  k             element index (for the state arrays)
++   * @param[in]  q             quadrature index
++   * @return true on success
++   */
++  GEOS_HOST_DEVICE
++  bool integratePoint( real64 const dt,
++                       real64 const ( &strainInc )[6],
++                       real64 ( &stress )[6],
++                       real64 ( &stiffness )[6][6],
++                       bool const wantTangent,
++                       localIndex const k,
++                       localIndex const q ) const;
++
++  /// MGIS behaviour description (shared with all kernel copies).
++  std::shared_ptr< mgis::behaviour::Behaviour const > m_behaviour;
++  /// Material-property values, in the order declared by the behaviour.
++  std::shared_ptr< std::vector< real64 > const > m_materialProperties;
++  /// Offset of every internal state variable in the flat state vector.
++  std::vector< integer > m_stateOffsets;
++  /// Total number of internal state scalars.
++  integer m_stateSize;
++  /// Offset of the `ElasticStrain` variable (-1 when the behaviour has none).
++  integer m_elasticStrainOffset;
++  /// External state variable (temperature) value.
++  real64 m_temperature;
++  /// Maximum number of sub-increments when an integration fails.
++  integer m_maxSubSteps;
++  /// Internal state at the beginning / end of the step.
++  arrayView3d< real64 > const m_stateOld;
++  arrayView3d< real64 > const m_stateNew;
++};
++
++
++/**
++ * @class MFrontSolidModel
++ *
++ * Host-side model: loads the behaviour from the MFront library, declares the
++ * deck attributes and allocates the internal-state storage.
++ */
++class MFrontSolidModel : public SolidBase
++{
++public:
++
++  /// Alias used by the solvers and drivers.
++  using KernelWrapper = MFrontSolidModelUpdates;
++
++  /**
++   * @param[in] name name of the instance in the catalog
++   * @param[in] parent the group which contains this instance
++   */
++  MFrontSolidModel( string const & name, Group * const parent );
++
++  /**
++   * @name Static Factory Catalog members and functions
++   */
++  ///@{
++
++  /// @return the catalog name (`<MFront>` in the deck)
++  static std::string catalogName() { return "MFront"; }
++
++  /// @return the catalog name
++  virtual string getCatalogName() const override { return catalogName(); }
++  ///@}
++
++  /// Keys for data specified in this class.
++  struct viewKeyStruct : public SolidBase::viewKeyStruct
++  {
++    /// Path of the MFront behaviour library (shared object / DLL)
++    static constexpr char const * libraryString() { return "library"; }
++    /// Name of the behaviour inside that library
++    static constexpr char const * behaviourString() { return "behaviour"; }
++    /// "Name:value;Name:value;..." material properties
++    static constexpr char const * materialPropertiesString() { return "materialProperties"; }
++    /// External state variable value (temperature)
++    static constexpr char const * temperatureString() { return "temperature"; }
++    /// Maximum number of sub-increments when the behaviour fails to converge
++    static constexpr char const * maxSubStepsString() { return "maxSubSteps"; }
++  };
++
++  /// Post-process XML input: load the behaviour, validate, size the state.
++  virtual void postInputInitialization() override;
++
++  /// Allocate the per-quadrature-point storage.
++  virtual void allocateConstitutiveData( dataRepository::Group & parent,
++                                         localIndex const numPts ) override;
++
++  /// Save the converged internal state (new -> old).
++  virtual void saveConvergedState() const override;
++
++  /// Create the kernel wrapper.
++  KernelWrapper createKernelUpdates() const;
++
++  /// @return number of internal state scalars
++  integer stateSize() const { return m_stateSize; }
++
++  /// @return offsets of the internal state variables
++  std::vector< integer > const & stateOffsets() const { return m_stateOffsets; }
++
++  /// @return the loaded behaviour description
++  mgis::behaviour::Behaviour const & behaviour() const { return m_behaviour; }
++
++protected:
++
++  /// Path to the behaviour library.
++  string m_library;
++  /// Behaviour name.
++  string m_behaviourName;
++  /// "Name:value;..." property string from the deck.
++  string m_materialPropertiesString;
++  /// Temperature (external state variable) value.
++  real64 m_temperature = 293.15;
++  /// Sub-stepping limit.
++  integer m_maxSubSteps = 8;
++  /// Default density (kept for output consistency).
++  real64 m_defaultDensity = 0;
++
++  /// The behaviour loaded from the library.
++  mgis::behaviour::Behaviour m_behaviour;
++  /// Material-property values in MGIS declaration order.
++  std::vector< real64 > m_materialProperties;
++  /// Offset of each internal state variable (flat vector).
++  std::vector< integer > m_stateOffsets;
++  /// Total internal-state scalars.
++  integer m_stateSize = 0;
++  /// Offset of `ElasticStrain` (-1 if the behaviour has none).
++  integer m_elasticStrainOffset = -1;
++  /// Internal state, previous / current: [numElem][numQuad][stateSize].
++  array3d< real64 > m_stateOld;
++  array3d< real64 > m_stateNew;
++};
++
++} /* namespace constitutive */
++
++} /* namespace geos */
++
++#endif /* GEOS_CONSTITUTIVE_SOLID_MFRONTSOLIDMODEL_HPP_ */
+\ No newline at end of file
+diff --git a/src/coreComponents/constitutiveDrivers/CMakeLists.txt b/src/coreComponents/constitutiveDrivers/CMakeLists.txt
+index 883a7c0014..a71e37a474 100644
+--- a/src/coreComponents/constitutiveDrivers/CMakeLists.txt
++++ b/src/coreComponents/constitutiveDrivers/CMakeLists.txt
+@@ -73,3 +73,11 @@ blt_add_library( NAME       constitutiveDrivers
+ 
+ target_include_directories( constitutiveDrivers PUBLIC ${CMAKE_SOURCE_DIR}/coreComponents )
+ install( TARGETS constitutiveDrivers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
++
++# TriaxialDriver downcasts through ConstitutivePassThru<SolidBase>, which
++# includes the MFront/MGIS model when ENABLE_MFRONT is ON; the MGIS headers
++# need C++20, so this one file is compiled as C++20.
++if( ENABLE_MFRONT )
++  set_source_files_properties( solid/TriaxialDriver.cpp
++                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON )
++endif()
+diff --git a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
+index c6f9a5b003..2be99e9431 100644
+--- a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
++++ b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
+@@ -116,3 +116,11 @@ install( TARGETS solidMechanicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFI
+ if( externalComponentDeps )
+   target_include_directories( solidMechanicsSolvers PUBLIC ${CMAKE_SOURCE_DIR}/externalComponents )
+ endif()
++
++# SolidMechanicsLagrangianFEM downcasts through ConstitutivePassThru<SolidBase>,
++# which includes the MFront/MGIS model when ENABLE_MFRONT is ON; the MGIS
++# headers need C++20, so this file is compiled as C++20.
++if( ENABLE_MFRONT )
++  set_source_files_properties( SolidMechanicsLagrangianFEM.cpp
++                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON )
++endif()

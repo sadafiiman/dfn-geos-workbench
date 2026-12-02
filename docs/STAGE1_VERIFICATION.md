@@ -472,8 +472,17 @@ unit-tested and was exercised against a real container.
 
 ## 8. What Stage 1 does *not* include
 
-Loading the behaviours **inside GEOS** (Stages 2–3: GEOS–MGIS and
-GEOS–Marmot solid models) is C++ work in the GEOS source tree — scoped,
-estimated and staged in `report/constitutive_libraries_report.md` §4/§7.
-The panel's `<MFront>` deck snippet is the data contract those stages
-implement.
+Stage 1 installs and verifies the toolchain; it does not put the behaviours
+inside a simulator.  That is **Stage 2** — now implemented in this package:
+
+* `geos-extension/` — a patch against GEOS adding the `<MFront>` solid model
+  (MGIS adapter), gated by `ENABLE_MFRONT` (`geos-extension/README.md`);
+* `docker/build_geos_mat_image.sh` — builds `dfn-geos-mat:1.0`;
+* `geos-tests/stage2/` — acceptance tests T1 (adapter vs built-in elasticity,
+  machine precision) and T2 (Hoek–Brown vs its MTest result), plus the
+  triaxial stress-path checks.
+
+**Stage 3** (Marmot inside GEOS) is not implemented; the design and the
+blocker (Marmot's AD containers need a matching Eigen, §7.6) are in
+`docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §4/§10.  The panel's `<MFront>` deck
+snippet matches the implemented contract.

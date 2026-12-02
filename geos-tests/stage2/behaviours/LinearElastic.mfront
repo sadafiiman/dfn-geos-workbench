@@ -1,0 +1,15 @@
+// Linear isotropic elasticity, written for the MFront *generic* interface.
+// Small and dependency-free on purpose: it is the reference behaviour used by
+// verification test T1 (the MFront/MGIS adapter in GEOS must reproduce the
+// built-in ElasticIsotropic model exactly for the same E and nu).
+@DSL Implicit;
+@Behaviour LinearElastic;
+@Brick StandardElasticity;
+@Algorithm NewtonRaphson;
+@MaximumNumberOfIterations 20;
+@Epsilon 1e-12;
+
+@MaterialProperty stress young;
+young.setGlossaryName("YoungModulus");
+@MaterialProperty real nu;
+nu.setGlossaryName("PoissonRatio");

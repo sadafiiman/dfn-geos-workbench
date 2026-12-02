@@ -29,7 +29,8 @@ compiling the **Hoek–Brown** model developed for OpenGeoSys.
 | Verify a behaviour with **MTest** (OGS hydrostatic benchmark load) | ✅ panel *Materials → Verify* |
 | Introspect a compiled library through MGIS (gradients, properties, state variables) | ✅ when MGIS python bindings are installed |
 | Generate the GEOS `<Constitutive>` section binding a behaviour | ✅ snippet generator (see §6 caveat) |
-| **GEOS itself loading MFront/Marmot models** | ⏳ Stage 2/3 — planned in `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` (files, MGIS mapping, deck contract, milestones, acceptance tests) |
+| **GEOS itself loading MFront models** | ✅ Stage 2 — `geos-extension/` (patch: `MFront` solid model on MGIS) + `docker/build_geos_mat_image.sh` (`dfn-geos-mat:1.0`); verified by `geos-tests/stage2/` (T1/T2) |
+| **GEOS loading Marmot models** | ⏳ Stage 3 — designed in `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §4; blocked on the Eigen/Fastor constraint recorded in `docs/STAGE1_VERIFICATION.md` §7.6 |
 
 The existing dfnWorks→GEOS pipeline is **unchanged**; the material stack is
 additive and every piece is optional.

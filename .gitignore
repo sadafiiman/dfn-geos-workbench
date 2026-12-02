@@ -36,3 +36,6 @@ tools/*.exe
 .DS_Store
 Thumbs.db
 *.swp
+
+# --- amd64 toolchain/GEOS build trees (container builds, verification) ---
+external-amd64/

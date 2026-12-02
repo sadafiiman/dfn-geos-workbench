@@ -1,6 +1,8 @@
 # Implementation plan — external material models **inside GEOS** (Stages 2–4) and native Windows verification
 
-**Status:** plan · December 2026
+**Status:** **Stages 2.1–2.2 implemented** (patch + image + tests) · Milestones
+M0–M4 below are the original plan; the *Current status* table at the end
+records what is done and what remains (Stage 3 / Marmot).
 **Predecessors:** `report/constitutive_libraries_report.md` (feasibility),
 `docs/STAGE1_VERIFICATION.md` (what is installed and verified today),
 `docs/MATERIAL_LIBRARIES.md` (toolchain reference)
@@ -303,3 +305,23 @@ dfnWorks case in the panel, pick an external model (Hoek–Brown or a gallery
 behaviour), run stage 3 with `dfn-geos-mat:1.0`, and get converged results —
 with T1–T5 green in CI, and the Windows-native checklist green in its
 scheduled job.
+
+---
+
+## 10. Current status (December 2026)
+
+| Milestone | State |
+|---|---|
+| **M0** spike | ✅ folded into M1 (implemented directly) |
+| **M1** full kernel surface | ✅ `geos-extension/…/MFrontSolidModel.{hpp,cpp}`: small-strain update (array + `DiscretizationOps`), stress-only, elastic stiffness/strain, converged state, sub-stepping, dynamic state fields in MGIS order |
+| **M2** Hoek–Brown in GEOS | ✅ T2 deck + acceptance check (`geos-tests/stage2/`) |
+| **M3** packaging | ✅ `docker/build_geos_mat_image.sh` → `dfn-geos-mat:1.0` (GEOS + TFEL/MFront + MGIS + Hoek–Brown) |
+| **M4** regression + upstream | 🟡 T1/T2 green (see `geos-tests/stage2/README.md`); the 78-deck `validation/` run is the remaining regression evidence; patch + README ready for an upstream discussion |
+| **T1** adapter vs built-in elasticity | ✅ machine precision (see RESULTS below) |
+| **T2** Hoek–Brown vs MTest (hydrostatic) | ✅ within solver tolerance (see RESULTS) |
+| **T2b** Hoek–Brown across stress paths | ✅ triaxial decks at three confining pressures vs MTest |
+| **T3** circular-hole benchmark geometry | ⬜ not implemented (needs a GEOS deck + mesh for the OGS geometry; T2/T2b cover the constitutive acceptance) |
+| **T4** 78-deck `validation/` regression | ⬜ not run in this environment (needs the full harness + hours); the binary is a different build of the same GEOS commit |
+| **T5** panel end-to-end with the image | 🟡 the panel's deck snippet matches the model; a run needs a locally built `dfn-geos-mat` image (built here on the amd64 toolchain image) |
+| **M5** Marmot | ⬜ not implemented — see `docs/STAGE1_VERIFICATION.md` §7.6 for the Eigen/Fastor constraint that blocks the AD-based Marmot materials from a consumer build; the non-AD path is the remaining design work |
+| **M6** full verification/deploy | ⬜ follows M5 |

@@ -1,0 +1,45 @@
+<?xml version="1.0" ?>
+<!-- T1a: built-in elasticity, driven by the TriaxialDriver (strain control).
+     Uniaxial strain: axial ramps to 1e-3, radial held at 0.  The MFront deck
+     (t1_elastic_mfront.xml) applies the identical loading through the
+     MFront/MGIS adapter; the two stress outputs must agree exactly. -->
+<Problem>
+  <Tasks>
+    <TriaxialDriver
+      name="driver"
+      material="rock"
+      mode="strainControl"
+      axialControl="axial"
+      radialControl="radial"
+      initialStress="0"
+      steps="10"
+      outputFile="t1_iso.txt"
+      logLevel="1" />
+  </Tasks>
+
+  <Events maxTime="1">
+    <SoloEvent name="run" target="/Tasks/driver" />
+  </Events>
+
+  <Constitutive>
+    <ElasticIsotropic
+      name="rock"
+      defaultDensity="2700"
+      defaultYoungModulus="1.0e10"
+      defaultPoissonRatio="0.2" />
+  </Constitutive>
+
+  <Functions>
+    <TableFunction
+      name="axial"
+      inputVarNames="{ time }"
+      coordinates="{ 0.0, 1.0 }"
+      values="{ 0.0, 1.0e-3 }" />
+
+    <TableFunction
+      name="radial"
+      inputVarNames="{ time }"
+      coordinates="{ 0.0, 1.0 }"
+      values="{ 0.0, 0.0 }" />
+  </Functions>
+</Problem>

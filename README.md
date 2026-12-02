@@ -68,6 +68,9 @@ dfn-geos-workbench/
 ├── verify_materials.sh            ← PASS/FAIL checklist for every component (native)
 ├── docker/                        ← materials.Dockerfile (dfn-materials:1.0) +
 │                                    build_materials_image.sh (restricted-Docker fallback)
+│                                    build_geos_mat_image.sh → dfn-geos-mat:1.0
+├── geos-extension/                ← Stage 2: GEOS patch adding <MFront> (MGIS adapter)
+├── geos-tests/stage2/             ← T1/T2 acceptance tests (TriaxialDriver decks)
 └── docs/
     ├── TUTORIAL_windows.pdf      ← illustrated input→output walkthrough
     ├── TUTORIAL_MATERIALS.md      ← beginner tutorial: install, verify, first model
@@ -143,3 +146,10 @@ installed and verified end-to-end**: `docs/STAGE1_VERIFICATION.md` records
 every step, the confirmed version pair (TFEL 5.1.0 + MGIS 3.1, python
 bindings working), the compiled OpenGeoSys Hoek–Brown behaviour and its
 passing MTest hydrostatic verification.
+
+**Stage 2 is implemented**: `geos-extension/` adds the `<MFront>` solid model
+(an MGIS adapter, `ENABLE_MFRONT`-gated, patch against GEOS `2a2ebd174e`), and
+`docker/build_geos_mat_image.sh` produces **`dfn-geos-mat:1.0`** — a GEOS that
+loads MFront behaviours at runtime. Acceptance tests T1/T2 live in
+`geos-tests/stage2/` (CI: `.github/workflows/geos-mfront.yml`). Marmot inside
+GEOS (Stage 3) remains open — see `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §10.

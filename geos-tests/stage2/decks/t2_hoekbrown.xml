@@ -1,0 +1,47 @@
+<?xml version="1.0" ?>
+<!-- T2: the OpenGeoSys Hoek-Brown behaviour through the MFront/MGIS adapter.
+     Hydrostatic loading: axial and radial strains ramp to 5e-3 over 100
+     steps with the OGS benchmark material set (in Pa).  MTest gives
+          sigma_axial = sigma_radial = 0.139535 MPa = 139535 Pa
+     for this load path (materials/hoek_brown/verify_hydrostatic.res). -->
+<Problem>
+  <Tasks>
+    <TriaxialDriver
+      name="driver"
+      material="rock"
+      mode="strainControl"
+      axialControl="axial"
+      radialControl="radial"
+      initialStress="0"
+      steps="100"
+      outputFile="t2_hoekbrown.txt"
+      logLevel="1" />
+  </Tasks>
+
+  <Events maxTime="1">
+    <SoloEvent name="run" target="/Tasks/driver" />
+  </Events>
+
+  <Constitutive>
+    <MFront
+      name="rock"
+      library="./libHoekBrownC2.so"
+      behaviour="HoekBrownC2"
+      materialProperties="YoungModulus:1.0e10;PoissonRatio:0.2;UniaxialCompressiveStrengthF:30.0e6;CurveFittingParameterF:4.3;ExponentF:0.502;EstimatedParameterF:0.02;InitialJ2:1e-8;J2TOL:1e-6;TransitionAngle:28;UniaxialCompressiveStrengthG:30.0e6;CurveFittingParameterG:0.05;ExponentG:0.5;EstimatedParameterG:1.0"
+      maxSubSteps="10" />
+  </Constitutive>
+
+  <Functions>
+    <TableFunction
+      name="axial"
+      inputVarNames="{ time }"
+      coordinates="{ 0.0, 1.0 }"
+      values="{ 0.0, 5.0e-3 }" />
+
+    <TableFunction
+      name="radial"
+      inputVarNames="{ time }"
+      coordinates="{ 0.0, 1.0 }"
+      values="{ 0.0, 5.0e-3 }" />
+  </Functions>
+</Problem>
