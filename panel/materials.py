@@ -374,7 +374,8 @@ def mtest_deck(behaviour: str, library: str, properties: dict,
 @ExternalStateVariable 'Temperature' {temperature};
 
 @Real 'tmax' {tmax};
-@ImposedStrain 'EXX' {{0 : 0, 'tmax' : '{strain}'}};
+@Real 'em' {strain};
+@ImposedStrain 'EXX' {{0 : 0, 'tmax' : 'em'}};
 @ImposedStrain 'EYY' {{0 : 0, 'tmax' : 0}};
 @ImposedStrain 'EZZ' {{0 : 0, 'tmax' : 0}};
 

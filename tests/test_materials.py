@@ -67,6 +67,14 @@ class MTestDeckTests(unittest.TestCase):
         self.assertLess(deck.index("@Real 'tmax'"),
                         deck.index("@ImposedStrain 'EXX'"))
 
+    def test_imposed_strain_uses_a_declared_variable(self):
+        # MTest imposed-strain values are numbers or declared @Real
+        # variables (the OpenGeoSys benchmark decks use @Real 'em') — a
+        # quoted float literal would be parsed as an unknown variable name.
+        deck = MAT.mtest_deck("B", "lib.so", {}, strain="5e-3")
+        self.assertIn("@Real 'em' 5e-3;", deck)
+        self.assertIn("'tmax' : 'em'", deck)
+
     def test_hoek_brown_deck_matches_ogs_benchmark(self):
         deck = MAT.hoek_brown_mtest("lib/libHoekBrownC2.so")
         self.assertIn("'HoekBrownC2'", deck)
