@@ -26,7 +26,11 @@ done
 export PATH="${PREFIX}/bin:${PATH}"
 export LD_LIBRARY_PATH="${PREFIX}/lib:${PREFIX}/lib64:${LD_LIBRARY_PATH:-}"
 TFEL_ENVSH="$(ls "${PREFIX}"/share/tfel*/env/env.sh 2>/dev/null | head -1 || true)"
-[ -n "${TFEL_ENVSH}" ] && . "${TFEL_ENVSH}"
+if [ -n "${TFEL_ENVSH}" ]; then
+  set +u                    # env.sh references unset variables (PYTHONPATH)
+  . "${TFEL_ENVSH}"
+  set -u
+fi
 PY_SITE="$(ls -d "${PREFIX}"/lib/python*/site-packages 2>/dev/null | head -1)"
 [ -n "${PY_SITE}" ] && export PYTHONPATH="${PY_SITE}:${PYTHONPATH:-}"
 PY="$(command -v python3 || true)"
@@ -40,8 +44,9 @@ head2() { printf '\n\033[1;34m%s\033[0m\n' "$*"; }
 head2 "1. TFEL / MFront"
 MFRONT="$(command -v mfront || ls "${PREFIX}"/bin/mfront-* 2>/dev/null | head -1)"
 if [ -n "${MFRONT}" ]; then
-  V="$("${MFRONT}" --version 2>&1 | head -1)"
-  case "${V}" in *5.1*) pass "mfront ${V}";; *) pass "mfront (${V}) — expected 5.1";; esac
+  V="$("${MFRONT}" --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+  case "${V}" in 5.1.*) pass "mfront ${V} (the TFEL release paired with MGIS 3.1)";;
+                  *)     pass "mfront ${V} — expected the 5.1 series";; esac
 else fail "mfront not found (looked in PATH and ${PREFIX}/bin)"; fi
 
 head2 "2. MTest"
@@ -70,14 +75,14 @@ HB_DIR="${HERE}/materials/hoek_brown"
 HB_LIB="$(ls "${HB_DIR}"/libHoekBrownC2*.so "${HB_DIR}"/libHoekBrownC2*.dylib 2>/dev/null | head -1 || true)"
 if [ -n "${HB_LIB}" ]; then
   pass "compiled: ${HB_LIB}"
-  if [ -n "${MTEST}" ] && [ -f "${HB_DIR}/verify_uniaxial.mtest" ]; then
-    if ( cd "${HB_DIR}" && "${MTEST}" verify_uniaxial.mtest >/dev/null 2>&1 ); then
-      pass "MTest uniaxial verification converged (exit 0)"
+  if [ -n "${MTEST}" ] && [ -f "${HB_DIR}/verify_hydrostatic.mtest" ]; then
+    if ( cd "${HB_DIR}" && "${MTEST}" verify_hydrostatic.mtest >/dev/null 2>&1 ); then
+      pass "MTest hydrostatic verification converged (exit 0)"
     else
-      fail "MTest verification failed — see ${HB_DIR}/verify_uniaxial.log"
+      fail "MTest verification failed — see ${HB_DIR}/verify_hydrostatic.log"
     fi
   else
-    skip "verify deck or mtest missing — cannot run the MTest check"
+    skip "verification deck or mtest missing — cannot run the MTest check"
   fi
 else
   fail "libHoekBrownC2.so not built yet (run setup_materials_ubuntu.sh)"
