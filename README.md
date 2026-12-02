@@ -68,6 +68,7 @@ dfn-geos-workbench/
     ├── INSTALL_ubuntu.md          ← development platform
     ├── INSTALL_windows.md         ← deployment platform
     ├── MATERIAL_LIBRARIES.md      ← MFront/MGIS · Marmot install & usage
+    ├── STAGE1_VERIFICATION.md     ← step-by-step install + verified results
     └── USER_GUIDE.md              ← panel manual
 ```
 

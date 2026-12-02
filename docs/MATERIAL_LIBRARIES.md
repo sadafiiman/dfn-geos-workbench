@@ -8,6 +8,8 @@ compiling the **Hoek–Brown** model developed for OpenGeoSys.
 * Feasibility study (dependencies, licensing, effort): 
   `report/constitutive_libraries_report.md`
 * One-command install: `bash setup_materials_ubuntu.sh` (Ubuntu / WSL2)
+* **Step-by-step install & verification record** (every command, with the
+  real outputs of a completed Stage-1 run): `docs/STAGE1_VERIFICATION.md`
 * Panel support: the **Materials** page of the web panel
 
 ---
@@ -17,7 +19,7 @@ compiling the **Hoek–Brown** model developed for OpenGeoSys.
 | Capability | Status |
 |---|---|
 | Detect the toolchain (mfront, mtest, MGIS python bindings, Marmot) | ✅ panel *Materials* page + `panel/materials.py` |
-| Install TFEL/MFront + MGIS from source (version-pinned pair) | ✅ `setup_materials_ubuntu.sh` (Windows: `setup_materials_windows.ps1` via WSL2) |
+| Install TFEL/MFront + MGIS + MFrontGallery from source (version-pinned pair) | ✅ `setup_materials_ubuntu.sh` (Windows: `setup_materials_windows.ps1` via WSL2) |
 | Compile any `.mfront` behaviour into a shared library (generic interface) | ✅ panel *Materials → Compile* |
 | Fetch + compile the OpenGeoSys **Hoek–Brown** model standalone (no OGS install) | ✅ panel *Materials → Hoek–Brown* |
 | Verify a behaviour with **MTest** (uniaxial load, OGS benchmark material set) | ✅ panel *Materials → Verify* |
@@ -71,16 +73,20 @@ bash setup_materials_ubuntu.sh --help          # prefix/workdir/jobs options
 What the script does:
 
 1. checks `cmake ≥ 3.20`, `g++` (C++20 — TFEL 5.x needs gcc ≥ 11), `git`,
-   `python3`, and (with `--apt`) installs `python3-numpy pybind11-dev` via
-   sudo;
-2. clones and builds **TFEL-5.1.0** → `~/ .local` prefix, version-suffixed
+   `python3`, and (with `--apt`) installs `python3-numpy python3-pybind11
+   pybind11-dev` via sudo;
+2. clones and builds **TFEL-5.1.0** → install prefix, version-suffixed
    binaries (`mfront-5.1.0`) so several versions can coexist;
 3. clones and builds **MGIS 3.1** with python bindings (pybind11 + numpy);
-4. downloads `HoekBrownC2.mfront` from the OpenGeoSys repository
+4. clones and builds **MFrontGallery** for the *generic* interface
+   (`-Denable-generic-behaviours=ON`) — the ready-made behaviour
+   collection; skip with `--skip-gallery`;
+5. downloads `HoekBrownC2.mfront` from the OpenGeoSys repository
    (BSD-3-Clause), compiles it with
    `mfront --obuild --interface=generic`, and verifies it with **MTest**
    using the OGS benchmark material set;
-5. (optional) builds Marmot — note the conda route is usually easier:
+6. (optional, `--with-marmot`) builds Marmot (Eigen ≥ 5 + Fastor). The
+   conda route is usually easier:
    ```
    conda create -n marmot -c https://repo.prefix.dev/matthiasneuner/edelweiss -c conda-forge marmot
    ```
@@ -102,7 +108,17 @@ cmake -S mgis -B mgis-build -DCMAKE_BUILD_TYPE=Release \
 cmake --build mgis-build -j$(nproc) && cmake --install mgis-build
 
 python3 -c 'import mgis; print("MGIS OK")'
+
+# MFrontGallery (generic behaviours)
+git clone --depth 1 https://github.com/thelfer/MFrontGallery.git
+cmake -S MFrontGallery -B gallery-build -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=~/.local \
+      -Denable-generic-behaviours=ON -Denable-website=OFF
+cmake --build gallery-build -j$(nproc) && cmake --install gallery-build
 ```
+
+On CMake 4 add `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` to every configure
+step (harmless on CMake 3). The automated script always sets it.
 
 Afterwards open the panel → **Materials**: the toolchain table shows MFront
 with its version and the MGIS bindings.

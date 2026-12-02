@@ -193,10 +193,11 @@ wired into this package:
 |---|---|
 | `panel/materials.py` | toolchain detection (mfront/mtest/MGIS/Marmot + version pairing), `.mfront` pre-flight checks, `mfront --obuild --interface=generic` compilation, MGIS introspection, MTest deck generator, GEOS `<Constitutive>` snippet + deck injection, Hoek–Brown fetcher |
 | panel **Materials** page (+ *Settings* fields `mfront_exe`, `mgis_python`, `marmot_dir`) | the whole Stage-1 workflow from the browser |
-| `setup_materials_ubuntu.sh` | TFEL-5.1.0 + MGIS-3.1 build/install, Hoek–Brown fetch+compile+MTest verification, optional Marmot; `--prefix/--workdir/--jobs/--with-marmot/--apt` |
+| `setup_materials_ubuntu.sh` | TFEL-5.1.0 + MGIS-3.1 + MFrontGallery build/install, Hoek–Brown fetch+compile+MTest verification, optional Marmot; writes a machine-readable `external/STAGE1_REPORT.txt`; `--prefix/--workdir/--jobs/--tfel-jobs/--python/--with-marmot/--apt/--skip-gallery/--skip-hoekbrown` |
 | `setup_materials_windows.ps1` | same stack inside WSL2 (native MSVC notes included) |
 | `docs/MATERIAL_LIBRARIES.md` | install (Ubuntu/WSL2/MSVC), usage, version pairing, troubleshooting, references |
-| `tests/test_materials.py` | 22 stdlib-only tests for the new module |
+| `docs/STAGE1_VERIFICATION.md` | step-by-step install/verification runbook + the **recorded results of a completed Stage-1 run** (versions, MTest log, panel acceptance test) |
+| `tests/test_materials.py` | standard-library-only tests for the new module (25 at the time of writing) |
 
 The GEOS XML snippet (`<MFront library=… behaviour=…>` + property block) is
 the **data contract** Stage 2 implements; a stock GEOS build rejects it —
