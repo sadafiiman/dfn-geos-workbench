@@ -24,6 +24,8 @@
 #   --jobs N          parallel build jobs          (default: all cores)
 #   --tfel-jobs N     parallel jobs for TFEL only  (default: min(jobs,3) — TFEL
 #                     is template-heavy and can exhaust 8 GB machines)
+#   --marmot-jobs N   parallel jobs for Marmot     (default: min(jobs,2) — its
+#                     translation units are even heavier; 1 = safest)
 #   --python PATH     python for the MGIS bindings (default: /usr/bin/python3)
 #   --apt             install apt prerequisites first (needs sudo)
 #   --with-marmot     also build Marmot (Eigen >= 5 + Fastor)
@@ -41,6 +43,10 @@ WORK="${HERE}/external"
 JOBS="$(nproc 2>/dev/null || echo 4)"
 TFEL_JOBS=""
 if [ "${JOBS}" -gt 3 ] 2>/dev/null; then TFEL_JOBS=3; else TFEL_JOBS="${JOBS}"; fi
+# Marmot's template-heavy translation units peak at several GB each; the
+# full core count gets cc1plus OOM-killed on 8 GB machines.
+MARMOT_JOBS=""
+if [ "${JOBS}" -gt 2 ] 2>/dev/null; then MARMOT_JOBS=2; else MARMOT_JOBS="${JOBS}"; fi
 if [ -x /usr/bin/python3 ]; then PYTHON="/usr/bin/python3"; else PYTHON="$(command -v python3 || true)"; fi
 TFEL_TAG="TFEL-5.1.0"          # pairs with MGIS 3.1 (MGIS README pairing table)
 MGIS_TAG="MFrontGenericInterfaceSupport-3.1"
@@ -58,6 +64,7 @@ while [ $# -gt 0 ]; do
     --workdir)        WORK="$2"; shift 2 ;;
     --jobs)           JOBS="$2"; shift 2 ;;
     --tfel-jobs)      TFEL_JOBS="$2"; shift 2 ;;
+    --marmot-jobs)    MARMOT_JOBS="$2"; shift 2 ;;
     --python)         PYTHON="$2"; shift 2 ;;
     --with-marmot)    WITH_MARMOT=1; shift ;;
     --apt)            WITH_APT=1; shift ;;
@@ -353,13 +360,18 @@ if [ "${WITH_MARMOT}" = "1" ]; then
     if cmake -S "${MARMOT_SRC}" -B "${WORK}/marmot-build" ${POLICY} \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
         -DCMAKE_PREFIX_PATH="${PREFIX}" \
-        && cmake --build "${WORK}/marmot-build" --parallel "${JOBS}"; then
+        && cmake --build "${WORK}/marmot-build" --parallel "${MARMOT_JOBS}"; then
       cmake --install "${WORK}/marmot-build" || true
       record "Marmot:    built — $(cd "${MARMOT_SRC}" && git rev-parse --short HEAD)"
     else
-      warn "Marmot source build failed — use the conda package instead:"
+      warn "Marmot source build failed. If the log shows"
+      warn "  'c++: fatal error: Killed signal terminated program cc1plus'"
+      warn "that is the compiler running out of memory — retry with fewer"
+      warn "jobs (the script already defaults to --marmot-jobs ${MARMOT_JOBS}):"
+      echo "    bash setup_materials_ubuntu.sh --with-marmot --skip-gallery --marmot-jobs 1"
+      warn "or use the conda package:"
       echo "    conda create -n marmot -c https://repo.prefix.dev/matthiasneuner/edelweiss -c conda-forge marmot"
-      record "Marmot:    FAILED (use the conda package)"
+      record "Marmot:    FAILED (see the log; retry with --marmot-jobs 1 or use conda)"
     fi
   else
     warn "skipping Marmot (Eigen unavailable)"

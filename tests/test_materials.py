@@ -194,6 +194,22 @@ class PrefixLibraryTests(unittest.TestCase):
                                    lambda: [Path(tmp)]):
                 self.assertEqual(MAT.list_prefix_libraries(), [])
 
+    def test_lists_windows_dll_behaviours(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            libdir = Path(tmp) / "lib"
+            libdir.mkdir(parents=True)
+            for name in ("TFELMath.dll", "MGISBehaviour.dll", "MarmotCore.dll",
+                         "Plasticity.dll", "libHoekBrownC2.dylib"):
+                (libdir / name).write_text("x")
+            with mock.patch.object(MAT, "_candidate_prefixes",
+                                   lambda: [Path(tmp)]):
+                found = dict(MAT.list_prefix_libraries())
+            self.assertIn("Plasticity", found)
+            self.assertIn("HoekBrownC2", found)
+            self.assertNotIn("TFELMath", found)
+            self.assertNotIn("MGISBehaviour", found)
+            self.assertNotIn("MarmotCore", found)
+
 
 class PairingTests(unittest.TestCase):
     def test_known_pairs(self):
@@ -286,6 +302,41 @@ class DetectionTests(unittest.TestCase):
 
     def test_detect_marmot_missing(self):
         self.assertEqual(MAT.detect_marmot("/nonexistent-xyz"), "")
+
+    def test_detect_marmot_windows_dll(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bindir = Path(tmp) / "bin"
+            bindir.mkdir(parents=True)
+            (bindir / "MarmotCore.dll").write_text("x")
+            self.assertEqual(MAT.detect_marmot(tmp), tmp)
+
+    def test_site_packages_hint_windows_layout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ver = MAT._python_version(sys.executable)
+            sp = Path(tmp) / "Lib" / f"python{ver}" / "site-packages"
+            sp.mkdir(parents=True)
+            old = os.environ.get("TFELHOME")
+            try:
+                os.environ["TFELHOME"] = tmp
+                self.assertIn(str(sp), MAT._site_packages_hints(sys.executable))
+            finally:
+                if old is None:
+                    os.environ.pop("TFELHOME", None)
+                else:
+                    os.environ["TFELHOME"] = old
+
+    def test_tfel_env_prepends_prefix_bin_to_path(self):
+        """Windows resolves DLLs via PATH; the prefix bin must be first."""
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = Path(tmp)
+            (prefix / "bin").mkdir()
+            (prefix / "lib").mkdir()
+            with mock.patch.object(MAT, "_candidate_prefixes",
+                                   lambda: [prefix]):
+                env = MAT._tfel_env()
+            self.assertTrue(env["PATH"].startswith(str(prefix / "bin")))
+            self.assertTrue(env["LD_LIBRARY_PATH"].startswith(
+                str(prefix / "lib")))
 
     def test_site_packages_hint_from_tfelhome(self):
         with tempfile.TemporaryDirectory() as tmp:

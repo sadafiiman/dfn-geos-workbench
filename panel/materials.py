@@ -206,8 +206,13 @@ def _site_packages_hints(py: str) -> list[str]:
     prefixes += [Path.home() / ".local", Path("/usr/local"), Path("/usr")]
     out = []
     for prefix in prefixes:
-        for sub in ("lib", "lib64"):
-            cand = prefix / sub / f"python{ver}" / "site-packages"
+        cands = [prefix / "lib" / f"python{ver}" / "site-packages",
+                 prefix / "lib64" / f"python{ver}" / "site-packages",
+                 # Windows layouts (a native TFEL/MGIS install puts its
+                 # python modules under <prefix>\Lib\)
+                 prefix / "Lib" / f"python{ver}" / "site-packages",
+                 prefix / "Lib" / "site-packages"]
+        for cand in cands:
             if cand.is_dir():
                 out.append(str(cand))
     return out
@@ -244,9 +249,11 @@ def _tfel_env() -> dict:
     """Environment for running the TFEL tools (``mfront``, ``mtest``).
 
     TFEL installs its libraries without an RPATH, so ``LD_LIBRARY_PATH``
-    must point at the prefix's ``lib`` directory.  The panel may never have
-    sourced ``env.sh``, so the directories are added here (Settings /
-    ``TFELHOME`` can point at a different prefix).
+    must point at the prefix's ``lib`` directory (Unix).  Windows resolves
+    DLLs through ``PATH`` instead, so the prefix's ``bin``/``lib`` are also
+    prepended to ``PATH`` — harmless on Linux, required on Windows native
+    installs.  The panel may never have sourced ``env.sh``, so all of this
+    is applied here (Settings / ``TFELHOME`` can point elsewhere).
     """
     env = dict(os.environ)
     hints = _lib_dirs()
@@ -254,6 +261,11 @@ def _tfel_env() -> dict:
         existing = env.get("LD_LIBRARY_PATH", "")
         env["LD_LIBRARY_PATH"] = os.pathsep.join(
             hints + ([existing] if existing else []))
+    binds = [str(prefix / "bin") for prefix in _candidate_prefixes()
+             if (prefix / "bin").is_dir()]
+    if binds:
+        existing = env.get("PATH", "")
+        env["PATH"] = os.pathsep.join(binds + ([existing] if existing else []))
     return env
 
 
@@ -312,7 +324,10 @@ def detect_marmot(marmot_dir: str = "") -> str:
             return str(cand)
         for sub in ("lib", "lib64", "bin"):
             d = cand / sub
-            if d.is_dir() and any(d.glob("libMarmot*")):
+            if not d.is_dir():
+                continue
+            # Unix: libMarmotCore.so · Windows: MarmotCore.dll
+            if any(d.glob("libMarmot*")) or any(d.glob("Marmot*.dll")):
                 return str(cand)
     return ""
 
@@ -499,8 +514,10 @@ _MGIS_PROBE = (
 
 
 # Shared TFEL/MGIS/Marmot libraries are not behaviours — filter them out of
-# the prefix listing so only real behaviour libraries remain.
-_NON_BEHAVIOUR = ("libTFEL", "libMGIS", "libMarmot", "libmfront", "libBehaviour")
+# the prefix listing so only real behaviour libraries remain.  Both Unix
+# (`libTFELMath.so`) and Windows (`TFELMath.dll`) naming is covered.
+_NON_BEHAVIOUR = ("libTFEL", "TFEL", "libMGIS", "MGIS", "libMarmot", "Marmot",
+                  "libmfront", "mfront", "libBehaviour")
 
 
 def list_prefix_libraries(limit: int = 300) -> list[tuple[str, str]]:
@@ -512,15 +529,17 @@ def list_prefix_libraries(limit: int = 300) -> list[tuple[str, str]]:
     """
     out: dict[str, str] = {}
     for prefix in _candidate_prefixes():
-        for sub in ("lib", "lib64"):
+        for sub in ("lib", "lib64", "bin"):
             d = prefix / sub
             if not d.is_dir():
                 continue
-            for p in sorted(d.glob("lib*.so")):
-                if any(p.name.startswith(x) for x in _NON_BEHAVIOUR):
-                    continue
-                name = p.stem[3:] if p.stem.lower().startswith("lib") else p.stem
-                out.setdefault(name, str(p))
+            for pattern in ("lib*.so", "lib*.dylib", "*.dll"):
+                for p in sorted(d.glob(pattern)):
+                    if any(p.name.startswith(x) for x in _NON_BEHAVIOUR):
+                        continue
+                    name = p.stem[3:] if p.stem.lower().startswith("lib") \
+                        else p.stem
+                    out.setdefault(name, str(p))
     return sorted(out.items())[:limit]
 
 

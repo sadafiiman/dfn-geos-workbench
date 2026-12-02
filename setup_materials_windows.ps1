@@ -17,12 +17,20 @@
 # Usage (PowerShell):
 #   powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1
 #   powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -WithMarmot
+#   powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -Verify
 #   powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -WslDistro Ubuntu-22.04
+#
+# By default the Ubuntu prerequisites (cmake, g++, pybind11, ...) are
+# installed with apt inside WSL — this asks for your **Linux** password
+# (the one you chose when Ubuntu was set up). Use -NoApt if they are
+# already installed.
 # =============================================================================
 param(
     [string]$WslDistro = "Ubuntu",
     [string]$ExtraArgs = "",
-    [switch]$WithMarmot
+    [switch]$WithMarmot,
+    [switch]$NoApt,
+    [switch]$Verify
 )
 
 $ErrorActionPreference = "Stop"
@@ -58,10 +66,22 @@ Info "WSL path: $wslPath"
 # --- run the Ubuntu script inside WSL -----------------------------------------
 $flags = $ExtraArgs
 if ($WithMarmot) { $flags = "$flags --with-marmot" }
+if (-not $NoApt) { $flags = "$flags --apt" }
 
 Info "running setup_materials_ubuntu.sh inside WSL ($WslDistro)"
+if (-not $NoApt) {
+    Info "apt will install the build prerequisites — enter your Linux password if asked"
+}
 & wsl.exe -d $WslDistro -- bash -lc "cd '$wslPath' && bash setup_materials_ubuntu.sh $flags"
 if ($LASTEXITCODE -ne 0) { Fail "the Ubuntu setup script failed inside WSL (exit $LASTEXITCODE)" }
+
+# --- optional verification pass ----------------------------------------------
+if ($Verify) {
+    Info "verifying every component (verify_materials.sh)"
+    & wsl.exe -d $WslDistro -- bash -lc "cd '$wslPath' && bash verify_materials.sh"
+    if ($LASTEXITCODE -ne 0) { Fail "verification failed inside WSL (exit $LASTEXITCODE)" }
+    Info "all required checks passed"
+}
 
 Info "done. The toolchain lives inside the WSL filesystem:"
 Write-Host "    wsl -d $WslDistro" 
