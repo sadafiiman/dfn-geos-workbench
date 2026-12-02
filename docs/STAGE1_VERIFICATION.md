@@ -90,14 +90,26 @@ source "$HOME/.local/share/tfel"*/env/env.sh    # versioned dir (TFEL_APPEND_VER
 mfront --version
 ```
 
-Two real gotchas met during the recorded run (both handled by the script):
-with `TFEL_APPEND_VERSION=ON` the env script is
-`share/tfel-5.1.0/env/env.sh`, **not** `share/tfel/env/env.sh`; and TFEL
-installs its libraries **without an RPATH**, so `LD_LIBRARY_PATH` must
-contain `<prefix>/lib` or `mfront` fails with
-`libTFELMFront-5.1.0.so: cannot open shared object file`. The panel adds
-that path itself (`panel/materials.py::_tfel_env`), so a panel run needs
-neither `env.sh` nor manual exports.
+### Gotchas actually hit during the recorded run (all handled by the script)
+
+1. **Versioned env script.** With `TFEL_APPEND_VERSION=ON` the script is
+   `share/tfel-5.1.0/env/env.sh`, **not** `share/tfel/env/env.sh` — the
+   script globs `share/tfel*/env/env.sh`.
+2. **No RPATH in the TFEL libraries.** Without
+   `LD_LIBRARY_PATH=<prefix>/lib`, `mfront` exits with
+   `libTFELMFront-5.1.0.so: cannot open shared object file`. The script
+   exports it; the panel injects it for its own subprocesses
+   (`panel/materials.py::_tfel_env`), so the workbench needs neither
+   `env.sh` nor manual exports.
+3. **`env.sh` is not `set -u`-safe** — it does
+   `export PYTHONPATH=$TFELHOME/:$PYTHONPATH`, which aborts a strict bash
+   (`unbound variable`) and took down the first automated run. Wrap the
+   source in `set +u` / `set -u` (as the script now does).
+4. **MGIS needs TBB** for its default parallel-STL algorithms
+   (`libstdc++` requirement, documented in MGIS' `INSTALL-cmake.md`). With
+   TBB absent, configure with `-Denable-parallel-stl-algorithms=OFF`; the
+   script detects `libtbb` and sets the flag automatically (`--apt`
+   installs `libtbb-dev` so the feature stays on).
 
 ### 3.3 MGIS 3.1 (python bindings)
 

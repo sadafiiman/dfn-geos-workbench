@@ -152,8 +152,12 @@ export LD_LIBRARY_PATH="${PREFIX}/lib:${PREFIX}/lib64:${LD_LIBRARY_PATH:-}"
 # With TFEL_APPEND_VERSION=ON the env script lives in share/tfel-<ver>/env/.
 TFEL_ENVSH="$(ls "${PREFIX}"/share/tfel*/env/env.sh 2>/dev/null | head -1 || true)"
 if [ -n "${TFEL_ENVSH}" ]; then
+  # env.sh refers to unset variables (PYTHONPATH) — relax `set -u` while
+  # sourcing it, then restore the strict mode this script relies on.
+  set +u
   # shellcheck disable=SC1090
   . "${TFEL_ENVSH}"
+  set -u
 fi
 MFRONT="$(command -v mfront || ls "${PREFIX}"/bin/mfront-* 2>/dev/null | head -1)"
 [ -n "${MFRONT}" ] || fail "mfront not found after the TFEL install"
