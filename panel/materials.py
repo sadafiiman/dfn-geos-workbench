@@ -152,7 +152,7 @@ def mfront_version(exe: str) -> str:
         return ""
     try:
         proc = subprocess.run([exe, "--version"], capture_output=True,
-                              text=True, timeout=15)
+                              text=True, timeout=15, env=_tfel_env())
     except (OSError, subprocess.SubprocessError):
         return ""
     m = re.search(r"(\d+\.\d+\.\d+)", proc.stdout + proc.stderr)
@@ -217,6 +217,34 @@ def _mgis_env(py: str) -> dict:
     if hints:
         existing = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = os.pathsep.join(hints + ([existing] if existing else []))
+    return env
+
+
+def _lib_dirs() -> list[str]:
+    """``<prefix>/lib`` / ``lib64`` directories of the known prefixes."""
+    out = []
+    for prefix in _candidate_prefixes():
+        for sub in ("lib", "lib64"):
+            d = prefix / sub
+            if d.is_dir():
+                out.append(str(d))
+    return out
+
+
+def _tfel_env() -> dict:
+    """Environment for running the TFEL tools (``mfront``, ``mtest``).
+
+    TFEL installs its libraries without an RPATH, so ``LD_LIBRARY_PATH``
+    must point at the prefix's ``lib`` directory.  The panel may never have
+    sourced ``env.sh``, so the directories are added here (Settings /
+    ``TFELHOME`` can point at a different prefix).
+    """
+    env = dict(os.environ)
+    hints = _lib_dirs()
+    if hints:
+        existing = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = os.pathsep.join(
+            hints + ([existing] if existing else []))
     return env
 
 
@@ -362,7 +390,8 @@ def compile_behaviour(mfront_exe: str, source: Path, out_dir: Path,
     argv = [mfront_exe, "--obuild", "--interface=generic", str(source)]
     try:
         proc = subprocess.run(argv, capture_output=True, text=True,
-                              timeout=timeout, cwd=str(out_dir))
+                              timeout=timeout, cwd=str(out_dir),
+                              env=_tfel_env())
         result["log"] = (proc.stdout + proc.stderr)[-200000:]
         result["ok"] = proc.returncode == 0
     except (OSError, subprocess.SubprocessError) as exc:
@@ -389,6 +418,27 @@ def find_libraries(out_dir: Path, behaviour: str) -> list[str]:
     named = [p for p in found
              if behaviour.lower() in p.stem.lower().replace("-", "").replace("_", "")]
     return [str(p) for p in (named or found)]
+
+
+def run_mtest(mtest_exe: str, deck: Path, cwd: Path | None = None,
+              timeout: float = 600.0) -> dict:
+    """Run an MTest deck; returns ``{ok, cmd, log}``.
+
+    ``LD_LIBRARY_PATH`` is set for the prefix's ``lib`` (see
+    :func:`_tfel_env`) so the behaviour and TFEL libraries resolve.
+    """
+    deck = Path(deck)
+    argv = [mtest_exe, str(deck)]
+    cwd = Path(cwd) if cwd else deck.parent
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True,
+                              timeout=timeout, cwd=str(cwd),
+                              env=_tfel_env())
+        ok = proc.returncode == 0
+        log = proc.stdout + proc.stderr
+    except (OSError, subprocess.SubprocessError) as exc:
+        ok, log = False, f"failed to run {mtest_exe}: {exc}"
+    return {"ok": ok, "cmd": " ".join(argv), "log": log[-200000:]}
 
 
 # -------------------------------------------------------------- introspection --

@@ -20,7 +20,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1697,16 +1696,8 @@ class Handler(BaseHTTPRequestHandler):
         library = libs[0]
         deck = hb_dir / "verify_uniaxial.mtest"
         deck.write_text(MAT.hoek_brown_mtest(library), encoding="utf-8")
-        argv = [env["mtest_exe"], str(deck)]
-        try:
-            proc = subprocess.run(argv, capture_output=True, text=True,
-                                  timeout=600, cwd=str(hb_dir))
-            ok = proc.returncode == 0
-            log = proc.stdout + proc.stderr
-        except (OSError, subprocess.SubprocessError) as exc:
-            ok, log = False, f"failed to run {env['mtest_exe']}: {exc}"
-        return self.page_materials(verify_result={
-            "ok": ok, "cmd": " ".join(argv), "log": log[-200000:]})
+        return self.page_materials(
+            verify_result=MAT.run_mtest(env["mtest_exe"], deck, cwd=hb_dir))
 
     def action_material_snippet(self):
         panel = self.panel

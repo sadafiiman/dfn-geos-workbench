@@ -271,6 +271,39 @@ class DetectionTests(unittest.TestCase):
     def test_python_version_of_current_interpreter(self):
         self.assertRegex(MAT._python_version(sys.executable), r"^\d+\.\d+$")
 
+    def test_tfel_env_injects_library_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = Path(tmp)
+            (prefix / "lib").mkdir()
+            with mock.patch.object(MAT, "_candidate_prefixes",
+                                   lambda: [prefix]):
+                env = MAT._tfel_env()
+            self.assertTrue(env["LD_LIBRARY_PATH"].startswith(
+                str(prefix / "lib")))
+
+    def test_run_mtest_passes_and_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mtest = Path(tmp) / "mtest"
+            mtest.write_text("#!/bin/sh\necho converged\nexit 0\n")
+            mtest.chmod(mtest.stat().st_mode | stat.S_IEXEC)
+            deck = Path(tmp) / "d.mtest"
+            deck.write_text("@Behaviour<generic> 'lib.so' 'B';")
+            res = MAT.run_mtest(str(mtest), deck)
+            self.assertTrue(res["ok"])
+            self.assertIn("converged", res["log"])
+            self.assertIn("d.mtest", res["cmd"])
+
+    def test_run_mtest_reports_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mtest = Path(tmp) / "mtest"
+            mtest.write_text("#!/bin/sh\necho boom >&2\nexit 3\n")
+            mtest.chmod(mtest.stat().st_mode | stat.S_IEXEC)
+            deck = Path(tmp) / "d.mtest"
+            deck.write_text("x")
+            res = MAT.run_mtest(str(mtest), deck)
+            self.assertFalse(res["ok"])
+            self.assertIn("boom", res["log"])
+
 
 class CompileCommandTests(unittest.TestCase):
     def test_compile_runs_generic_interface_and_finds_library(self):

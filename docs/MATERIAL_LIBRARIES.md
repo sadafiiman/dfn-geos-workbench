@@ -99,7 +99,10 @@ git clone --depth 1 --branch TFEL-5.1.0  https://github.com/thelfer/tfel.git
 cmake -S tfel -B tfel-build -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=~/.local -DTFEL_APPEND_VERSION=ON
 cmake --build tfel-build -j$(nproc) && cmake --install tfel-build
-. ~/.local/share/tfel/env/env.sh          # PATH/LD_LIBRARY_PATH/PYTHONPATH
+# TFEL_APPEND_VERSION puts the env script in a versioned dir:
+. ~/.local/share/tfel*/env/env.sh         # PATH/LD_LIBRARY_PATH/PYTHONPATH
+# TFEL libraries have no RPATH, so LD_LIBRARY_PATH must contain the prefix:
+export LD_LIBRARY_PATH=~/.local/lib:$LD_LIBRARY_PATH
 
 git clone --depth 1 --branch MFrontGenericInterfaceSupport-3.1 \
       https://github.com/thelfer/MFrontGenericInterfaceSupport.git mgis
@@ -237,7 +240,8 @@ test for the behaviour.
 
 | Symptom | Cause / fix |
 |---|---|
-| *MFront not found* in Settings/Materials | Not installed, or installed outside the panel's PATH. `source <prefix>/share/tfel/env/env.sh` before starting the panel, or set `mfront_exe` in Settings. |
+| *MFront not found* in Settings/Materials | Not installed, or installed outside the panel's PATH. `source <prefix>/share/tfel*/env/env.sh` before starting the panel, or set `mfront_exe` in Settings (autodetection already scans `~/.local/bin` and `/usr/local/bin`). |
+| `mfront: error while loading shared libraries: libTFELMFront-….so` | `LD_LIBRARY_PATH` lacks `<prefix>/lib` — source the TFEL env script (above). The panel sets this for its own subprocesses automatically. |
 | MGIS row says *not importable* | MGIS was built without python bindings, or against another python. Set *mgis_python* in Settings to the interpreter TFEL/MGIS were built with. |
 | ⚠ *expected MGIS x.y for this TFEL version* | Mixed install (e.g. MGIS 2.2 with TFEL 5.1). Reinstall the matching pair (§3). |
 | `mfront --obuild` fails with compiler errors | TFEL 5.x needs a C++20 compiler (gcc ≥ 11). Check `g++ --version`. |

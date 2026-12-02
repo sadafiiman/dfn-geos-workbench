@@ -24,7 +24,9 @@ while [ $# -gt 0 ]; do
 done
 
 export PATH="${PREFIX}/bin:${PATH}"
-[ -f "${PREFIX}/share/tfel/env/env.sh" ] && . "${PREFIX}/share/tfel/env/env.sh"
+export LD_LIBRARY_PATH="${PREFIX}/lib:${PREFIX}/lib64:${LD_LIBRARY_PATH:-}"
+TFEL_ENVSH="$(ls "${PREFIX}"/share/tfel*/env/env.sh 2>/dev/null | head -1 || true)"
+[ -n "${TFEL_ENVSH}" ] && . "${TFEL_ENVSH}"
 PY_SITE="$(ls -d "${PREFIX}"/lib/python*/site-packages 2>/dev/null | head -1)"
 [ -n "${PY_SITE}" ] && export PYTHONPATH="${PY_SITE}:${PYTHONPATH:-}"
 PY="$(command -v python3 || true)"

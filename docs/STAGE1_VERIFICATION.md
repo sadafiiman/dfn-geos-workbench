@@ -85,9 +85,19 @@ MGIS needs is always built; Cast3M/Aster/Cyrano/ZeMaT are not.
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
-source "$HOME/.local/share/tfel/env/env.sh"
+export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
+source "$HOME/.local/share/tfel"*/env/env.sh    # versioned dir (TFEL_APPEND_VERSION)
 mfront --version
 ```
+
+Two real gotchas met during the recorded run (both handled by the script):
+with `TFEL_APPEND_VERSION=ON` the env script is
+`share/tfel-5.1.0/env/env.sh`, **not** `share/tfel/env/env.sh`; and TFEL
+installs its libraries **without an RPATH**, so `LD_LIBRARY_PATH` must
+contain `<prefix>/lib` or `mfront` fails with
+`libTFELMFront-5.1.0.so: cannot open shared object file`. The panel adds
+that path itself (`panel/materials.py::_tfel_env`), so a panel run needs
+neither `env.sh` nor manual exports.
 
 ### 3.3 MGIS 3.1 (python bindings)
 
