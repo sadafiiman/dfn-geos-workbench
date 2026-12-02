@@ -246,7 +246,7 @@ user's hands entirely — the panel already prefers docker backends.
 | GEOS-side interface needs upstream API changes | medium | implement as an additive solid model (catalog registration) — no core edits; propose upstreaming after Stage-2 verification |
 | MGIS/TFEL version drift | low | pinned pair in the setup script; pairing table checked by the panel |
 | C++20/TFEL-5 vs GEOS compiler requirements on Windows (MSVC) | medium | WSL2 route removes it (recommended); native MSVC documented with upstream how-tos |
-| Marmot Eigen-5/Fastor dependency conflicts with GEOS TPLs | low–medium | conda install isolates it; the GEOS wrapper sees only Marmot's public API |
+| Marmot Eigen-5/Fastor dependency conflicts with GEOS TPLs | low–medium | conda install isolates it; the GEOS wrapper sees only Marmot's public API. **Observed in Stage 1:** with Eigen 5.0.1-dev from the eigen mirror, Marmot builds and installs and 107/109 self-tests pass, but its automatic-differentiation containers do not compile from a consumer (`Vector6AD::Zero()` → `Dual<6>` has no `int` constructor) — use the conda-provided Eigen/Fastor pair (also fixes the 2 failing AD tests). Consumers also need C++20 and must go through Marmot's material-point solver. Recorded in `docs/STAGE1_VERIFICATION.md` §7.6 |
 | Behaviour quality (author-supplied models) | medium | MTest verification is mandatory before a library is offered to a deck; gallery behaviours ship with their own MTest decks |
 | Performance (per-point C calls) | low | MGIS `MaterialStateManager` batches points; GEOS integration in C++ (no python in the hot path); measured overhead in MFEM–MGIS studies is small |
 

@@ -91,7 +91,12 @@ What the script does:
    (BSD-3-Clause), compiles it with
    `mfront --obuild --interface=generic`, and verifies it with **MTest**
    using the OGS benchmark material set;
-6. (optional, `--with-marmot`) builds Marmot (Eigen ≥ 5 + Fastor). The
+6. (optional, `--with-marmot`) builds Marmot (Eigen ≥ 5 + Fastor); the
+   script caps it at `--marmot-jobs 2` because its templates OOM-kill the
+   compiler on 8 GB machines. **Verified outcome:** it builds, installs and
+   passes **107 of its 109** self-tests with Eigen 5.0.1-dev + Fastor 0.6.4;
+   the two AD-tolerance tests want the conda channel's Eigen/Fastor pair.
+   Details: `docs/STAGE1_VERIFICATION.md` §7.6. The
    conda route is usually easier:
    ```
    conda create -n marmot -c https://repo.prefix.dev/matthiasneuner/edelweiss -c conda-forge marmot

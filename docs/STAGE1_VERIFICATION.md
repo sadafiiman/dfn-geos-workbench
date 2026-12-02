@@ -393,12 +393,53 @@ Ran 38 tests … OK      # 3 of them exercise the real mfront/MGIS/MTest chain
                        # and are skipped automatically where absent
 ```
 
-### 7.6 Marmot
+### 7.6 Marmot — built, installed, 107/109 self-tests
 
-See the note at the end of this section (results appended by the Marmot
-pass). The toolchain, source dependencies (Eigen 5.0.1-dev, Fastor 0.6.4)
-and build recipe are in §3.7; the conda package is the supported
-alternative on this ARM host.
+| Step | Result |
+|---|---|
+| Dependencies | Eigen **5.0.1-dev** (GitHub mirror `eigen-mirror/eigen` — `gitlab.com` is blocked from this network), Fastor **V0.6.4** |
+| First build, `-j4` | ❌ `c++: fatal error: Killed signal terminated program cc1plus` — the compiler ran **out of memory** on this 8 GB host (not an arm64 issue) |
+| Rebuild, `-j2` | ✅ 100 % — `libMarmot.so.27.05.0` |
+| Install | ✅ `~/.local/include/Marmot`, `~/.local/lib/libMarmot.so*`, `~/.local/lib/cmake/Marmot/MarmotConfig.cmake` |
+| Panel detection | ✅ `"marmot_dir": "/home/kiman/.local"` — *Materials* page shows Marmot found |
+| `verify_materials.sh` | ✅ PASS (Marmot headers present) |
+| Marmot's own suite (`ctest`, 109 tests) | **107 passed**, 2 failed: `TestMarmotMath`, `TestADVonMises` |
+
+The two failures are arithmetic-tolerance assertions in
+**automatic-differentiation** code — `absolute error: 3 > 1e-05`,
+`Hint: a = 1 != b = 4`, thrown from `test_explicitEuler`,
+`test_semiImplicitEuler`, `test_explicitEulerRichardson` in
+`modules/core/MarmotMathCore/test/TestMarmotMath.cpp`. A standalone consumer
+build independently reproduced the underlying cause: with Eigen
+**5.0.1-dev**, Marmot's AD containers do not compile
+(`Vector6AD::Zero()` → Eigen's `Scalar(0)` → `Dual<6>` has no `int`
+constructor). Marmot's *supported* route on this host is therefore the
+**conda package**, whose channel ships the matching Eigen/Fastor (including
+the arm64 Fastor patch its documentation mentions).
+
+What **was** verified for Marmot here: it builds, installs, is discoverable
+by an external project (`find_package(Marmot)` succeeds), and its exported
+API links — Marmot's own consumer test `TestExportedAPI`, which links *only*
+the shared library (exactly how EdelweissFE and the Abaqus interface consume
+it), **passes**.
+
+Two findings for anyone writing a Marmot consumer (both hit while verifying):
+
+* consumers must compile with **C++20** (`std::span`, `concepts`,
+  `unordered_map::contains` in Marmot's headers);
+* the material entry points are `protected`: drive materials through
+  Marmot's material-point solver / factory, not by calling `computeStress`
+  directly.
+
+```cmake
+# the smoke project used for the checks above
+cmake_minimum_required(VERSION 3.20)
+project(marmot_consumer CXX)
+set(CMAKE_CXX_STANDARD 20)                     # Marmot needs C++20
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(Marmot REQUIRED)                  # finds ~/.local/lib/cmake/Marmot  ✅
+target_link_libraries(consumer PRIVATE Marmot::Marmot)
+```
 
 ## 7.7 Windows
 
