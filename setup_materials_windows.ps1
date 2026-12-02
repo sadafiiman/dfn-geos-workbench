@@ -50,7 +50,6 @@ if (-not $wslOk) {
 }
 
 # --- translate the repo path into the WSL namespace ---------------------------
-$winPath = $repo -replace '\\', '\\'
 $wslPath = (& wsl.exe -d $WslDistro wslpath -a "$repo") | Out-String
 $wslPath = ($wslPath -replace "\x00", "").Trim()
 if (-not $wslPath) { Fail "could not translate '$repo' into a WSL path" }

@@ -180,7 +180,8 @@ EOF
 @ExternalStateVariable 'Temperature' 293.15;
 
 @Real 'tmax' 1.;
-@ImposedStrain 'EXX' {0 : 0, 'tmax' : '5e-3'};
+@Real 'em' 5e-3;
+@ImposedStrain 'EXX' {0 : 0, 'tmax' : 'em'};
 @ImposedStrain 'EYY' {0 : 0, 'tmax' : 0};
 @ImposedStrain 'EZZ' {0 : 0, 'tmax' : 0};
 
