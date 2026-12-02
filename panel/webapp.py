@@ -613,6 +613,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.action_material_verify()
         if path == "/materials/snippet":
             return self.action_material_snippet()
+        if path == "/materials/introspect":
+            return self.action_material_introspect()
         if path == "/settings":
             form = self._form()
             for key in ("dfnworks_path", "lagrit_exe", "geos_exe",
@@ -1360,6 +1362,7 @@ class Handler(BaseHTTPRequestHandler):
     def page_materials(self, compile_result: dict | None = None,
                        verify_result: dict | None = None,
                        snippet: dict | None = None,
+                       introspect_result: dict | None = None,
                        notice: str = "", error: str = "") -> None:
         panel = self.panel
         c = panel.config
@@ -1379,6 +1382,24 @@ class Handler(BaseHTTPRequestHandler):
         compile_html = self._materials_compile_card(compile_result)
         verify_html = self._materials_verify_card(verify_result)
         snippet_html = self._materials_snippet_card(snippet)
+
+        prefix_libs = MAT.list_prefix_libraries()
+        if prefix_libs:
+            prefix_libs_html = f"""
+          <table><thead><tr><th>Behaviour</th><th>Library</th><th></th></tr></thead>
+          <tbody>{''.join(
+              f'<tr><td><code>{R.esc(n)}</code></td>'
+              f'<td class="muted"><code>{R.esc(p)}</code></td>'
+              f'<td class="actions"><form method="post" action="/materials/introspect">'
+              f'<input type="hidden" name="behaviour" value="{R.esc(n)}">'
+              f'<input type="hidden" name="library" value="{R.esc(p)}">'
+              f'<button class="link-btn">inspect</button></form></td></tr>'
+              for n, p in prefix_libs[:60])}</tbody></table>
+          {f'<p class="muted">… {len(prefix_libs) - 60} more (only the first 60 are listed).</p>' if len(prefix_libs) > 60 else ''}"""
+        else:
+            prefix_libs_html = ('<p class="muted">None found — install '
+                                'TFEL/MGIS/MFrontGallery or compile a behaviour '
+                                'above.</p>')
 
         hb_buttons = ""
         if hb_src:
@@ -1442,6 +1463,13 @@ class Handler(BaseHTTPRequestHandler):
           <code>materials/compiled/&lt;Behaviour&gt;/</code>.</p>
         </div>
         {compile_html}{verify_html}
+        <div class="card"><h3>Behaviours in the install prefix</h3>
+          <p class="muted">Libraries found in the TFEL/MGIS install prefix
+          (e.g. everything built from MFrontGallery). “Inspect” loads one
+          through MGIS and lists its interface.</p>
+          {prefix_libs_html}
+        </div>
+        {self._materials_introspect_card(introspect_result)}
         <div class="card"><h3>GEOS deck section for an external model</h3>
           <p class="muted">Generates the <code>&lt;Constitutive&gt;</code>
           entry that binds a compiled behaviour library into a GEOS deck.
@@ -1518,6 +1546,24 @@ class Handler(BaseHTTPRequestHandler):
           <p class="muted"><code>{R.esc(res['cmd'])}</code></p>
           <pre class="log">{R.esc(tail) or '(no output)'}</pre>
         </div>"""
+
+    def _materials_introspect_card(self, res: dict | None) -> str:
+        if not res:
+            return ""
+        if res.get("error"):
+            return f"""
+        <div class="card error"><h3>MGIS introspection failed</h3>
+          <pre>{R.esc(res['error'])}</pre>
+          <p class="muted">Is MGIS installed with python bindings, and does
+          <code>mgis_python</code> in Settings point at the right
+          interpreter?</p></div>"""
+        rows = "".join(
+            f"<tr><td>{R.esc(k)}</td><td><code>"
+            f"{R.esc(', '.join(v) if isinstance(v, list) else v)}</code></td></tr>"
+            for k, v in res.items() if v)
+        return f"""
+        <div class="card"><h3>MGIS interface — {R.esc(res.get('behaviour', ''))}</h3>
+          <table><tbody>{rows}</tbody></table></div>"""
 
     def _materials_snippet_card(self, snip: dict | None) -> str:
         if not snip:
@@ -1691,6 +1737,26 @@ class Handler(BaseHTTPRequestHandler):
             else ""
         return self.page_materials(
             snippet={"xml": xml, "mtest": mtest, "behaviour": behaviour})
+
+    def action_material_introspect(self):
+        """Load a behaviour library through MGIS and show its interface."""
+        panel = self.panel
+        c = panel.config
+        form = self._form()
+        behaviour = (form.get("behaviour") or "").strip()
+        library = (form.get("library") or "").strip()
+        if not behaviour or not library:
+            return self.page_materials(
+                error="<b>Behaviour and library are required</b> for "
+                      "introspection.")
+        if not library.endswith((".so", ".dll", ".dylib")) \
+                or not Path(library).is_file():
+            return self.page_materials(
+                error=f"<b>{R.esc(library)}</b> is not an existing shared "
+                      "library.")
+        res = MAT.mgis_introspect(c["mgis_python"], library, behaviour)
+        res.setdefault("behaviour", behaviour)
+        return self.page_materials(introspect_result=res)
 
     def api_materials_env(self):
         c = self.panel.config

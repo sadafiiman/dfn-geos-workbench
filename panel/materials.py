@@ -417,6 +417,32 @@ _MGIS_PROBE = (
 )
 
 
+# Shared TFEL/MGIS/Marmot libraries are not behaviours — filter them out of
+# the prefix listing so only real behaviour libraries remain.
+_NON_BEHAVIOUR = ("libTFEL", "libMGIS", "libMarmot", "libmfront", "libBehaviour")
+
+
+def list_prefix_libraries(limit: int = 300) -> list[tuple[str, str]]:
+    """Behaviour libraries installed in the known prefixes (MFrontGallery,
+    locally installed behaviours), as ``(guessed name, path)``.
+
+    ``lib<Behaviour>.so`` follows MFront's naming; libraries belonging to
+    TFEL/MGIS/Marmot themselves are filtered out.
+    """
+    out: dict[str, str] = {}
+    for prefix in _candidate_prefixes():
+        for sub in ("lib", "lib64"):
+            d = prefix / sub
+            if not d.is_dir():
+                continue
+            for p in sorted(d.glob("lib*.so")):
+                if any(p.name.startswith(x) for x in _NON_BEHAVIOUR):
+                    continue
+                name = p.stem[3:] if p.stem.lower().startswith("lib") else p.stem
+                out.setdefault(name, str(p))
+    return sorted(out.items())[:limit]
+
+
 def mgis_introspect(python_exe: str, library: str, behaviour: str) -> dict:
     """Load a behaviour library through MGIS and describe its interface."""
     py = python_exe or shutil.which("python3") or shutil.which("python") or ""

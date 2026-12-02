@@ -134,6 +134,32 @@ class InjectTests(unittest.TestCase):
         self.assertIsNotNone(root.find("Constitutive/MFront"))
 
 
+class PrefixLibraryTests(unittest.TestCase):
+    def test_lists_behaviour_libraries_and_filters_support_libs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            libdir = Path(tmp) / "lib"
+            libdir.mkdir(parents=True)
+            for name in ("libTFELMath.so", "libMGISBehaviour.so",
+                         "libMarmotCore.so", "libmfront.so",
+                         "libIsotropicHardening.so",
+                         "libHoekBrownC2.so"):
+                (libdir / name).write_text("x")
+            with mock.patch.object(MAT, "_candidate_prefixes",
+                                   lambda: [Path(tmp)]):
+                found = dict(MAT.list_prefix_libraries())
+            self.assertIn("IsotropicHardening", found)
+            self.assertIn("HoekBrownC2", found)
+            self.assertNotIn("TFELMath", found)
+            self.assertNotIn("MGISBehaviour", found)
+            self.assertNotIn("MarmotCore", found)
+
+    def test_empty_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(MAT, "_candidate_prefixes",
+                                   lambda: [Path(tmp)]):
+                self.assertEqual(MAT.list_prefix_libraries(), [])
+
+
 class PairingTests(unittest.TestCase):
     def test_known_pairs(self):
         self.assertEqual(MAT.TFEL_MGIS_PAIRING["5.1"], "3.1")
