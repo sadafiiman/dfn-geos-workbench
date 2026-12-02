@@ -193,3 +193,7 @@ A **native MSVC** stack is possible (TFEL 5 needs Visual Studio 2022, Marmot
 builds as an MSVC DLL, MGIS links against both) — the step-by-step notes are
 in `docs/MATERIAL_LIBRARIES.md` §5. Dependencies, licensing and the
 GEOS-side integration plan: `report/constitutive_libraries_report.md`.
+
+**Beginners:** follow `docs/TUTORIAL_MATERIALS.md` instead — it is the same
+install written click-by-click, with the Windows/WSL2 path first and the
+expected outputs at every step.

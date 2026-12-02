@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Render ``docs/TUTORIAL_windows.md`` to ``docs/TUTORIAL_windows.pdf``.
+"""Render a docs/*.md tutorial to PDF (markdown → styled HTML → Chrome print).
 
-Pipeline: markdown (small subset) -> styled HTML -> headless Chrome print.
 No third-party Python packages; Chrome/Chromium must be on PATH.
 
     python docs/build_tutorial_pdf.py [--keep-html]
+    python docs/build_tutorial_pdf.py --src docs/TUTORIAL_MATERIALS.md \\
+        --out docs/TUTORIAL_MATERIALS.pdf \\
+        --title "dfnWorks → GEOS — material models tutorial"
 """
 from __future__ import annotations
 
@@ -213,32 +215,39 @@ def find_chrome() -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--keep-html", action="store_true")
+    ap.add_argument("--src", default=str(SRC),
+                    help="Markdown source (default: TUTORIAL_windows.md)")
+    ap.add_argument("--out", default=str(OUT),
+                    help="PDF destination (default: TUTORIAL_windows.pdf)")
+    ap.add_argument("--title",
+                    default="dfnWorks → GEOS Workbench — Windows tutorial")
     args = ap.parse_args()
 
-    body = convert(SRC.read_text(encoding="utf-8"))
+    src, out = Path(args.src), Path(args.out)
+    body = convert(src.read_text(encoding="utf-8"))
     page = (f"<!doctype html><html><head><meta charset='utf-8'>"
-            f"<title>dfnWorks → GEOS Workbench — Windows tutorial</title>"
+            f"<title>{html.escape(args.title)}</title>"
             f"<style>{CSS}</style></head><body>{body}</body></html>")
 
     tmp = Path(tempfile.mkdtemp(prefix="tutorial-"))
     html_path = tmp / "tutorial.html"
     html_path.write_text(page, encoding="utf-8")
     if args.keep_html:
-        keep = DOCS / "TUTORIAL_windows.html"
+        keep = DOCS / (src.stem + ".html")
         keep.write_text(page, encoding="utf-8")
         print(f"html  {keep}")
 
     chrome = find_chrome()
     cmd = [chrome, "--headless=new", "--disable-gpu", "--no-sandbox",
            "--no-pdf-header-footer", "--virtual-time-budget=8000",
-           f"--print-to-pdf={OUT}", html_path.as_uri()]
+           f"--print-to-pdf={out}", html_path.as_uri()]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-    if proc.returncode != 0 or not OUT.exists():
+    if proc.returncode != 0 or not out.exists():
         sys.stderr.write(proc.stderr[-2000:])
         return 1
-    pages = OUT.read_bytes().count(b"/Type /Page") - OUT.read_bytes().count(
-        b"/Type /Pages")
-    print(f"pdf   {OUT}  ({OUT.stat().st_size / 1024:.0f} KiB, {pages} pages)")
+    data = out.read_bytes()
+    pages = data.count(b"/Type /Page") - data.count(b"/Type /Pages")
+    print(f"pdf   {out}  ({out.stat().st_size / 1024:.0f} KiB, {pages} pages)")
     return 0
 
 

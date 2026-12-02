@@ -157,8 +157,9 @@ The screen for the **external constitutive material libraries** (MFront/MGIS
 | **GEOS deck section** | generates the `<Constitutive>` entry (and an MTest deck) that binds a compiled behaviour into a GEOS deck |
 
 Everything is stored under `materials/` next to the cases. Installation of
-the toolchain itself: `setup_materials_ubuntu.sh` (Ubuntu/WSL2) — full
-walkthrough in [`MATERIAL_LIBRARIES.md`](MATERIAL_LIBRARIES.md). The
+the toolchain itself: `setup_materials_ubuntu.sh` (Ubuntu/WSL2) — beginner
+click-by-click in [`TUTORIAL_MATERIALS.md`](TUTORIAL_MATERIALS.md), full
+reference in [`MATERIAL_LIBRARIES.md`](MATERIAL_LIBRARIES.md). The
 dfnWorks→GEOS pipeline is not affected; the GEOS-side loading of these
 models is the Stage-2 work described in
 `report/constitutive_libraries_report.md`.

@@ -387,3 +387,11 @@ Next time: `start_windows.cmd`, then <http://localhost:8765>.
 
 *Full reference: `docs\USER_GUIDE.md` (panel), `docs\INSTALL_windows.md`
 (platform + GEOS build), `report\feasibility_report.md` (technical results).*
+
+### Want more material models in GEOS? (optional, next level)
+
+The panel's **Materials** page can install and run *external constitutive
+models* — the MFront/MGIS toolchain, ~40 ready-made models from
+MFrontGallery, and the **Hoek–Brown** rock-mass criterion — all from the
+same browser panel. It is a separate, self-contained install (inside WSL2)
+with its own click-by-click tutorial: **`docs\TUTORIAL_MATERIALS.md`**.

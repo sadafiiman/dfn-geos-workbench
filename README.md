@@ -65,6 +65,7 @@ dfn-geos-workbench/
 ├── setup_materials_windows.ps1    ← the same inside WSL2 (native MSVC notes in docs)
 └── docs/
     ├── TUTORIAL_windows.pdf      ← illustrated input→output walkthrough
+    ├── TUTORIAL_MATERIALS.md      ← beginner tutorial: install, verify, first model
     ├── INSTALL_ubuntu.md          ← development platform
     ├── INSTALL_windows.md         ← deployment platform
     ├── MATERIAL_LIBRARIES.md      ← MFront/MGIS · Marmot install & usage
@@ -103,8 +104,9 @@ python3 poly_to_geos_edfm.py --job-dir ../poc/output --out ../poc/geos_case_edfm
 geosx -i ../poc/geos_case_edfm/geos_dfn_edfm.xml   # EDFM deck (runs today)
 
 # 4) optional — external constitutive material libraries (Task 2):
-bash setup_materials_ubuntu.sh          # TFEL/MFront + MGIS + Hoek–Brown
-#    then open the panel -> "Materials" (docs/MATERIAL_LIBRARIES.md)
+bash setup_materials_ubuntu.sh          # TFEL/MFront + MGIS + MFrontGallery + Hoek–Brown
+bash verify_materials.sh                # PASS/FAIL checklist for every component
+#    then open the panel -> "Materials"; beginners: docs/TUTORIAL_MATERIALS.md
 ```
 
 The panel drives the same three stages with one click; stage 1 runs natively

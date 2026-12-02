@@ -5,6 +5,9 @@ material libraries** to the existing dfnWorks→GEOS workflow, starting with
 **MFront/TFEL** (through **MGIS**) and **Marmot**, and independently
 compiling the **Hoek–Brown** model developed for OpenGeoSys.
 
+* **New here? Start with the beginner tutorial:**
+  `docs/TUTORIAL_MATERIALS.md` (copy-paste install, click-by-click panel
+  walkthrough, a 12-line model to write yourself).
 * Feasibility study (dependencies, licensing, effort): 
   `report/constitutive_libraries_report.md`
 * One-command install: `bash setup_materials_ubuntu.sh` (Ubuntu / WSL2)
