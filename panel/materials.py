@@ -143,12 +143,59 @@ def find_mtest(mfront_exe: str = "") -> str:
     return ""
 
 
+def _python_version(py: str) -> str:
+    """'3.14' for the given interpreter ('' when it cannot be queried)."""
+    try:
+        proc = subprocess.run(
+            [py, "-c", "import sys;print('%d.%d' % sys.version_info[:2])"],
+            capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return proc.stdout.strip()
+
+
+def _site_packages_hints(py: str) -> list[str]:
+    """Plausible ``site-packages`` directories of a TFEL/MGIS install.
+
+    TFEL and MGIS install their python modules under
+    ``<prefix>/lib/pythonX.Y/site-packages``; the panel itself may run in a
+    virtualenv without that path, so the probes below put these directories
+    on PYTHONPATH before importing ``mgis``.
+    """
+    ver = _python_version(py)
+    if not ver:
+        return []
+    prefixes = []
+    for env in ("TFELHOME", "MFRONT_PREFIX", "MGIS_PREFIX"):
+        val = os.environ.get(env)
+        if val:
+            prefixes.append(Path(val))
+    prefixes += [Path.home() / ".local", Path("/usr/local"), Path("/usr")]
+    out = []
+    for prefix in prefixes:
+        for sub in ("lib", "lib64"):
+            cand = prefix / sub / f"python{ver}" / "site-packages"
+            if cand.is_dir():
+                out.append(str(cand))
+    return out
+
+
+def _mgis_env(py: str) -> dict:
+    env = dict(os.environ)
+    hints = _site_packages_hints(py)
+    if hints:
+        existing = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = os.pathsep.join(hints + ([existing] if existing else []))
+    return env
+
+
 def detect_python_mgis(python_exe: str = "") -> str:
     """MGIS python-bindings version ('' when not importable).
 
     ``python_exe`` may point at any interpreter — MGIS bindings are usually
     installed into the python TFEL was built against, not necessarily the
-    panel's venv.
+    panel's venv.  The probe inherits the environment plus the install
+    prefix's ``site-packages`` (see :func:`_site_packages_hints`).
     """
     py = python_exe or shutil.which("python3") or shutil.which("python") or ""
     if not py:
@@ -166,7 +213,7 @@ def detect_python_mgis(python_exe: str = "") -> str:
     )
     try:
         proc = subprocess.run([py, "-c", probe], capture_output=True,
-                              text=True, timeout=30)
+                              text=True, timeout=30, env=_mgis_env(py))
     except (OSError, subprocess.SubprocessError):
         return ""
     try:
@@ -347,7 +394,7 @@ def mgis_introspect(python_exe: str, library: str, behaviour: str) -> dict:
     try:
         proc = subprocess.run(
             [py, "-c", _MGIS_PROBE, str(library), behaviour],
-            capture_output=True, text=True, timeout=120)
+            capture_output=True, text=True, timeout=120, env=_mgis_env(py))
     except (OSError, subprocess.SubprocessError) as exc:
         return {"error": f"failed to run {py}: {exc}"}
     try:

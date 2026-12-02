@@ -196,6 +196,26 @@ class DetectionTests(unittest.TestCase):
     def test_detect_marmot_missing(self):
         self.assertEqual(MAT.detect_marmot("/nonexistent-xyz"), "")
 
+    def test_site_packages_hint_from_tfelhome(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ver = MAT._python_version(sys.executable)
+            sp = Path(tmp) / "lib" / f"python{ver}" / "site-packages"
+            sp.mkdir(parents=True)
+            old = os.environ.get("TFELHOME")
+            try:
+                os.environ["TFELHOME"] = tmp
+                self.assertIn(str(sp), MAT._site_packages_hints(sys.executable))
+                env = MAT._mgis_env(sys.executable)
+                self.assertTrue(env["PYTHONPATH"].startswith(str(sp)))
+            finally:
+                if old is None:
+                    os.environ.pop("TFELHOME", None)
+                else:
+                    os.environ["TFELHOME"] = old
+
+    def test_python_version_of_current_interpreter(self):
+        self.assertRegex(MAT._python_version(sys.executable), r"^\d+\.\d+$")
+
 
 class CompileCommandTests(unittest.TestCase):
     def test_compile_runs_generic_interface_and_finds_library(self):
