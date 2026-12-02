@@ -1605,29 +1605,35 @@ class Handler(BaseHTTPRequestHandler):
                       "<code>bash setup_materials_ubuntu.sh</code> (Ubuntu / "
                       "WSL2), then set the executable in Settings if it is "
                       "not on the panel's PATH.")
-        # form parsing (file upload, pasted source, or the Hoek-Brown preset)
+        # form parsing — the upload form is multipart, the Hoek–Brown
+        # preset buttons are plain (urlencoded) forms; accept both
         ctype = self.headers.get("Content-Type", "")
-        m = re.search(r'boundary="?([^";]+)"?', ctype)
-        if not m:
-            return self.page_materials(error="malformed form (no boundary)")
-        boundary = m.group(1).encode()
-        body = self._body()
         upload, source_text, preset = None, "", ""
-        for part in body.split(b"--" + boundary):
-            part = part.strip(b"\r\n")
-            if not part or part == b"--" or b"\r\n\r\n" not in part:
-                continue
-            head, data = part.split(b"\r\n\r\n", 1)
-            headers = head.decode("utf-8", "replace")
-            if 'name="preset"' in headers:
-                preset = data.decode("utf-8", "replace").strip()
-            elif 'name="source_text"' in headers:
-                source_text = data.decode("utf-8", "replace")
-            else:
-                fn = re.search(r'filename="([^"]*)"', headers)
-                if fn and fn.group(1) and data:
-                    upload = (os.path.basename(
-                        fn.group(1).replace("\\", "/")), data)
+        if "multipart/form-data" in ctype:
+            m = re.search(r'boundary="?([^";]+)"?', ctype)
+            if not m:
+                return self.page_materials(
+                    error="malformed multipart form (no boundary)")
+            boundary = m.group(1).encode()
+            for part in self._body().split(b"--" + boundary):
+                part = part.strip(b"\r\n")
+                if not part or part == b"--" or b"\r\n\r\n" not in part:
+                    continue
+                head, data = part.split(b"\r\n\r\n", 1)
+                headers = head.decode("utf-8", "replace")
+                if 'name="preset"' in headers:
+                    preset = data.decode("utf-8", "replace").strip()
+                elif 'name="source_text"' in headers:
+                    source_text = data.decode("utf-8", "replace")
+                else:
+                    fn = re.search(r'filename="([^"]*)"', headers)
+                    if fn and fn.group(1) and data:
+                        upload = (os.path.basename(
+                            fn.group(1).replace("\\", "/")), data)
+        else:
+            form = self._form()
+            preset = (form.get("preset") or "").strip()
+            source_text = form.get("source_text") or ""
         sources_dir = panel.materials_root / "sources"
         sources_dir.mkdir(parents=True, exist_ok=True)
         try:
@@ -1760,7 +1766,7 @@ class Handler(BaseHTTPRequestHandler):
         env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
                                      c["marmot_dir"])
         env["hoek_brown_source"] = str(
-            MAT.hoek_brown_present(self.panel.materials_root) or "")
+            MAT.hoek_brown_present(Path(self.panel.config.home)) or "")
         self._send(200, json.dumps(env).encode(), "application/json")
 
     # --------------------------------------------------------------- actions --
