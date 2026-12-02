@@ -258,9 +258,137 @@ the MTest verification — the same result seen in the browser on the
 
 ## 7. Verification record — actual results
 
-<!-- RESULTS:BEGIN -->
-_(filled in below from `external/STAGE1_REPORT.txt` and the acceptance test)_
-<!-- RESULTS:END -->
+Everything below was produced by a completed run on the environment of §1
+(the recorded log is `external/setup_materials_core8.log`, the machine
+summary `external/STAGE1_REPORT.txt`).
+
+### 7.1 Toolchain summary (from `external/STAGE1_REPORT.txt`)
+
+```
+date:      2026-12-02 10:46:42 UTC
+host:      Linux … aarch64 · 9 cores
+compiler:  g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+cmake:     cmake version 4.2.3
+python:    /usr/bin/python3 (Python 3.14.4)
+prefix:    /home/kiman/.local
+versions:  TFEL TFEL-5.1.0 · MGIS MFrontGenericInterfaceSupport-3.1
+----------------------------------------------------------------
+prereqs:  cmake version 4.2.3 · g++ 15.2.0
+pybind11: ON
+tbb:       absent (MGIS configured with parallel STL algorithms OFF)
+TFEL:      /home/kiman/.local/bin/mfront — version 5.1.0
+MGIS:      python bindings OK (/usr/bin/python3)
+Gallery:   homogenization group skipped (TFEL 5.1.0 lacks its header)
+Gallery:   built (rev 97ede8a) — 42 shared libraries in /home/kiman/.local/lib
+HoekBrown: …/materials/hoek_brown/libHoekBrownC2.so (from libBehaviour.so)
+MTest:     HoekBrownC2 hydrostatic verification PASSED
+```
+
+### 7.2 Hoek–Brown — compiled **without OpenGeoSys**, verified with MTest
+
+The single BSD-3-Clause source was downloaded from OpenGeoSys and compiled
+with MFront alone:
+
+```
+$ mfront --obuild --interface=generic HoekBrownC2.mfront     # → src/libBehaviour.so
+$ mtest verify_hydrostatic.mtest                             # OGS benchmark load path
+-number of period:     100
+-number of iterations: 300
+-number of sub-steps:  0
+Result of test 'unit behaviour test' of group 'MTest' : SUCCESS
+End of Test Suite                                     : SUCCESS
+```
+
+(`mfront --obuild` names the library `libBehaviour.so` — MFront's default,
+since the OGS source sets no `@Library`; the script copies it to
+`libHoekBrownC2.so` for a stable name. Full log:
+`materials/hoek_brown/verify_hydrostatic.log`.)
+
+*Verification note:* the shipped deck is OGS'
+**hydrostatic** benchmark test (all three normal strains ramp to 5e-3 over
+100 steps). An **uniaxial** variant of the same material set does *not*
+converge with TFEL 5.1 (`behaviour integration failed: maximum number of
+sub stepping reached`), which is why the hydrostatic path — the one OGS
+validates — is used.
+
+### 7.3 MGIS — the behaviour loads and reports its interface
+
+`mgis_introspect` (with the python bindings) on the compiled library:
+
+```json
+{
+  "behaviour": "HoekBrownC2",
+  "hypothesis": "Hypothesis.Tridimensional",
+  "gradients": ["Strain"],
+  "material_properties": [
+    "YoungModulus", "PoissonRatio", "UniaxialCompressiveStrengthF",
+    "CurveFittingParameterF", "ExponentF", "EstimatedParameterF",
+    "J2TOL", "InitialJ2", "TransitionAngle",
+    "UniaxialCompressiveStrengthG", "CurveFittingParameterG",
+    "ExponentG", "EstimatedParameterG"
+  ],
+  "external_state_variables": ["Temperature"],
+  "internal_state_variables": ["ElasticStrain", "EquivalentPlasticStrain"]
+}
+```
+
+The 13 properties are exactly the OGS benchmark material set — the
+MFront→library→MGIS contract works end to end. (The python
+`load()` requires an explicit modelling hypothesis; the panel passes
+`Hypothesis.Tridimensional`.)
+
+### 7.4 Panel acceptance test (through the web app)
+
+With the panel running (`python3 run_panel.py --port 8765`) on a machine
+where the toolchain is installed but **no shell environment was sourced**
+(the panel resolves `mfront`/`mtest` from the install prefix and injects
+`LD_LIBRARY_PATH`/`PYTHONPATH` itself):
+
+```
+$ curl -s localhost:8765/api/materials/env
+{"mfront_exe": "/home/kiman/.local/bin/mfront", "mfront_version": "5.1.0",
+ "mtest_exe": "/home/kiman/.local/bin/mtest", "mgis_version": "present",
+ "expected_mgis": "3.1", …}
+
+$ curl -s -X POST localhost:8765/materials/fetch-hoekbrown -o /dev/null -w '%{http_code}'
+200
+
+$ curl -s -X POST localhost:8765/materials/compile -d 'preset=hoek_brown' | grep -oE 'badge-done|MGIS interface'
+badge-done … MGIS interface          # compiled from the panel, interface listed
+
+$ curl -s -X POST localhost:8765/materials/verify -d 'preset=hoek_brown' | grep -oE 'badge-done|SUCCESS'
+badge-done … SUCCESS                 # MTest verification run by the panel
+
+$ curl -s -X POST localhost:8765/materials/introspect \
+     -d 'behaviour=IsotropicLinearHardeningPlasticity' \
+     -d 'library=~/.local/lib/libPlasticityBehaviours-generic.so'
+MGIS interface — IsotropicLinearHardeningPlasticity … Strain   # MFrontGallery behaviour
+```
+
+Artefacts created by the run:
+
+```
+materials/hoek_brown/HoekBrownC2.mfront        # BSD-3-Clause source
+materials/hoek_brown/libHoekBrownC2.so         # compiled behaviour
+materials/hoek_brown/verify_hydrostatic.mtest  # OGS benchmark verification deck
+materials/hoek_brown/verify_hydrostatic.log    # SUCCESS
+materials/compiled/HoekBrownC2/                # panel-compiled copy
+```
+
+### 7.5 Panel-side test suite (includes real-toolchain integration tests)
+
+```
+$ python3 tests/test_materials.py
+Ran 38 tests … OK      # 3 of them exercise the real mfront/MGIS/MTest chain
+                       # and are skipped automatically where absent
+```
+
+### 7.6 Marmot
+
+See the note at the end of this section (results appended by the Marmot
+pass). The toolchain, source dependencies (Eigen 5.0.1-dev, Fastor 0.6.4)
+and build recipe are in §3.7; the conda package is the supported
+alternative on this ARM host.
 
 ## 8. What Stage 1 does *not* include
 

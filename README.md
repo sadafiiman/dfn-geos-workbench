@@ -128,4 +128,8 @@ LaGriT deployment caveats discovered during the study.
 The **Task-2 extension** (external constitutive material libraries —
 MFront/TFEL + MGIS, Marmot, and the standalone Hoek–Brown compilation) is
 assessed in `report/constitutive_libraries_report.md` and supported by the
-panel's *Materials* page (`docs/MATERIAL_LIBRARIES.md`).
+panel's *Materials* page (`docs/MATERIAL_LIBRARIES.md`). **Stage 1 is
+installed and verified end-to-end**: `docs/STAGE1_VERIFICATION.md` records
+every step, the confirmed version pair (TFEL 5.1.0 + MGIS 3.1, python
+bindings working), the compiled OpenGeoSys Hoek–Brown behaviour and its
+passing MTest hydrostatic verification.

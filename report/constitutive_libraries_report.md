@@ -192,6 +192,17 @@ wired into this package:
   integration at every step.
 * **Panel integration:** *Materials* page — *⬇ Fetch → ⚙ Compile → ▶
   Verify*; sources, library and deck land in `materials/hoek_brown/`.
+* **Executed and verified (Stage 1, Dec 2026).** On the reference Ubuntu
+  host: compiled with MFront 5.1.0 (`libBehaviour.so` → normalised to
+  `libHoekBrownC2.so`), **MTest hydrostatic verification SUCCESS** — 100
+  periods, 300 iterations, 0 sub-steps, exit 0 — and the library loads
+  through MGIS with the expected interface (13 material properties,
+  `Strain`, `Temperature`, `ElasticStrain`, `EquivalentPlasticStrain`).
+  The shipped verification deck reproduces OGS'
+  `HoekBrown_hydrostatic.mtest`; an uniaxial variant of the same material
+  set does not converge with TFEL 5.1 (stress-path dependent), so the
+  hydrostatic path (the one OGS validates) is used. Full log:
+  `docs/STAGE1_VERIFICATION.md` §7.2–7.3.
 * **GSI workflow:** m_b = m_i·exp((GSI−100)/(28−14D)), s = exp((GSI−100)/
   (9−3D)), a = ½ + ⅙·(exp(−GSI/15) − exp(−20/3)) — parameter derivation is
   documented on the OGS benchmark page; the panel pre-fills the benchmark

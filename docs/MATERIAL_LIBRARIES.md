@@ -242,7 +242,7 @@ test for the behaviour.
 
 | Symptom | Cause / fix |
 |---|---|
-| *MFront not found* in Settings/Materials | Not installed, or installed outside the panel's PATH. `source <prefix>/share/tfel*/env/env.sh` before starting the panel, or set `mfront_exe` in Settings (autodetection already scans `~/.local/bin` and `/usr/local/bin`). |
+| *MFront not found* in Settings/Materials | Not installed, or installed outside the panel's PATH. `source <prefix>/share/tfel/env/env.sh` before starting the panel, or set `mfront_exe` in Settings (autodetection already scans `~/.local/bin` and `/usr/local/bin`). |
 | `mfront: error while loading shared libraries: libTFELMFront-….so` | `LD_LIBRARY_PATH` lacks `<prefix>/lib` — source the TFEL env script (above). The panel sets this for its own subprocesses automatically. |
 | MGIS row says *not importable* | MGIS was built without python bindings, or against another python. Set *mgis_python* in Settings to the interpreter TFEL/MGIS were built with. |
 | ⚠ *expected MGIS x.y for this TFEL version* | Mixed install (e.g. MGIS 2.2 with TFEL 5.1). Reinstall the matching pair (§3). |
