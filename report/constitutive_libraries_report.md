@@ -222,7 +222,10 @@ wired into this package:
 | `panel/materials.py` | toolchain detection (mfront/mtest/MGIS/Marmot + version pairing), `.mfront` pre-flight checks, `mfront --obuild --interface=generic` compilation, MGIS introspection, MTest deck generator, GEOS `<Constitutive>` snippet + deck injection, Hoek–Brown fetcher |
 | panel **Materials** page (+ *Settings* fields `mfront_exe`, `mgis_python`, `marmot_dir`) | the whole Stage-1 workflow from the browser |
 | `setup_materials_ubuntu.sh` | TFEL-5.1.0 + MGIS-3.1 + MFrontGallery build/install, Hoek–Brown fetch+compile+MTest verification, optional Marmot; writes a machine-readable `external/STAGE1_REPORT.txt`; `--prefix/--workdir/--jobs/--tfel-jobs/--python/--with-marmot/--apt/--skip-gallery/--skip-hoekbrown` |
-| `setup_materials_windows.ps1` | same stack inside WSL2 (native MSVC notes included) |
+| `docker/materials.Dockerfile` + `docker/build_materials_image.sh` | the whole toolchain as the image **`dfn-materials:1.0`** — the Windows route (Docker Desktop, like dfnWorks/GEOS); the script is the `run`→`exec`→`commit` fallback for restricted Docker |
+| `setup_materials_windows.ps1` | Windows: `-WithMaterials` builds **and smoke-tests** that image (or, without it, installs inside WSL2) |
+| `panel/materials.py` backend layer | `auto|native|docker` (Settings → *Material libraries*): the same panel drives host tools or the image, mounting `materials/` at `/work` |
+| `.github/workflows/materials-image.yml` | builds `dfn-materials:1.0` on a runner and smoke-tests `mfront`/`mtest`/`mgis`/Hoek–Brown inside it |
 | `docs/MATERIAL_LIBRARIES.md` | install (Ubuntu/WSL2/MSVC), usage, version pairing, troubleshooting, references |
 | `docs/STAGE1_VERIFICATION.md` | step-by-step install/verification runbook + the **recorded results of a completed Stage-1 run** (versions, MTest log, panel acceptance test) |
 | `tests/test_materials.py` | standard-library-only tests for the new module (25 at the time of writing) |

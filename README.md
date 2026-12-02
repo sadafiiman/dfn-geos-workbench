@@ -61,8 +61,13 @@ dfn-geos-workbench/
 ├── run_panel.py                   ← panel entry point
 ├── setup_windows.ps1 / .cmd       ← one-command Windows setup (clone/pull/config/start)
 ├── start_windows.cmd              ← daily Windows launcher
-├── setup_materials_ubuntu.sh      ← Task-2 stage 1: TFEL/MFront + MGIS + Hoek–Brown (+ Marmot)
-├── setup_materials_windows.ps1    ← the same inside WSL2 (native MSVC notes in docs)
+├── setup_materials_ubuntu.sh      ← Task-2 stage 1: TFEL/MFront + MGIS + MFrontGallery
+│                                    + Hoek–Brown (+ Marmot); --docker builds the image
+├── setup_materials_windows.ps1    ← Windows: -WithMaterials builds the docker image
+│                                    (the route dfnWorks/GEOS use); WSL2 without it
+├── verify_materials.sh            ← PASS/FAIL checklist for every component (native)
+├── docker/                        ← materials.Dockerfile (dfn-materials:1.0) +
+│                                    build_materials_image.sh (restricted-Docker fallback)
 └── docs/
     ├── TUTORIAL_windows.pdf      ← illustrated input→output walkthrough
     ├── TUTORIAL_MATERIALS.md      ← beginner tutorial: install, verify, first model
@@ -105,8 +110,10 @@ python3 poly_to_geos_edfm.py --job-dir ../poc/output --out ../poc/geos_case_edfm
 geosx -i ../poc/geos_case_edfm/geos_dfn_edfm.xml   # EDFM deck (runs today)
 
 # 4) optional — external constitutive material libraries (Task 2):
-bash setup_materials_ubuntu.sh          # TFEL/MFront + MGIS + MFrontGallery + Hoek–Brown
-bash verify_materials.sh                # PASS/FAIL checklist for every component
+bash setup_materials_ubuntu.sh          # native: TFEL/MFront + MGIS + MFrontGallery + Hoek–Brown
+bash setup_materials_ubuntu.sh --docker # or build the dfn-materials:1.0 image
+bash verify_materials.sh                # PASS/FAIL checklist (native route)
+#    Windows: docker, like dfnWorks/GEOS ->  setup_materials_windows.ps1 -WithMaterials
 #    then open the panel -> "Materials"; beginners: docs/TUTORIAL_MATERIALS.md
 ```
 

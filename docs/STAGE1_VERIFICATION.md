@@ -444,19 +444,31 @@ target_link_libraries(consumer PRIVATE Marmot::Marmot)
 
 ## 7.7 Windows
 
-The recorded run above is on Ubuntu (aarch64). Windows is supported with the
-same toolchain through **WSL2**, and the *panel-side* code is covered by CI
-on windows-latest:
+The recorded run above is on Ubuntu (aarch64). On Windows the toolchain runs
+in a **container image** (`dfn-materials:1.0`) — Docker Desktop with Linux
+containers, exactly like dfnWorks (`ees16/dfnworks:latest`) and GEOS
+(`dfn-geos:1.1`) already run there. The panel drives it: it mounts the
+project's `materials/` folder at `/work` and runs `mfront` / `mtest` /
+`python3 (mgis)` inside the image
+(`Settings → Material libraries → backend auto|native|docker`).
 
 | Item | Status |
 |---|---|
-| `setup_materials_windows.ps1` (WSL2 wrapper: `--apt`, `--with-marmot`, `-Verify`) | written; runs the same Linux script/procedure recorded here |
-| Panel material code on Windows (compile check + all test modules, incl. `tests/test_materials.py`) | `.github/workflows/tests.yml` — `runs-on: windows-latest` |
-| Windows naming/layout in `panel/materials.py` (`mfront-5.1.0.exe`, `*.dll` behaviours, `Marmot*.dll`, `<prefix>\Lib\site-packages`, PATH-based DLL resolution) | unit-tested (platform-neutral tests, exercised on both CI OSes) |
-| Native MSVC toolchain (TFEL 5 + VS2022, Marmot DLL, MGIS) | documented only (`docs/MATERIAL_LIBRARIES.md` §5) — not automated |
+| Image recipe | `docker/materials.Dockerfile` + `docker/build_materials_image.sh` (the `run`→`exec`→`commit` fallback for restricted Docker, the technique used for the GEOS image) |
+| Image build + in-image smoke test | `.github/workflows/materials-image.yml` — builds `dfn-materials:1.0` on a runner and checks `mfront --version`, `mtest`, `import mgis`, the Hoek–Brown library |
+| Panel docker backend (command construction, mounts, workdir, `--user`, host↔container path translation, probe parsing, prefix listing, Hoek–Brown path resolution) | unit-tested — `tests/test_materials.py::BackendResolutionTests / ContainerPathTests / DockerOperationTests` |
+| Docker plumbing against a real container | exercised on the reference host: the panel's `docker_shell(...)` argv read a file from the mounted `materials/` folder at `/work` and reported `pwd=/work/hoek_brown` |
+| Panel material code on Windows (compile check + every test module) | `.github/workflows/tests.yml` — `runs-on: windows-latest` |
+| Native Windows naming/layout in `panel/materials.py` (`mfront-5.1.0.exe`, `*.dll` behaviours, `Marmot*.dll`, `<prefix>\Lib\site-packages`, PATH-based DLL resolution) | unit-tested (platform-neutral tests, exercised on both CI OSes) |
+| Native MSVC toolchain (TFEL 5 + VS2022, Marmot DLL, MGIS) | deliberately **out of scope** — `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §7 |
 
-A native Windows toolchain cannot be exercised on the Linux reference host,
-so it is deliberately marked *documented, not verified* rather than claimed.
+**Not verified here, and why:** the image could not be *built* on this
+reference host — its Docker is nested and the storage driver rejects `dpkg`'s
+cross-device renames (`Invalid cross-device link`), under `docker build`
+*and* in a running container. That is a sandbox limitation (the same reason
+the project's GEOS image was produced on another machine), so the image build
+is covered by CI instead. Everything the panel itself does with Docker is
+unit-tested and was exercised against a real container.
 
 ## 8. What Stage 1 does *not* include
 

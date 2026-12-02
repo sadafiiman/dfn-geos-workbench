@@ -245,19 +245,36 @@ Stage 2, 3–5 for Stage 3, 2–3 for verification/deployment).
 | **M5** | Marmot solver wrapper | Marmot linear-elastic vs `ElasticIsotropic` (T1-analogue) | 2–3 weeks |
 | **M6** | Stage-4 verification & deployment of both | full matrix in CI | 1–2 weeks |
 
-## 7. Windows-native completion (the second remaining item)
+## 7. Windows — how the toolchain runs there (Docker), and what is left
 
-Today: WSL2 is scripted and verified-equivalent; MSVC is documented only.
+Windows uses **Docker Desktop with Linux containers**, the same way dfnWorks
+and GEOS run in this project: the toolchain is built once into
+`dfn-materials:1.0` and the panel orchestrates it
+(`Settings → Material libraries → backend auto|native|docker`; it mounts
+`materials/` at `/work`, so compiled behaviours land on the Windows disk).
+
+| Piece | State |
+|---|---|
+| `docker/materials.Dockerfile` + `docker/build_materials_image.sh` | ✅ shipped (the script is the fallback for restricted Docker: `run`→`exec`→`commit`, as used for the GEOS image) |
+| `-WithMaterials` in `setup_materials_windows.ps1` | ✅ shipped (builds the image, smoke-tests it) |
+| Panel docker backend (probe, compile, verify, introspect, prefix listing, Hoek–Brown resolution) | ✅ shipped + unit-tested; plumbing exercised against a real container |
+| Image build verification | ⏳ `.github/workflows/materials-image.yml` builds the image on a runner and smoke-tests it in-image |
+
+**Optional / deferred — native MSVC (not part of this package).** TFEL 5
+needs Visual Studio 2022, Marmot builds as an MSVC DLL, MGIS links against
+both; the panel already handles the Windows naming/layout (`mfront-5.1.0.exe`,
+`*.dll`, `<prefix>\Lib\site-packages`, PATH-based DLL resolution). If it is
+ever needed, the work would be:
 
 | Step | Deliverable | Acceptance |
 |---|---|---|
-| W1 | `setup_materials_windows_native.ps1`: VS2022 detection (`vswhere`), CMake/Ninja, build TFEL 5 (VS generator, `-DENABLE_...=OFF` as on Linux), then MGIS, then Marmot (DLL, Release) | `mfront.exe --version`, `python -c "import mgis"` in a native shell |
-| W2 | `verify_materials.ps1` — the PowerShell twin of `verify_materials.sh` (same checklist, same PASS/FAIL/SKIP wording) | all required PASS on a native Windows install |
-| W3 | Scheduled CI job (`.github/workflows/materials-windows.yml`, weekly + manual) building the stack with MSVC and running `tests/run_all.py` **with the toolchain present** (so the integration tests stop skipping) | green job artifact = the log |
-| W4 | Docs: flip `MATERIAL_LIBRARIES.md` §5's "documented, not verified" to "verified" with the CI link; keep WSL2 as the *recommended* route | docs + CI link |
+| W1 | `setup_materials_windows_native.ps1` (VS2022 via `vswhere`, CMake/Ninja, TFEL 5 with the VS generator, MGIS, Marmot DLL) | `mfront.exe --version`, `python -c "import mgis"` |
+| W2 | `verify_materials.ps1` — PowerShell twin of `verify_materials.sh` | all required PASS with no image |
+| W3 | Scheduled CI job (weekly + manual) building the MSVC stack and running `tests/run_all.py` with the toolchain present | green job log |
 
-Effort: **1–2 weeks** (mostly CI iteration; the recipe exists — it is the
-Linux one with the VS generator).
+Effort ≈ **1–2 weeks**, mostly CI iteration; the recipe is the Linux one with
+the VS generator. Not required for the deliverable — the Docker route covers
+Windows today.
 
 ## 8. Risks specific to these stages
 

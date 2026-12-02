@@ -36,11 +36,11 @@ GEOS from scratch later on.
 
 ## 0. Fast track (skip to here if you like)
 
-**Windows (PowerShell)** — after WSL2 is installed (section 2.1.1):
+**Windows (PowerShell)** — with Docker Desktop running (section 2.1):
 
 ```powershell
 cd C:\dfn-project\dfn-geos-workbench
-powershell -ExecutionPolicy Bypass -File .\setup_materials_windows.ps1 -Verify
+powershell -ExecutionPolicy Bypass -File .\setup_materials_windows.ps1 -WithMaterials
 ```
 
 **Ubuntu (terminal)**:
@@ -74,42 +74,57 @@ Nothing is installed system-wide: everything lands in your home directory
 
 ## 2. Install it, step by step
 
-### 2.1 Windows (WSL2)
+### 2.1 Windows — Docker Desktop (the same way dfnWorks and GEOS run here)
 
-**2.1.1 — Install WSL2 and Ubuntu (once ever).** In PowerShell:
+Nothing is compiled on your PC: the toolchain lives in a **container image**
+(`dfn-materials:1.0`), the panel talks to it, and everything you compile is
+written to your normal project folder.
 
-```powershell
-wsl --install -d Ubuntu
-```
-
-Reboot if Windows asks. Then open **Ubuntu** from the Start menu once and
-set a Linux username + password (this is the password the installer may ask
-for later). You can close it again.
-
-**2.1.2 — Get the project.** We keep it in the WSL filesystem (fast) rather
-than on `C:`:
+**2.1.1 — Install and start Docker Desktop** (once ever):
+<https://docker.com/products/docker-desktop> — keep the default
+**Linux containers**. Check it:
 
 ```powershell
-wsl -d Ubuntu -- bash -lc "mkdir -p ~/dfn && cd ~/dfn && git clone https://github.com/sadafiiman/dfn-geos-workbench.git"
+docker run --rm hello-world
 ```
 
-*(Already have it from `TUTORIAL_windows.md`? It is at `C:\dfn-project\dfn-geos-workbench`; that also works — the wrapper translates the path for you.)*
-
-**2.1.3 — Run the installer.** From the folder that contains
-`setup_materials_windows.ps1`:
+**2.1.2 — Get the project** (skip if you already followed
+`TUTORIAL_windows.md`):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\setup_materials_windows.ps1 -Verify
+git clone https://github.com/sadafiiman/dfn-geos-workbench.git C:\dfn-project\dfn-geos-workbench
+cd C:\dfn-project\dfn-geos-workbench
 ```
 
-If the project is inside WSL instead of `C:`, run the WSL copy directly:
+**2.1.3 — Build the toolchain image** (once; ~40–60 minutes, mostly the
+compiler working by itself):
 
 ```powershell
-wsl -d Ubuntu -- bash -lc "cd ~/dfn/dfn-geos-workbench && bash setup_materials_ubuntu.sh --apt && bash verify_materials.sh"
+powershell -ExecutionPolicy Bypass -File .\setup_materials_windows.ps1 -WithMaterials
 ```
 
-The script prints progress per step (`==> Step 2 — MGIS …`). **You can leave
-it running**; the long part is the compilers.
+The last lines tell you it worked — you should see a version and then
+*"dfn-materials:1.0 is ready"*:
+
+```
+Version : 5.1.0
+==> dfn-materials:1.0 is ready — the panel detects it automatically
+```
+
+**2.1.4 — Start the panel** (plain Windows Python is fine — the panel
+orchestrates Docker for you):
+
+```powershell
+python run_panel.py --port 8765
+```
+
+Open <http://localhost:8765/materials>: the **Mode** row shows
+*docker image `dfn-materials:1.0`*, and the components below are all green.
+
+> **Prefer a Linux shell?** Everything also works inside WSL2 — run
+> `setup_materials_windows.ps1` *without* `-WithMaterials` and start the
+> panel from the WSL distro. Docker is the recommended route because it is
+> what dfnWorks and GEOS already use on Windows.
 
 ### 2.2 Ubuntu (or WSL2, by hand)
 
@@ -140,6 +155,19 @@ built, the rock-mass model is compiled **and** test-verified.
 ---
 
 ## 3. Check it worked (30 seconds)
+
+**Windows (Docker route)** — the image smoke-tests itself at build time, so
+two commands are enough:
+
+```powershell
+docker run --rm dfn-materials:1.0 mfront --version        # → Version : 5.1.0
+docker run --rm dfn-materials:1.0 bash -lc "python3 -c 'import mgis; print(\"MGIS OK\")'"
+```
+
+then look at the panel: **Materials → Mode** = *docker image
+dfn-materials:1.0* and every component row green.
+
+**Ubuntu (native route)** — the full checklist:
 
 ```bash
 bash verify_materials.sh
@@ -329,13 +357,13 @@ interface to appear inside a GEOS simulation.
 
 | Purpose | Command |
 |---|---|
-| Install everything (Ubuntu/WSL2) | `bash setup_materials_ubuntu.sh --apt` |
-| Install + Marmot | `bash setup_materials_ubuntu.sh --apt --with-marmot` |
-| Check every component | `bash verify_materials.sh` |
-| Start the panel | `python3 run_panel.py --port 8765` → <http://localhost:8765/materials> |
-| Compile one model by hand | `mfront --obuild --interface=generic MyModel.mfront` |
-| Verify one model by hand | `mtest MyModel.mtest` |
-| Windows: same thing in WSL | `powershell -ExecutionPolicy Bypass -File .\setup_materials_windows.ps1 -Verify` |
+| **Windows: build the toolchain image** | `powershell -ExecutionPolicy Bypass -File .\setup_materials_windows.ps1 -WithMaterials` |
+| Windows: start the panel | `python run_panel.py --port 8765` → <http://localhost:8765/materials> |
+| Compile/verify one model inside the image | `docker run --rm -v "$PWD/materials:/work" -w /work dfn-materials:1.0 bash -lc "mfront --obuild --interface=generic sources/My.mfront"` |
+| Install natively (Ubuntu/WSL2) | `bash setup_materials_ubuntu.sh --apt` |
+| Install natively + Marmot | `bash setup_materials_ubuntu.sh --apt --with-marmot` |
+| Build the image on Ubuntu/WSL2 | `bash setup_materials_ubuntu.sh --docker` (or `bash docker/build_materials_image.sh`) |
+| Check every component (native) | `bash verify_materials.sh` |
 | Panel-side tests | `python3 tests/test_materials.py` |
 
 ## 10. Where to read more

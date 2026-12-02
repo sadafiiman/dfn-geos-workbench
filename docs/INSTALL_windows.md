@@ -177,23 +177,29 @@ stage *3 · Run GEOS* is unavailable.
 
 ## 7. Optional: external constitutive material libraries (MFront/MGIS · Marmot)
 
-Recommended route — inside **WSL2**, exactly like the rest of the toolchain:
+**Docker, like dfnWorks and GEOS above** — the toolchain (TFEL/MFront, MGIS,
+MFrontGallery, the Hoek–Brown behaviour) is built once into an image and the
+panel drives it; nothing is compiled on Windows itself.
 
 ```powershell
-wsl --install -d Ubuntu        :: once, if WSL2 is not installed yet
-powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1
+:: once (Docker Desktop with Linux containers running)
+powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -WithMaterials
+python run_panel.py --port 8765      :: Materials page → Mode: docker image dfn-materials:1.0
 ```
 
-The wrapper runs `setup_materials_ubuntu.sh` inside the distro: TFEL/MFront,
-MGIS and the standalone **Hoek–Brown** behaviour are built there, and the
-panel (started inside the same distro) picks them up on the **Materials**
-page.
+Settings → *Material libraries*: *backend* `auto` (native if present, else
+the image) or force `docker`; *image* blank = auto-detect
+`dfn-materials:1.0`. The panel mounts the project's `materials/` folder at
+`/work`, so compiled behaviours land on your Windows disk. Build with Marmot:
+`--build-arg WITH_MARMOT=1`.
 
-A **native MSVC** stack is possible (TFEL 5 needs Visual Studio 2022, Marmot
-builds as an MSVC DLL, MGIS links against both) — the step-by-step notes are
-in `docs/MATERIAL_LIBRARIES.md` §5. Dependencies, licensing and the
-GEOS-side integration plan: `report/constitutive_libraries_report.md`.
+**WSL2** remains an alternative (`setup_materials_windows.ps1` without
+`-WithMaterials` installs natively inside the distro). A **native MSVC**
+toolchain is out of scope for now — status in
+`docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §7.
 
-**Beginners:** follow `docs/TUTORIAL_MATERIALS.md` instead — it is the same
-install written click-by-click, with the Windows/WSL2 path first and the
-expected outputs at every step.
+**Beginners:** follow `docs/TUTORIAL_MATERIALS.md` — click-by-click, with
+the Docker route first and the expected outputs at every step. Full
+reference (image contents, version pairing, troubleshooting):
+`docs/MATERIAL_LIBRARIES.md` §5. Dependencies, licensing and the GEOS-side
+integration plan: `report/constitutive_libraries_report.md`.

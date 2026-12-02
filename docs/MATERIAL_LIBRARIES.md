@@ -21,6 +21,7 @@ compiling the **Hoek–Brown** model developed for OpenGeoSys.
 
 | Capability | Status |
 |---|---|
+| Run the whole toolchain **as a container image** (the Windows route: Docker Desktop, like dfnWorks/GEOS) | ✅ `docker/materials.Dockerfile` + `docker/build_materials_image.sh`; panel backend `docker` (Settings → *Material libraries*) |
 | Detect the toolchain (mfront, mtest, MGIS python bindings, Marmot) | ✅ panel *Materials* page + `panel/materials.py` |
 | Install TFEL/MFront + MGIS + MFrontGallery from source (version-pinned pair) | ✅ `setup_materials_ubuntu.sh` (Windows: `setup_materials_windows.ps1` via WSL2) |
 | Compile any `.mfront` behaviour into a shared library (generic interface) | ✅ panel *Materials → Compile* |
@@ -71,7 +72,14 @@ cd dfn-geos-workbench
 bash setup_materials_ubuntu.sh                 # TFEL + MGIS + Hoek-Brown
 bash setup_materials_ubuntu.sh --with-marmot   # + Marmot (source build)
 bash setup_materials_ubuntu.sh --help          # prefix/workdir/jobs options
+bash setup_materials_ubuntu.sh --docker        # build dfn-materials:1.0 instead
 ```
+
+**Prefer a container on Ubuntu too?** `--docker` builds the same image
+instead of touching the host (`docker build` under the hood; the fallback
+for restricted Docker is `bash docker/build_materials_image.sh`). The
+panel's *Material libraries backend* (`auto`) then uses the image and the
+workflow is identical to Windows — see §5.
 
 What the script does:
 
@@ -136,49 +144,79 @@ step (harmless on CMake 3). The automated script always sets it.
 Afterwards open the panel → **Materials**: the toolchain table shows MFront
 with its version and the MGIS bindings.
 
-## 5. Installation — Windows
+## 5. Installation — Windows (**Docker**, like dfnWorks and GEOS)
 
-**Recommended — WSL2** (same route as GEOS in `docs/INSTALL_windows.md`):
-
-```powershell
-wsl --install -d Ubuntu        # once, if WSL2 is not installed yet
-powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1
-```
-
-The wrapper translates the repo path with `wslpath` and runs
-`setup_materials_ubuntu.sh` inside the distro. Run the panel inside the same
-distro so the freshly built `mfront`/`mtest` are on the panel's PATH:
+On Windows the toolchain runs in a container, exactly like `dfnWorks`
+(`ees16/dfnworks:latest`) and GEOS (`dfn-geos:1.1`) already do — Docker
+Desktop with **Linux containers**, no WSL distro and no C++ toolchain on the
+host. The panel detects the image automatically and runs
+compile / verify / introspect through it.
 
 ```powershell
-wsl -d Ubuntu -- bash -lc 'cd <repo> && python3 run_panel.py --port 8765'
+# one command (from the project folder; builds dfn-materials:1.0 and smoke-tests it)
+powershell -ExecutionPolicy Bypass -File .\setup_materials_windows.ps1 -WithMaterials
 ```
 
-**Native MSVC** is possible and documented upstream — TFEL 5 requires
-**Visual Studio 2022** (C++20), Marmot builds as an MSVC DLL, MGIS builds
-against them:
+or by hand:
 
-1. TFEL/MFront with the VS generator:
-   <https://thelfer.github.io/tfel/web/install-windows-VisualStudio.html>
-2. Marmot on Windows: <https://materialmodelingtoolbox.github.io/Marmot/>
-   (installation page, "Building on Windows")
-3. MGIS: same CMake options as Ubuntu, MSVC generator, then point the panel
-   Settings (*MFront executable*) at the built `mfront.exe`.
+```powershell
+docker build -f docker/materials.Dockerfile -t dfn-materials:1.0 .
+docker run --rm dfn-materials:1.0 mfront --version     # → Version : 5.1.0
+```
+
+The image contains TFEL/MFront 5.1.0, MGIS 3.1 (python bindings),
+MFrontGallery and the compiled Hoek–Brown behaviour. Build it with
+`--build-arg WITH_MARMOT=1` to add Marmot.
+
+Then start the panel — **natively on Windows is fine**, it talks to the
+image:
+
+```powershell
+python run_panel.py --port 8765      # → Materials page: Mode "docker image dfn-materials:1.0"
+```
+
+**Settings → Material libraries** has two relevant fields:
+*backend* = `auto` (native tools first, else the image) / `native` /
+`docker`, and *image* (blank = auto-detect `dfn-materials:1.0`).
+`auto` is the right setting in practice: it uses the image on Windows and
+either route on Ubuntu.
+
+Workflow inside the panel: the panel mounts the project's `materials/`
+folder at `/work` in the image, so *everything you compile stays on your
+Windows disk* (sources, `compiled/<Behaviour>/`, verification decks) —
+and the same files are visible to the container. That mount, the workdir
+and the container paths are exercised by `tests/test_materials.py`.
+
+**Alternative — WSL2** (if you prefer a shell-based install):
+`powershell -ExecutionPolicy Bypass -File .\setup_materials_windows.ps1`
+runs `setup_materials_ubuntu.sh` inside the distro and the panel (also in
+WSL) picks the tools up natively.
+
+**Native MSVC** builds (TFEL 5 needs Visual Studio 2022, Marmot builds as an
+MSVC DLL) are possible but *not part of this package* — see
+`docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §7 for the status and what it would
+take.
 
 Keep the panel's *GEOS* configuration as documented in
 `docs/INSTALL_windows.md` — the material stack does not change it.
 
 **What is verified where** (so you know what to expect):
 
-| Piece | Windows status |
+| Piece | Status |
 |---|---|
-| The panel's material code (detection, compilation, MGIS introspection, deck/MTest generation) | **CI-tested on `windows-latest`** — `.github/workflows/tests.yml` runs `tests/run_all.py` on Windows *and* Ubuntu |
-| Windows naming/layout handling in `panel/materials.py` | unit-tested: `mfront-5.1.0.exe`, `*.dll` behaviour libraries, `Marmot*.dll`, `<prefix>\Lib\site-packages`, PATH-based DLL resolution |
-| Installing TFEL/MGIS/Gallery/Marmot + compiling behaviours | **WSL2 route** (`setup_materials_windows.ps1`) — same Linux commands as Ubuntu, run inside the distro |
-| Native MSVC TFEL/MGIS/Marmot builds | documented, not automated: TFEL's VS2022 guide, Marmot's MSVC DLL build, then point *Settings → MFront executable* at `mfront.exe`. Completion plan (script + `verify_materials.ps1` + a scheduled CI job): `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §7 |
-| MTest / mfront execution | works wherever the tools are installed — on Windows they come from the WSL or native install and the panel resolves DLLs through `PATH` |
+| The panel's material code (detection, compilation, MGIS introspection, deck/MTest generation) | **CI on `windows-latest` + `ubuntu-latest`** — `.github/workflows/tests.yml` runs `tests/run_all.py` on both |
+| Docker command construction (mounts, workdir, `--user`, container-path translation) | unit-tested (`tests/test_materials.py`: `BackendResolutionTests`, `ContainerPathTests`, `DockerOperationTests`) |
+| Docker *plumbing* against a real container | exercised: the panel's `docker_shell(...)` argv was run against a local image and read a file from the mounted `materials/` folder at `/work` |
+| Building `dfn-materials:1.0` | `.github/workflows/materials-image.yml` builds the image on a GitHub runner and smoke-tests `mfront`/`mtest`/`mgis`/Hoek–Brown inside it |
+| Native Windows naming/layout in the panel | unit-tested: `mfront-5.1.0.exe`, `*.dll` behaviours, `Marmot*.dll`, `<prefix>\Lib\site-packages`, PATH-based DLL resolution |
+| Native MSVC toolchain | out of scope here — deferred (`GEOS_MATERIAL_INTERFACE_PLAN.md` §7) |
 
-The panel itself runs natively on Windows too; only the *toolchain* is
-recommended inside WSL2 (as with GEOS).
+> **Sandbox note:** building the image needs a normal Docker. In a nested /
+> restricted Docker (where `apt` cannot unpack because of overlayfs
+> `Invalid cross-device link`), use the fallback builder, which performs the
+> same install through a running container (`run` → `exec` → `commit`) — the
+> technique this project already uses for its GEOS image:
+> `bash docker/build_materials_image.sh` (Linux/WSL).
 
 ## 6. Using the panel — the *Materials* page
 
