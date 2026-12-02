@@ -41,6 +41,10 @@ DEFAULTS = {
     "geos_docker_image": "",
     # external constitutive material libraries (Task-2 extension; see
     # report/constitutive_libraries_report.md and docs/MATERIAL_LIBRARIES.md)
+    #   backend: auto | native | docker (the dfn-materials image; Windows
+    #   always uses docker, like dfnWorks/GEOS in this project)
+    "materials_backend": "auto",
+    "materials_docker_image": "",
     "mfront_exe": "",             # MFront executable (blank = autodetect on PATH)
     "mgis_python": "",            # python with MGIS bindings (blank = autodetect)
     "marmot_dir": "",             # Marmot install prefix (blank = autodetect)

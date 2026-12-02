@@ -334,12 +334,23 @@ def _uf_row_html(i: int, uf: dict) -> str:
     </tr>"""
 
 
+def _materials_backend(c: Config) -> "MAT.Backend":
+    """The active material backend: native tools, or the docker image."""
+    return MAT.resolve_backend(c["materials_backend"],
+                               c["materials_docker_image"],
+                               c["mfront_exe"], c["mgis_python"])
+
+
 def _materials_status_html(c: Config) -> str:
     """One-line toolchain status for the Settings page."""
-    env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
-                                 c["marmot_dir"])
+    backend = _materials_backend(c)
+    env = MAT.detect_environment_in(backend, c["mfront_exe"],
+                                    c["mgis_python"], c["marmot_dir"])
+    where = (f"docker image <code>{R.esc(backend.image)}</code>"
+             if backend.is_docker else "native install")
     if env["mfront_version"]:
-        status = f"✅ MFront <code>{R.esc(env['mfront_version'])}</code>"
+        status = (f"✅ MFront <code>{R.esc(env['mfront_version'])}</code> "
+                  f"({where})")
         if env["mgis_version"]:
             status += (f" · MGIS bindings <code>{R.esc(env['mgis_version'])}"
                        "</code>")
@@ -350,11 +361,19 @@ def _materials_status_html(c: Config) -> str:
             status += " · Marmot found"
         return (status + " — manage behaviours on the "
                 "<a href=\"/materials\">Materials page</a>")
-    return ("<span class=\"warn\">⚠ MFront not found</span> — external "
-            "constitutive models (MFront/MGIS · Marmot) are disabled; "
-            "install them with <code>setup_materials_ubuntu.sh</code> "
-            "(Ubuntu / WSL2), see <a href=\"/materials\">Materials</a> "
-            "and <code>docs/MATERIAL_LIBRARIES.md</code>")
+    build = ("<code>docker build -f docker/materials.Dockerfile "
+             "-t dfn-materials:1.0 .</code>")
+    if backend.is_docker:
+        return (f"<span class=\"warn\">⚠ docker image "
+                f"{R.esc(backend.image or '(none found)')} is not usable"
+                "</span> — build it with " + build + ", then see the "
+                "<a href=\"/materials\">Materials</a> page. Windows uses this "
+                "route (Docker Desktop); Ubuntu can also install natively "
+                "(<code>setup_materials_ubuntu.sh</code>).")
+    return ("<span class=\"warn\">⚠ MFront not found</span> — install it "
+            "natively (<code>setup_materials_ubuntu.sh</code>) or build the "
+            "docker image (" + build + "): <a href=\"/materials\">Materials</a> "
+            "· <code>docs/MATERIAL_LIBRARIES.md</code>")
 
 
 def _list_compiled_libraries(root: Path) -> list[tuple[str, str]]:
@@ -375,15 +394,34 @@ def _env_rows_html(env: dict) -> str:
     def ok(cell):     return f"<span class='badge badge-done'>{cell}</span>"
     def warn(cell):   return f"<span class='warn'>⚠ {cell}</span>"
 
+    docker = env.get("backend") == "docker"
+    image = env.get("image") or ""
+    build_cmd = ("docker build -f docker/materials.Dockerfile "
+                 "-t dfn-materials:1.0 .")
+
+    mode = (f"{ok('docker')} image <code>{R.esc(image)}</code>"
+            if docker else f"{ok('native')} tools installed on this host")
+
     if env["mfront_version"]:
-        mfront = f"{ok('found')} <code>{R.esc(env['mfront_exe'])}</code> (v{R.esc(env['mfront_version'])})"
+        if docker:
+            mfront = (f"{ok('found')} v{R.esc(env['mfront_version'])} "
+                      "(inside the image)")
+        else:
+            mfront = (f"{ok('found')} <code>{R.esc(env['mfront_exe'])}</code> "
+                      f"(v{R.esc(env['mfront_version'])})")
     else:
-        mfront = warn("not found") + \
-            " — install TFEL/MFront (<code>setup_materials_ubuntu.sh</code>, docs/MATERIAL_LIBRARIES.md)"
-    if env["mtest_exe"]:
+        mfront = warn("not found") + (
+            f" — build the image: <code>{build_cmd}</code>" if docker else
+            " — install TFEL/MFront (<code>setup_materials_ubuntu.sh</code>, "
+            "docs/MATERIAL_LIBRARIES.md)")
+
+    if docker:
+        mtest = "provided by the image (used for the verification decks)"
+    elif env["mtest_exe"]:
         mtest = f"<code>{R.esc(env['mtest_exe'])}</code>"
     else:
         mtest = "— (installed with TFEL; needed to run verification decks)"
+
     if env["mgis_version"]:
         mgis = f"{ok('found')} <code>{R.esc(env['mgis_version'])}</code>"
         if env["expected_mgis"] and env["pairing_ok"] is False:
@@ -391,14 +429,21 @@ def _env_rows_html(env: dict) -> str:
                      f"{R.esc(env['expected_mgis'])} for this TFEL "
                      "version</span>")
     else:
-        mgis = warn("not importable") + \
-            " — build MGIS with <code>-Denable-python-bindings=ON</code>"
+        mgis = warn("not importable") + (
+            " — the image should provide it; rebuild it"
+            if docker else
+            " — build MGIS with <code>-Denable-python-bindings=ON</code>")
+
     if env["marmot_dir"]:
         marmot = f"{ok('found')} <code>{R.esc(env['marmot_dir'])}</code>"
     else:
-        marmot = warn("not found") + \
-            " — conda package or source build (docs/MATERIAL_LIBRARIES.md)"
+        marmot = warn("not found") + (
+            f" — optional: build the image with "
+            f"<code>--build-arg WITH_MARMOT=1</code>" if docker else
+            " — conda package or source build (docs/MATERIAL_LIBRARIES.md)")
+
     return f"""
+            <tr><td>Mode</td><td>{mode}</td></tr>
             <tr><td>TFEL / MFront</td><td>{mfront}</td></tr>
             <tr><td>MTest</td><td>{mtest}</td></tr>
             <tr><td>MGIS (python bindings)</td><td>{mgis}</td></tr>
@@ -619,12 +664,13 @@ class Handler(BaseHTTPRequestHandler):
             for key in ("dfnworks_path", "lagrit_exe", "geos_exe",
                         "python_exe", "dfnworks_backend", "dfnworks_docker_image",
                         "geos_backend", "geos_docker_image",
+                        "materials_backend", "materials_docker_image",
                         "mfront_exe", "mgis_python", "marmot_dir"):
                 panel.config[key] = form.get(key, "").strip()
             panel.config["use_compat_pythonpath"] = \
                 1 if form.get("use_compat_pythonpath") else 0
             panel.config.save()
-            MAT.invalidate_env_cache()
+            MAT.invalidate_cache()
             return self._redirect("/settings")
         self._html(404, "Not found", "<div class='card'><h2>404</h2></div>")
 
@@ -1263,6 +1309,12 @@ class Handler(BaseHTTPRequestHandler):
             ("geos_docker_image",
              "GEOS docker image (blank = auto-detect dfn-geos:1.1)",
              c["geos_docker_image"]),
+            ("materials_backend",
+             "Material libraries backend (auto|native|docker)",
+             c["materials_backend"]),
+            ("materials_docker_image",
+             "Material docker image (blank = auto-detect dfn-materials:1.0)",
+             c["materials_docker_image"]),
             ("mfront_exe",
              "MFront executable (blank = autodetect on PATH)",
              c["mfront_exe"]),
@@ -1365,16 +1417,12 @@ class Handler(BaseHTTPRequestHandler):
                        notice: str = "", error: str = "") -> None:
         panel = self.panel
         c = panel.config
-        env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
-                                     c["marmot_dir"])
+        backend = _materials_backend(c)
+        env = MAT.detect_environment_in(backend, c["mfront_exe"],
+                                        c["mgis_python"], c["marmot_dir"])
         hb_src = MAT.hoek_brown_present(panel.materials_root)
-        hb_lib = ""
-        if hb_src:
-            hb_lib = MAT.find_behaviour_library(
-                [MAT.hoek_brown_source_dir(panel.materials_root),
-                 panel.materials_root / "compiled"
-                 / MAT.HOEK_BROWN["behaviour"]],
-                MAT.HOEK_BROWN["behaviour"])
+        hb_lib, hb_lib_ok = MAT.hoek_brown_library_in(backend,
+                                                      panel.materials_root)
         libs = _list_compiled_libraries(panel.materials_root)
         lib_opts = "".join(
             f'<option value="{R.esc(p)}">{R.esc(n)}</option>'
@@ -1386,7 +1434,7 @@ class Handler(BaseHTTPRequestHandler):
         verify_html = self._materials_verify_card(verify_result)
         snippet_html = self._materials_snippet_card(snippet)
 
-        prefix_libs = MAT.list_prefix_libraries()
+        prefix_libs = MAT.list_prefix_libraries_in(backend)
         if prefix_libs:
             prefix_libs_html = f"""
           <table><thead><tr><th>Behaviour</th><th>Library</th><th></th></tr></thead>
@@ -1411,17 +1459,21 @@ class Handler(BaseHTTPRequestHandler):
               <input type="hidden" name="preset" value="hoek_brown">
               <button class="btn primary">⚙ Compile HoekBrownC2</button>
             </form>"""
-            if hb_lib:
-                hb_buttons += f"""
-            <form method="post" action="/materials/verify" class="btn-row">
-              <input type="hidden" name="preset" value="hoek_brown">
-              <button class="btn">▶ Verify with MTest (OGS benchmark load)</button>
-            </form>"""
         else:
             hb_buttons = """
             <form method="post" action="/materials/fetch-hoekbrown">
               <button class="btn primary">⬇ Fetch HoekBrownC2.mfront from OpenGeoSys</button>
             </form>"""
+        if hb_lib_ok:
+            extra = ""
+            if backend.is_docker and not hb_src:
+                extra = (" <span class=\"muted\">(using the library baked into "
+                         f"<code>{R.esc(backend.image)}</code>)</span>")
+            hb_buttons += f"""
+            <form method="post" action="/materials/verify" class="btn-row">
+              <input type="hidden" name="preset" value="hoek_brown">
+              <button class="btn">▶ Verify with MTest (OGS benchmark load)</button>
+            </form>{extra}"""
         hb_status = (f"<code>{R.esc(hb_src.relative_to(panel.materials_root))}</code>"
                      if hb_src else "<span class='warn'>source not fetched yet</span>")
 
@@ -1434,11 +1486,18 @@ class Handler(BaseHTTPRequestHandler):
         <div class="card"><h3>Toolchain</h3>
           <table><thead><tr><th>Component</th><th>Status</th></tr></thead>
           <tbody>{_env_rows_html(env)}</tbody></table>
-          <p class="muted">Install everything with
-          <code>bash setup_materials_ubuntu.sh</code> (Ubuntu / WSL2) —
-          details, Windows notes and the version-pairing table:
-          <code>docs/MATERIAL_LIBRARIES.md</code>. Behaviour libraries are
-          compiled into <code>{R.esc(panel.materials_root)}</code>.</p>
+          <p class="muted">Two ways to provide this toolchain — the panel
+          picks one automatically (<i>Mode</i> row above): install it
+          natively on the host (<code>bash setup_materials_ubuntu.sh</code>,
+          Ubuntu/WSL2) or build the docker image
+          (<code>docker build -f docker/materials.Dockerfile -t
+          dfn-materials:1.0 .</code>) — <b>Windows always uses the image</b>
+          (Docker Desktop), like dfnWorks and GEOS here. Details,
+          troubleshooting and the version-pairing table:
+          <code>docs/MATERIAL_LIBRARIES.md</code>. Behaviour sources and
+          compiled libraries live in
+          <code>{R.esc(panel.materials_root)}</code> on the host, mounted at
+          <code>/work</code> inside the image.</p>
         </div>
         <div class="card"><h3>Hoek–Brown model (OpenGeoSys benchmark)</h3>
           <p class="muted">Non-associated Hoek–Brown plasticity with a C²
@@ -1597,14 +1656,22 @@ class Handler(BaseHTTPRequestHandler):
     def action_material_compile(self):
         panel = self.panel
         c = panel.config
-        env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
-                                     c["marmot_dir"])
-        if not env["mfront_exe"]:
+        backend = _materials_backend(c)
+        env = MAT.detect_environment_in(backend, c["mfront_exe"],
+                                        c["mgis_python"], c["marmot_dir"])
+        if backend.is_docker and not backend.image:
+            return self.page_materials(
+                error="<b>No material docker image.</b> Build it once: "
+                      "<code>docker build -f docker/materials.Dockerfile "
+                      "-t dfn-materials:1.0 .</code> — or install the tools "
+                      "natively (<code>setup_materials_ubuntu.sh</code>).")
+        if not env["mfront_version"] and not backend.is_docker:
             return self.page_materials(
                 error="<b>MFront not found.</b> Install TFEL/MFront first — "
-                      "<code>bash setup_materials_ubuntu.sh</code> (Ubuntu / "
-                      "WSL2), then set the executable in Settings if it is "
-                      "not on the panel's PATH.")
+                      "<code>bash setup_materials_ubuntu.sh</code>, or build "
+                      "the docker image (<code>docker build -f "
+                      "docker/materials.Dockerfile -t dfn-materials:1.0 ."
+                      "</code>), then check Settings.")
         # form parsing — the upload form is multipart, the Hoek–Brown
         # preset buttons are plain (urlencoded) forms; accept both
         ctype = self.headers.get("Content-Type", "")
@@ -1670,16 +1737,23 @@ class Handler(BaseHTTPRequestHandler):
                       "<br>".join(R.esc(i) for i in issues))
         out_dir = panel.materials_root / "compiled" / \
             MAT.behaviour_name(src.read_text(errors="replace"))
-        res = MAT.compile_behaviour(env["mfront_exe"], src, out_dir)
+        res = MAT.compile_behaviour_in(backend, src, out_dir,
+                                       panel.materials_root)
         res["introspect"] = {}
         res["mtest_text"] = ""
         res["mtest_path"] = ""
-        if res["ok"] and res["libraries"]:
-            res["introspect"] = MAT.mgis_introspect(
-                c["mgis_python"], res["libraries"][0], res["behaviour"])
+        # introspect the library where the active backend can see it: the
+        # container path in docker mode, the host path natively
+        library = res.get("container_library") or (
+            res["libraries"][0] if res["libraries"] else "")
+        if res["ok"] and library:
+            res["introspect"] = MAT.mgis_introspect_in(
+                backend, library, res["behaviour"], panel.materials_root)
             if res["behaviour"] == MAT.HOEK_BROWN["behaviour"]:
-                res["mtest_text"] = MAT.hoek_brown_mtest(res["libraries"][0])
-                deck = out_dir / "verify_uniaxial.mtest"
+                # the deck is executed by the same backend, so it must
+                # reference the library with a backend-visible path
+                res["mtest_text"] = MAT.hoek_brown_mtest(library)
+                deck = out_dir / "verify_hydrostatic.mtest"
                 deck.write_text(res["mtest_text"], encoding="utf-8")
                 res["mtest_path"] = str(deck)
         return self.page_materials(compile_result=res)
@@ -1687,29 +1761,35 @@ class Handler(BaseHTTPRequestHandler):
     def action_material_verify(self):
         panel = self.panel
         c = panel.config
-        env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
-                                     c["marmot_dir"])
+        backend = _materials_backend(c)
+        env = MAT.detect_environment_in(backend, c["mfront_exe"],
+                                        c["mgis_python"], c["marmot_dir"])
         form = self._form()
-        if not env["mtest_exe"]:
-            return self.page_materials(
-                error="<b>MTest not found</b> — it is installed together "
-                      "with TFEL. Reinstall TFEL or point Settings at the "
-                      "versioned <code>mtest-*</code> binary.")
         if form.get("preset") != "hoek_brown":
             return self.page_materials(error="unknown verification preset")
-        hb_dir = MAT.hoek_brown_source_dir(panel.materials_root)
-        library = MAT.find_behaviour_library(
-            [hb_dir, panel.materials_root / "compiled"
-             / MAT.HOEK_BROWN["behaviour"]],
-            MAT.HOEK_BROWN["behaviour"])
-        if not library:
+        if backend.is_docker:
+            if not backend.image:
+                return self.page_materials(
+                    error="<b>No material docker image.</b> Build it with "
+                          "<code>docker build -f docker/materials.Dockerfile "
+                          "-t dfn-materials:1.0 .</code>")
+        elif not env["mtest_exe"]:
+            return self.page_materials(
+                error="<b>MTest not found</b> — it is installed together "
+                      "with TFEL. Reinstall TFEL, or switch Settings → "
+                      "Material libraries to the docker image.")
+        library, available = MAT.hoek_brown_library_in(backend,
+                                                       panel.materials_root)
+        if not available:
             return self.page_materials(
                 error="<b>No compiled Hoek–Brown library.</b> Compile the "
-                      "behaviour first.")
+                      "behaviour first (or build the image, which ships one).")
+        hb_dir = MAT.hoek_brown_source_dir(panel.materials_root)
+        hb_dir.mkdir(parents=True, exist_ok=True)
         deck = hb_dir / "verify_hydrostatic.mtest"
         deck.write_text(MAT.hoek_brown_mtest(library), encoding="utf-8")
-        return self.page_materials(
-            verify_result=MAT.run_mtest(env["mtest_exe"], deck, cwd=hb_dir))
+        return self.page_materials(verify_result=MAT.run_mtest_in(
+            backend, deck, cwd=hb_dir, root=panel.materials_root))
 
     def action_material_snippet(self):
         panel = self.panel
@@ -1745,6 +1825,7 @@ class Handler(BaseHTTPRequestHandler):
         """Load a behaviour library through MGIS and show its interface."""
         panel = self.panel
         c = panel.config
+        backend = _materials_backend(c)
         form = self._form()
         behaviour = (form.get("behaviour") or "").strip()
         library = (form.get("library") or "").strip()
@@ -1752,21 +1833,30 @@ class Handler(BaseHTTPRequestHandler):
             return self.page_materials(
                 error="<b>Behaviour and library are required</b> for "
                       "introspection.")
-        if not library.endswith((".so", ".dll", ".dylib")) \
-                or not Path(library).is_file():
+        # non-docker libraries must be real host files; docker libraries are
+        # paths inside the image (e.g. /opt/materials/lib/libX.so)
+        if not backend.is_docker and (
+                not library.endswith((".so", ".dll", ".dylib"))
+                or not Path(library).is_file()):
             return self.page_materials(
                 error=f"<b>{R.esc(library)}</b> is not an existing shared "
                       "library.")
-        res = MAT.mgis_introspect(c["mgis_python"], library, behaviour)
+        res = MAT.mgis_introspect_in(backend, library, behaviour,
+                                     panel.materials_root)
         res.setdefault("behaviour", behaviour)
         return self.page_materials(introspect_result=res)
 
     def api_materials_env(self):
         c = self.panel.config
-        env = MAT.detect_environment(c["mfront_exe"], c["mgis_python"],
-                                     c["marmot_dir"])
+        backend = _materials_backend(c)
+        env = MAT.detect_environment_in(backend, c["mfront_exe"],
+                                        c["mgis_python"], c["marmot_dir"])
         env["hoek_brown_source"] = str(
             MAT.hoek_brown_present(Path(self.panel.config.home)) or "")
+        lib, available = MAT.hoek_brown_library_in(backend,
+                                                   self.panel.materials_root)
+        env["hoek_brown_library"] = lib
+        env["hoek_brown_available"] = available
         self._send(200, json.dumps(env).encode(), "application/json")
 
     # --------------------------------------------------------------- actions --

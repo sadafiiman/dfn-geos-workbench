@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import time
@@ -368,7 +369,162 @@ def detect_environment(mfront_exe: str = "", mgis_python: str = "",
     return dict(env)
 
 
-# ---------------------------------------------------------------- compilation --
+# ------------------------------------------------------------------ backend --
+# The tools run either on the host (native install, Linux/macOS/WSL) or inside
+# a docker image (`dfn-materials:1.0`, built from docker/materials.Dockerfile).
+# The image route is how Windows works: Docker Desktop with Linux containers,
+# exactly like dfnWorks and GEOS in this repository.
+CONTAINER_WORKDIR = "/work"                  # the panel mounts materials/ here
+CONTAINER_PREFIX = "/opt/materials"          # the toolchain prefix in the image
+CONTAINER_GALLERY_LIB = f"{CONTAINER_PREFIX}/lib"
+MATERIALS_IMAGE_PREFERENCE = ("dfn-materials:1.0", "dfn-materials:latest")
+_MATERIALS_IMAGE_TTL = 20.0
+_materials_cache: dict[str, tuple[float, str]] = {}
+
+
+def docker_available() -> bool:
+    return shutil.which("docker") is not None
+
+
+def detect_materials_image(ttl: float = _MATERIALS_IMAGE_TTL) -> str:
+    """Name of a locally available dfn-materials image ('' when none)."""
+    now = time.monotonic()
+    hit = _materials_cache.get("image")
+    if hit and now - hit[0] < ttl:
+        return hit[1]
+    image = ""
+    if docker_available():
+        try:
+            proc = subprocess.run(
+                ["docker", "image", "ls", "--format",
+                 "{{.Repository}}:{{.Tag}}"],
+                capture_output=True, text=True, timeout=15)
+            tags = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+            for want in MATERIALS_IMAGE_PREFERENCE:
+                if want in tags:
+                    image = want
+                    break
+            else:
+                image = next((t for t in tags
+                              if t.startswith("dfn-materials:")), "")
+        except (OSError, subprocess.SubprocessError):
+            image = ""
+    _materials_cache["image"] = (now, image)
+    return image
+
+
+def invalidate_cache() -> None:
+    """Drop cached probes (image list, container introspection)."""
+    _materials_cache.clear()
+    invalidate_env_cache()
+
+
+class Backend:
+    """Where the material tools run: the host, or a docker image."""
+
+    def __init__(self, kind: str, exe: str = "", image: str = "",
+                 python: str = ""):
+        self.kind = kind            # "native" | "docker"
+        self.exe = exe              # native mfront executable
+        self.image = image          # docker image name
+        self.python = python        # native python with MGIS bindings
+
+    @property
+    def is_docker(self) -> bool:
+        return self.kind == "docker"
+
+    @property
+    def available(self) -> bool:
+        return bool(self.image) if self.is_docker else bool(self.exe)
+
+    def describe(self) -> str:
+        if self.is_docker:
+            return f"docker image {self.image or '(none)'}"
+        return self.exe or "(not found)"
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"Backend({self.kind!r}, exe={self.exe!r}, image={self.image!r})"
+
+
+def resolve_backend(configured: str, image: str = "", mfront_exe: str = "",
+                    mgis_python: str = "") -> Backend:
+    """Resolve the ``auto | native | docker`` setting to a Backend.
+
+    ``auto`` prefers a native install and falls back to a local
+    ``dfn-materials`` image — so one panel build serves Ubuntu (native or
+    image) and Windows (image) without a second setting.
+    """
+    kind = (configured or "auto").strip().lower()
+    native = find_mfront(mfront_exe)
+    if kind == "native":
+        return Backend("native", native, python=mgis_python)
+    local_image = (image or "").strip() or detect_materials_image()
+    if kind == "docker":
+        return Backend("docker", image=local_image, python=mgis_python)
+    if native:
+        return Backend("native", native, python=mgis_python)
+    if local_image:
+        return Backend("docker", image=local_image, python=mgis_python)
+    return Backend("native", native, python=mgis_python)
+
+
+def _rel_to_root(path, root) -> str:
+    """Path of ``path`` relative to ``root`` in POSIX form.
+
+    Works for host paths of the running OS only (both arguments come from the
+    same OS): on Windows CI the same call handles `C:\\...` paths.  Falls back
+    to ``os.path.relpath`` for paths that are not literally under the root
+    (e.g. differing drive letters).
+    """
+    try:
+        rel = Path(path).relative_to(Path(root))
+    except ValueError:
+        rel = Path(os.path.relpath(str(path), str(root)))
+    return rel.as_posix().lstrip("./")
+
+
+def to_container(path, root) -> str:
+    """Container path of a host path under the mounted materials root."""
+    rel = _rel_to_root(path, root)
+    return CONTAINER_WORKDIR if rel in ("", ".") else f"{CONTAINER_WORKDIR}/{rel}"
+
+
+def to_host(container_path: str, root) -> Path:
+    """Host path of a container path under the mounted materials root."""
+    rel = container_path[len(CONTAINER_WORKDIR):].lstrip("/") \
+        if container_path.startswith(CONTAINER_WORKDIR) else container_path
+    return Path(root) / rel
+
+
+def _docker_user_args() -> list[str]:
+    """Run the container as the host user on Unix so outputs stay user-owned."""
+    if getattr(os, "getuid", lambda: 0)() != 0 and hasattr(os, "getgid"):
+        return ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"]
+    return []
+
+
+def docker_argv(backend: Backend, mounts: list[tuple], workdir: str,
+                inner: list[str], tty: bool = False) -> list[str]:
+    """Build a ``docker run`` invocation (mounts are ``(host, container)``)."""
+    argv = ["docker", "run", "--rm"]
+    if tty:
+        argv.append("-it")
+    for host, cpath in mounts:
+        argv += ["-v", f"{host}:{cpath}"]
+    argv += ["-w", workdir]
+    argv += _docker_user_args()
+    argv += [backend.image] + inner
+
+
+    return argv
+
+
+def docker_shell(backend: Backend, mounts: list[tuple], command: str,
+                 workdir: str = CONTAINER_WORKDIR) -> list[str]:
+    """`docker run ... bash -lc <command>` (login shell: profile env applies)."""
+    return docker_argv(backend, mounts, workdir,
+                       ["bash", "-lc", command])
+
 _BEHAVIOUR_RE = re.compile(r"^\s*@Behaviour\s+([A-Za-z_]\w*)\s*;", re.M)
 _DSL_RE = re.compile(r"^\s*@(?:DSL|Model|MaterialProperty|Behaviour)\b", re.M)
 
@@ -667,6 +823,285 @@ def inject_solid_model(deck_text: str, snippet: str) -> str:
 
 
 # --------------------------------------------------------------- hoek brown --
+# ------------------------------------------------------- backend operations --
+# Everything below dispatches on the Backend: native tools run directly, the
+# docker route runs the same commands inside the dfn-materials image with the
+# panel's materials/ directory mounted at /work (host and container see the
+# same files, so compile results are usable by both).
+
+_DOCKER_PROBE = (
+    "mfront --version 2>&1 | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -1 "
+    "| sed 's/^/mfront_version=/' ; "
+    "python3 -c 'import mgis' >/dev/null 2>&1 && echo mgis=present "
+    "|| echo mgis=missing ; "
+    f"test -f {CONTAINER_PREFIX}/hoek_brown/libHoekBrownC2.so "
+    "&& echo hoekbrown=present || echo hoekbrown=missing ; "
+    f"test -d {CONTAINER_PREFIX}/include/Marmot "
+    "&& echo marmot=present || echo marmot=absent"
+)
+
+
+def _expected_mgis(version: str) -> tuple[str, bool | None]:
+    parts = (version or "").split(".")
+    wanted = TFEL_MGIS_PAIRING.get(
+        f"{parts[0]}.{parts[1]}" if len(parts) > 1 else version, "")
+    return wanted, None
+
+
+def detect_environment_in(backend: Backend, mfront_exe: str = "",
+                          mgis_python: str = "", marmot_dir: str = "",
+                          ttl: float = _ENV_TTL) -> dict:
+    """Toolchain snapshot for the active backend (native or docker)."""
+    if not backend.is_docker:
+        env = detect_environment(mfront_exe, mgis_python, marmot_dir, ttl=ttl)
+        env["backend"] = "native"
+        env["image"] = ""
+        return env
+
+    key = "env:" + backend.image
+    now = time.monotonic()
+    hit = _materials_cache.get(key)
+    if hit and now - hit[0] < ttl:
+        return dict(hit[1])
+
+    env = {"mfront_exe": f"docker image {backend.image or '(none)'}",
+           "mfront_version": "", "mtest_exe": "mtest (in the image)",
+           "mgis_version": "", "mgis_python": "", "marmot_dir": "",
+           "expected_mgis": "", "pairing_ok": None,
+           "backend": "docker", "image": backend.image, "hoek_brown": ""}
+    if backend.image:
+        try:
+            proc = subprocess.run(
+                docker_shell(backend, [], _DOCKER_PROBE),
+                capture_output=True, text=True, timeout=180)
+            for line in proc.stdout.splitlines():
+                if "=" not in line:
+                    continue
+                k, _, v = line.strip().partition("=")
+                if k == "mfront_version":
+                    env["mfront_version"] = v
+                elif k == "mgis":
+                    env["mgis_version"] = "present" if v == "present" else ""
+                elif k == "hoekbrown":
+                    env["hoek_brown"] = v
+                elif k == "marmot":
+                    env["marmot_dir"] = "(in the image)" if v == "present" else ""
+        except (OSError, subprocess.SubprocessError) as exc:
+            env["error"] = str(exc)
+    env["expected_mgis"], env["pairing_ok"] = _expected_mgis(
+        env["mfront_version"])
+    _materials_cache[key] = (now, env)
+    return dict(env)
+
+
+def mfront_version_in(backend: Backend) -> str:
+    if not backend.is_docker:
+        return mfront_version(backend.exe)
+    if not backend.image:
+        return ""
+    try:
+        proc = subprocess.run(["docker", "run", "--rm", backend.image,
+                               "mfront", "--version"],
+                              capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    m = re.search(r"(\d+\.\d+\.\d+)", proc.stdout + proc.stderr)
+    return m.group(1) if m else ""
+
+
+def compile_behaviour_in(backend: Backend, source, out_dir, root,
+                         timeout: float = 1800.0) -> dict:
+    """Compile a .mfront source with the active backend.
+
+    Docker mode mounts ``root`` (the materials directory) at /work, so the
+    produced library appears on the host under ``out_dir`` — the same
+    ``find_libraries`` result as the native route, plus
+    ``container_library`` for later in-container introspection.
+    """
+    if not backend.is_docker:
+        return compile_behaviour(backend.exe, source, out_dir, timeout=timeout)
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    result = {"ok": False, "log": "", "behaviour": "",
+              "libraries": [], "container_library": ""}
+    try:
+        result["behaviour"] = behaviour_name(
+            Path(source).read_text(errors="replace"))
+    except (OSError, ValueError) as exc:
+        result["log"] = str(exc)
+        return result
+    if not backend.image:
+        result["log"] = ("no dfn-materials image found — build it with "
+                         "docker build -f docker/materials.Dockerfile "
+                         "-t dfn-materials:1.0 .")
+        return result
+    csrc = to_container(source, root)
+    argv = docker_shell(backend, [(str(root), CONTAINER_WORKDIR)],
+                        f"mfront --obuild --interface=generic {shlex.quote(csrc)}",
+                        workdir=to_container(out_dir, root))
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True,
+                              timeout=timeout)
+        result["log"] = (proc.stdout + proc.stderr)[-200000:]
+        result["ok"] = proc.returncode == 0
+    except (OSError, subprocess.SubprocessError) as exc:
+        result["log"] = f"failed to run docker: {exc}"
+        return result
+    if result["ok"]:
+        result["libraries"] = find_libraries(out_dir, result["behaviour"])
+        result["ok"] = bool(result["libraries"])
+        if result["libraries"]:
+            result["container_library"] = to_container(result["libraries"][0],
+                                                       root)
+        else:
+            result["log"] += ("\n(panel) mfront reported success but no "
+                              f"shared library appeared in {out_dir}")
+    return result
+
+
+def run_mtest_in(backend: Backend, deck, cwd=None, root=None,
+                 timeout: float = 600.0) -> dict:
+    """Run an MTest deck with the active backend (deck paths stay portable)."""
+    deck = Path(deck)
+    cwd = Path(cwd) if cwd else deck.parent
+    if not backend.is_docker:
+        return run_mtest(find_mtest(backend.exe), deck, cwd=cwd,
+                         timeout=timeout)
+
+    if not root:
+        return {"ok": False, "cmd": "mtest (docker)",
+                "log": "internal error: docker mtest needs the materials root"}
+    argv = docker_shell(backend, [(str(root), CONTAINER_WORKDIR)],
+                        f"mtest {shlex.quote(deck.name)}",
+                        workdir=to_container(cwd, root))
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True,
+                              timeout=timeout)
+        ok = proc.returncode == 0
+        log = proc.stdout + proc.stderr
+    except (OSError, subprocess.SubprocessError) as exc:
+        ok, log = False, f"failed to run docker: {exc}"
+    return {"ok": ok, "cmd": " ".join(argv), "log": log[-200000:]}
+
+
+def to_container_library(library: str, root) -> str:
+    """Container path of a behaviour library for docker-mode operations.
+
+    A host path under the mounted materials root is translated; a path that
+    already lives inside the image (``/work/...``, ``/opt/materials/...``) is
+    returned unchanged.
+    """
+    if library.startswith(CONTAINER_WORKDIR + "/") \
+            or library.startswith(CONTAINER_PREFIX + "/"):
+        return library
+    try:
+        Path(library).resolve().relative_to(Path(root).resolve())
+    except ValueError:
+        return library
+    return to_container(library, root)
+
+
+def _mgis_probe_file(root) -> Path:
+    """Write the MGIS probe script into the mounted materials dir."""
+    probe = Path(root) / "mgis_probe.py"
+    if not probe.is_file():
+        probe.write_text(
+            "#!/usr/bin/env python3\n"
+            '"""MGIS interface probe (written by the dfn-GEOS panel)."""\n'
+            + _MGIS_PROBE, encoding="utf-8")
+    return probe
+
+
+def mgis_introspect_in(backend: Backend, library: str, behaviour: str,
+                       root=None) -> dict:
+    """Load a behaviour library through MGIS (native or in the image)."""
+    if not backend.is_docker:
+        return mgis_introspect(backend.python, library, behaviour)
+    if not root:
+        return {"error": "internal error: docker introspection needs the "
+                         "materials root"}
+    probe = _mgis_probe_file(root)
+    cprobe = to_container(probe, root)
+    clib = to_container_library(library, root)
+    argv = docker_shell(backend, [(str(root), CONTAINER_WORKDIR)],
+                        " ".join(["python3", shlex.quote(cprobe),
+                                  shlex.quote(clib), shlex.quote(behaviour)]))
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True,
+                              timeout=180)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"error": f"failed to run docker: {exc}"}
+    try:
+        data = json.loads(proc.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"error": (proc.stderr or proc.stdout or "no output")[-2000:]}
+    return data
+
+
+def list_prefix_libraries_in(backend: Backend, limit: int = 300,
+                             ttl: float = _MATERIALS_IMAGE_TTL) -> list:
+    """Behaviour libraries available to the active backend.
+
+    Native: scanned from the install prefixes (host paths).
+    Docker: listed from the image's prefix (container paths — introspection
+    then runs inside the same image).
+    """
+    if not backend.is_docker:
+        return list_prefix_libraries(limit)
+
+    key = "libs:" + backend.image
+    now = time.monotonic()
+    hit = _materials_cache.get(key)
+    if hit and now - hit[0] < ttl:
+        return json.loads(hit[1])[:limit]
+    libs: dict[str, str] = {}
+    if backend.image:
+        try:
+            proc = subprocess.run(
+                docker_shell(backend, [],
+                             f"ls -1 {CONTAINER_GALLERY_LIB}/lib*.so "
+                             "2>/dev/null || true"),
+                capture_output=True, text=True, timeout=180)
+            for line in proc.stdout.splitlines():
+                p = line.strip()
+                if not p or not p.startswith(CONTAINER_GALLERY_LIB):
+                    continue
+                stem = Path(p).stem
+                if any(stem.startswith(x) for x in _NON_BEHAVIOUR):
+                    continue
+                name = stem[3:] if stem.lower().startswith("lib") else stem
+                libs.setdefault(name, p)
+        except (OSError, subprocess.SubprocessError):
+            libs = {}
+    _materials_cache[key] = (now, json.dumps(sorted(libs.items())))
+    return sorted(libs.items())[:limit]
+
+
+def hoek_brown_library_in(backend: Backend, root) -> tuple[str, bool]:
+    """Library path for the Hoek–Brown verification deck, and whether it exists.
+
+    Native: a library under the materials directory. Docker: anything the
+    panel compiled under /work, else the copy baked into the image (the
+    image's build-time smoke test guarantees its presence).
+    """
+    if not backend.is_docker:
+        lib = find_behaviour_library(
+            [Path(root) / "hoek_brown",
+             Path(root) / "compiled" / HOEK_BROWN["behaviour"]],
+            HOEK_BROWN["behaviour"])
+        return lib, bool(lib)
+
+    work_candidates = [
+        f"{CONTAINER_WORKDIR}/hoek_brown/libHoekBrownC2.so",
+        f"{CONTAINER_WORKDIR}/compiled/HoekBrownC2/src/libBehaviour.so",
+    ]
+    for cand in work_candidates:
+        if to_host(cand, root).is_file():
+            return cand, True
+    return f"{CONTAINER_PREFIX}/hoek_brown/libHoekBrownC2.so", bool(backend.image)
+
+
 def hoek_brown_source_dir(home: Path) -> Path:
     return materials_root(home) / "hoek_brown"
 

@@ -8,6 +8,8 @@
     "dfnworks_backend": "auto",
     "geos_backend": "native",
     "geos_docker_image": "",
+    "materials_backend": "auto",
+    "materials_docker_image": "",
     "mfront_exe": "",
     "mgis_python": "",
     "marmot_dir": "",

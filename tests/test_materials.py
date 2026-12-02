@@ -12,6 +12,7 @@ Run from the workbench root:  python3 tests/test_materials.py
 """
 import os
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -483,6 +484,201 @@ class HoekBrownTests(unittest.TestCase):
             src.write_text(_HB_SOURCE)
             self.assertEqual(MAT.hoek_brown_present(home), src)
             self.assertEqual(MAT.materials_root(home), home / "materials")
+
+
+class BackendResolutionTests(unittest.TestCase):
+    """auto | native | docker resolution (the Windows route is docker)."""
+
+    def _patch(self, mfront, image):
+        return (mock.patch.object(MAT, "find_mfront", lambda exe="": mfront),
+                mock.patch.object(MAT, "detect_materials_image",
+                                  lambda **kw: image))
+
+    def test_auto_prefers_native_when_installed(self):
+        p1, p2 = self._patch("/usr/local/bin/mfront", "dfn-materials:1.0")
+        with p1, p2:
+            b = MAT.resolve_backend("auto")
+        self.assertEqual(b.kind, "native")
+        self.assertTrue(b.available)
+
+    def test_auto_falls_back_to_the_image(self):
+        p1, p2 = self._patch("", "dfn-materials:1.0")
+        with p1, p2:
+            b = MAT.resolve_backend("auto")
+        self.assertEqual((b.kind, b.image), ("docker", "dfn-materials:1.0"))
+        self.assertTrue(b.available)
+        self.assertIn("dfn-materials:1.0", b.describe())
+
+    def test_auto_with_nothing_installed(self):
+        p1, p2 = self._patch("", "")
+        with p1, p2:
+            b = MAT.resolve_backend("auto")
+        self.assertEqual(b.kind, "native")
+        self.assertFalse(b.available)
+
+    def test_explicit_setting_wins(self):
+        p1, p2 = self._patch("/usr/local/bin/mfront", "")
+        with p1, p2:
+            b = MAT.resolve_backend("docker", image="dfn-materials:1.0")
+        self.assertEqual((b.kind, b.image), ("docker", "dfn-materials:1.0"))
+
+
+class ContainerPathTests(unittest.TestCase):
+    """host <-> container path mapping (works with Windows paths too)."""
+
+    def test_roundtrip_under_the_mount(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "sources" / "M.mfront"
+            src.parent.mkdir(parents=True)
+            src.write_text("x")
+            self.assertEqual(MAT.to_container(src, root), "/work/sources/M.mfront")
+            self.assertEqual(MAT.to_host("/work/sources/M.mfront", root), src)
+            self.assertEqual(MAT.to_container(root, root), "/work")
+
+    def test_docker_shell_shape(self):
+        b = MAT.Backend("docker", image="dfn-materials:1.0")
+        argv = MAT.docker_shell(b, [("/host/materials", "/work")],
+                                "mfront --version", workdir="/work")
+        self.assertEqual(argv[:3], ["docker", "run", "--rm"])
+        self.assertIn("/host/materials:/work", argv)
+        self.assertIn("dfn-materials:1.0", argv)
+        self.assertEqual(argv[-3:], ["bash", "-lc", "mfront --version"])
+        self.assertEqual(argv[argv.index("-w") + 1], "/work")
+
+    def test_user_flag_on_unix(self):
+        b = MAT.Backend("docker", image="img")
+        argv = MAT.docker_argv(b, [], "/work", ["mfront"])
+        if os.name != "nt" and getattr(os, "getuid", lambda: 0)() != 0:
+            self.assertIn("--user", argv)
+            self.assertEqual(argv[argv.index("-e") + 1], "HOME=/tmp")
+
+
+class DockerOperationTests(unittest.TestCase):
+    """The docker route must build the same commands the docs describe."""
+
+    @staticmethod
+    def _fake_run(calls, stdout="", returncode=0):
+        def run(argv, **kwargs):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, returncode, stdout, "")
+        return run
+
+    def test_compile_in_docker_mounts_root_and_maps_library(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "sources" / "HoekBrownC2.mfront"
+            src.parent.mkdir(parents=True)
+            src.write_text(_HB_SOURCE)
+            out = root / "compiled" / "HoekBrownC2"
+            (out / "src").mkdir(parents=True)
+            (out / "src" / "libBehaviour.so").write_text("x")
+            calls = []
+            b = MAT.Backend("docker", image="dfn-materials:1.0")
+            with mock.patch("panel.materials.subprocess.run",
+                            self._fake_run(calls)):
+                res = MAT.compile_behaviour_in(b, src, out, root)
+            self.assertTrue(res["ok"], res["log"])
+            argv = calls[0]
+            self.assertIn(f"{root}:/work", argv)
+            self.assertEqual(argv[argv.index("-w") + 1],
+                             "/work/compiled/HoekBrownC2")
+            self.assertIn("/work/sources/HoekBrownC2.mfront", argv[-1])
+            self.assertEqual(res["container_library"],
+                             "/work/compiled/HoekBrownC2/src/libBehaviour.so")
+
+    def test_compile_in_docker_without_image_fails_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "sources" / "HoekBrownC2.mfront"
+            src.parent.mkdir(parents=True)
+            src.write_text(_HB_SOURCE)
+            b = MAT.Backend("docker", image="")
+            res = MAT.compile_behaviour_in(b, src, root / "out", root)
+            self.assertFalse(res["ok"])
+            self.assertIn("docker/materials.Dockerfile", res["log"])
+
+    def test_run_mtest_in_docker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            hb = root / "hoek_brown"
+            hb.mkdir(parents=True)
+            deck = hb / "verify_hydrostatic.mtest"
+            deck.write_text("x")
+            calls = []
+            b = MAT.Backend("docker", image="dfn-materials:1.0")
+            with mock.patch("panel.materials.subprocess.run",
+                            self._fake_run(calls, stdout="SUCCESS")):
+                res = MAT.run_mtest_in(b, deck, cwd=hb, root=root)
+            self.assertTrue(res["ok"])
+            argv = calls[0]
+            self.assertEqual(argv[argv.index("-w") + 1], "/work/hoek_brown")
+            self.assertIn("mtest verify_hydrostatic.mtest", argv[-1])
+
+    def test_introspect_in_docker_uses_container_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lib = root / "compiled" / "B" / "src" / "libBehaviour.so"
+            lib.parent.mkdir(parents=True)
+            lib.write_text("x")
+            calls = []
+            payload = '{"behaviour": "B", "gradients": ["Strain"]}'
+            b = MAT.Backend("docker", image="dfn-materials:1.0")
+            with mock.patch("panel.materials.subprocess.run",
+                            self._fake_run(calls, stdout=payload)):
+                res = MAT.mgis_introspect_in(b, str(lib), "B", root)
+            self.assertEqual(res["gradients"], ["Strain"])
+            self.assertTrue((root / "mgis_probe.py").is_file())
+            joined = " ".join(calls[0])
+            self.assertIn("mgis_probe.py", joined)
+            self.assertIn("/work/compiled/B/src/libBehaviour.so", joined)
+
+    def test_list_prefix_libraries_in_docker_filters_support_libs(self):
+        out = ("/opt/materials/lib/libTFELMath.so\n"
+               "/opt/materials/lib/libPlasticityBehaviours-generic.so\n")
+        b = MAT.Backend("docker", image="dfn-materials:1.0")
+        MAT.invalidate_cache()
+        with mock.patch("panel.materials.subprocess.run",
+                        self._fake_run([], stdout=out)):
+            found = dict(MAT.list_prefix_libraries_in(b))
+        self.assertIn("PlasticityBehaviours-generic", found)
+        self.assertNotIn("TFELMath", found)
+        self.assertTrue(found["PlasticityBehaviours-generic"].startswith(
+            "/opt/materials/lib/"))
+
+    def test_hoek_brown_library_in_prefers_work_then_image(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            b = MAT.Backend("docker", image="dfn-materials:1.0")
+            lib, ok = MAT.hoek_brown_library_in(b, root)
+            self.assertEqual(lib, "/opt/materials/hoek_brown/libHoekBrownC2.so")
+            self.assertTrue(ok)
+            hb = root / "hoek_brown"
+            hb.mkdir(parents=True)
+            (hb / "libHoekBrownC2.so").write_text("x")
+            lib2, ok2 = MAT.hoek_brown_library_in(b, root)
+            self.assertEqual(lib2, "/work/hoek_brown/libHoekBrownC2.so")
+            self.assertTrue(ok2)
+        # no image and nothing compiled anywhere -> not available
+        with tempfile.TemporaryDirectory() as tmp:
+            lib3, ok3 = MAT.hoek_brown_library_in(
+                MAT.Backend("docker", image=""), Path(tmp))
+            self.assertFalse(ok3)
+
+    def test_detect_environment_in_docker_parses_probe(self):
+        out = ("mfront_version=5.1.0\nmgis=present\n"
+               "hoekbrown=present\nmarmot=present\n")
+        b = MAT.Backend("docker", image="dfn-materials:1.0")
+        MAT.invalidate_cache()
+        with mock.patch("panel.materials.subprocess.run",
+                        self._fake_run([], stdout=out)):
+            env = MAT.detect_environment_in(b, ttl=0)
+        self.assertEqual(env["backend"], "docker")
+        self.assertEqual(env["mfront_version"], "5.1.0")
+        self.assertEqual(env["mgis_version"], "present")
+        self.assertEqual(env["expected_mgis"], "3.1")
+        self.assertTrue(env["marmot_dir"])
+        self.assertIn("dfn-materials:1.0", env["mfront_exe"])
 
 
 class ToolchainIntegrationTests(unittest.TestCase):
