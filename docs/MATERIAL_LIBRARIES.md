@@ -75,8 +75,11 @@ What the script does:
 1. checks `cmake ≥ 3.20`, `g++` (C++20 — TFEL 5.x needs gcc ≥ 11), `git`,
    `python3`, and (with `--apt`) installs `python3-numpy python3-pybind11
    pybind11-dev` via sudo;
-2. clones and builds **TFEL-5.1.0** → install prefix, version-suffixed
-   binaries (`mfront-5.1.0`) so several versions can coexist;
+2. clones and builds **TFEL-5.1.0** → install prefix with the **canonical
+   (unversioned) layout** (`mfront`, `include/`, `share/tfel/cmake`) —
+   deliberately *without* `TFEL_APPEND_VERSION`, because MGIS and
+   MFrontGallery locate TFEL through those unversioned names/directories
+   (see `docs/STAGE1_VERIFICATION.md` §3, gotcha 1);
 3. clones and builds **MGIS 3.1** with python bindings (pybind11 + numpy);
 4. clones and builds **MFrontGallery** for the *generic* interface
    (`-Denable-generic-behaviours=ON`) — the ready-made behaviour
@@ -97,10 +100,9 @@ Manual equivalent (the same steps by hand):
 sudo apt install cmake g++ gfortran python3 python3-numpy pybind11-dev
 git clone --depth 1 --branch TFEL-5.1.0  https://github.com/thelfer/tfel.git
 cmake -S tfel -B tfel-build -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_INSTALL_PREFIX=~/.local -DTFEL_APPEND_VERSION=ON
+      -DCMAKE_INSTALL_PREFIX=~/.local -DTFEL_APPEND_VERSION=OFF
 cmake --build tfel-build -j$(nproc) && cmake --install tfel-build
-# TFEL_APPEND_VERSION puts the env script in a versioned dir:
-. ~/.local/share/tfel*/env/env.sh         # PATH/LD_LIBRARY_PATH/PYTHONPATH
+. ~/.local/share/tfel/env/env.sh          # PATH/LD_LIBRARY_PATH/PYTHONPATH
 # TFEL libraries have no RPATH, so LD_LIBRARY_PATH must contain the prefix:
 export LD_LIBRARY_PATH=~/.local/lib:$LD_LIBRARY_PATH
 

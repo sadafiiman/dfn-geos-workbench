@@ -91,13 +91,20 @@ Build-time notes measured/collected:
 * TFEL builds in ≈ 15–45 min at `-j4…-j8` (template-heavy C++20; expect a
   few GB in the build tree; ≥ 8 GB RAM recommended).
 * MGIS is comparatively small (< 5 min).
-* The TFEL install is relocatable: `source <prefix>/share/tfel*/env/env.sh`
-  sets `PATH`, `LD_LIBRARY_PATH`, `PYTHONPATH`; with
-  `-DTFEL_APPEND_VERSION=ON` several versions coexist
-  (`mfront-5.1.0`, `mtest-5.1.0`). TFEL libraries are installed **without**
-  an RPATH, so `LD_LIBRARY_PATH` must include `<prefix>/lib` — the panel
-  injects this for its own subprocesses (`panel/materials.py::_tfel_env`),
-  so no shell setup is needed for the workbench itself.
+* The TFEL install is relocatable: `source <prefix>/share/tfel/env/env.sh`
+  sets `PATH`, `LD_LIBRARY_PATH`, `PYTHONPATH`. TFEL libraries are
+  installed **without** an RPATH, so `LD_LIBRARY_PATH` must include
+  `<prefix>/lib` — the panel injects this for its own subprocesses
+  (`panel/materials.py::_tfel_env`), so no shell setup is needed for the
+  workbench itself.
+* Build TFEL with **`-DTFEL_APPEND_VERSION=OFF`** (default canonical
+  layout). The version-suffixed layout (`=ON`) is what TFEL's own quick
+  install suggests, but MGIS' `FindTFEL` and MFrontGallery look for the
+  unversioned tools and directories, producing a chain of confusing
+  failures (`find_program` misses → `find_package(TFELTests)` fails →
+  missing `MFront/MFrontDatabase.hxx` → missing
+  `TFEL/Math/General/BasicOperations.hxx`). Recorded in
+  `docs/STAGE1_VERIFICATION.md` §3.
 * **Version pairing is strict** — MGIS 3.1 ↔ TFEL 5.1, MGIS 3.2 ↔ TFEL 5.2
   (full table in `docs/MATERIAL_LIBRARIES.md` §3). The setup script pins a
   confirmed pair (`TFEL-5.1.0` + `MGIS-3.1`) and the panel warns on

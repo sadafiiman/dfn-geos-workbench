@@ -70,15 +70,15 @@ git clone --depth 1 --branch TFEL-5.1.0 https://github.com/thelfer/tfel.git
 cmake -S tfel -B tfel-build \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/.local" \
-  -DTFEL_APPEND_VERSION=ON \
+  -DTFEL_APPEND_VERSION=OFF \
   -Denable-python-bindings=OFF -Denable-aster=OFF -Denable-castem=OFF \
   -Denable-cyrano=OFF -Denable-zmat=OFF -Denable-fortran=OFF
 cmake --build tfel-build --parallel 3      # ~8k files; keep the -j modest
 cmake --install tfel-build
 ```
 
-Notes: `-DTFEL_APPEND_VERSION=ON` gives versioned binaries
-(`mfront-5.1.0`, coexists with other versions).
+Notes: **keep `-DTFEL_APPEND_VERSION=OFF`** — MGIS and MFrontGallery
+expect the unversioned names and directories (gotcha 1 below).
 `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` is needed for CMake ≥ 4 (harmless on
 3.x). The *interfaces* are disabled on purpose — the `generic` interface
 MGIS needs is always built; Cast3M/Aster/Cyrano/ZeMaT are not.
@@ -86,15 +86,27 @@ MGIS needs is always built; Cast3M/Aster/Cyrano/ZeMaT are not.
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
 export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
-source "$HOME/.local/share/tfel"*/env/env.sh    # versioned dir (TFEL_APPEND_VERSION)
-mfront --version
+source "$HOME/.local/share/tfel/env/env.sh"
+mfront --version          # → "tfel / Version : 5.1.0"
 ```
 
 ### Gotchas actually hit during the recorded run (all handled by the script)
 
-1. **Versioned env script.** With `TFEL_APPEND_VERSION=ON` the script is
-   `share/tfel-5.1.0/env/env.sh`, **not** `share/tfel/env/env.sh` — the
-   script globs `share/tfel*/env/env.sh`.
+1. **TFEL layout vs MGIS/MFrontGallery — build with
+   `-DTFEL_APPEND_VERSION=OFF`.** MGIS' `FindTFEL` and MFrontGallery
+   assume the canonical layout: unversioned tool names (`mfront`,
+   `tfel-config`, `mfront-query`), headers in `include/`, libraries
+   `libTFEL*.so` and cmake configs in `share/tfel/cmake/`. A
+   version-suffixed install (`TFEL_APPEND_VERSION=ON`, which TFEL's own
+   "quick Ubuntu install" suggests) broke the MGIS configure/build three
+   times in a row: `find_program` did not see the tools →
+   `find_package(TFELTests)` "not found" → `fatal error:
+   MFront/MFrontDatabase.hxx: No such file` → `fatal error:
+   TFEL/Math/General/BasicOperations.hxx: No such file` (even though
+   `libTFELTests.so` and `TFELTestsConfig.cmake` *are* installed). The
+   script therefore builds the **canonical** layout — one TFEL version per
+   prefix; `panel/materials.py` still recognises version-suffixed installs
+   for users who need several side by side.
 2. **No RPATH in the TFEL libraries.** Without
    `LD_LIBRARY_PATH=<prefix>/lib`, `mfront` exits with
    `libTFELMFront-5.1.0.so: cannot open shared object file`. The script
@@ -110,14 +122,12 @@ mfront --version
    TBB absent, configure with `-Denable-parallel-stl-algorithms=OFF`; the
    script detects `libtbb` and sets the flag automatically (`--apt`
    installs `libtbb-dev` so the feature stays on).
-5. **MGIS' `FindTFEL` assumes the non-versioned cmake directory.**
-   `env.sh` exports `TFELHOME`, which makes MGIS derive
-   `TFEL_DIR=<prefix>/share/tfel/cmake`; with `TFEL_APPEND_VERSION=ON` the
-   configs are in `share/tfel-5.1.0/cmake`, so
-   `find_package(TFELTests)` fails (the library and its config *are*
-   installed — TFEL ships `libTFELTests` even without its test suite).
-   Passing `-DTFEL_DIR=<prefix>/share/tfel-5.1.0/cmake` to the MGIS (and
-   MFrontGallery) configure fixes it; the script derives that path.
+5. **`TFELHOME` in the environment changes how MGIS resolves TFEL.** If
+   the variable is exported (as `env.sh` does), MGIS skips its own
+   `tfel-config --include-path` / `TFEL_DIR` derivation and jumps straight
+   to `find_package`; the script configures MGIS and MFrontGallery with
+   `env -u TFELHOME` so the tools on `PATH` are queried instead. This is
+   what makes the canonical layout resolve cleanly.
 
 ### 3.3 MGIS 3.1 (python bindings)
 

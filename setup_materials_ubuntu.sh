@@ -140,7 +140,7 @@ cmake -S "${TFEL_SRC}" -B "${TFEL_BUILD}" \
   ${POLICY} \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-  -DTFEL_APPEND_VERSION=ON \
+  -DTFEL_APPEND_VERSION=OFF \
   -Denable-python-bindings=OFF \
   -Denable-aster=OFF -Denable-castem=OFF -Denable-cyrano=OFF \
   -Denable-zmat=OFF -Denable-fortran=OFF
@@ -149,7 +149,8 @@ cmake --install "${TFEL_BUILD}"
 export PATH="${PREFIX}/bin:${PATH}"
 # TFEL libraries carry no RPATH — LD_LIBRARY_PATH must point at the prefix.
 export LD_LIBRARY_PATH="${PREFIX}/lib:${PREFIX}/lib64:${LD_LIBRARY_PATH:-}"
-# With TFEL_APPEND_VERSION=ON the env script lives in share/tfel-<ver>/env/.
+# Canonical location is share/tfel/env/env.sh; the glob also covers
+# version-suffixed installs (share/tfel-<ver>/env/env.sh).
 TFEL_ENVSH="$(ls "${PREFIX}"/share/tfel*/env/env.sh 2>/dev/null | head -1 || true)"
 if [ -n "${TFEL_ENVSH}" ]; then
   # env.sh refers to unset variables (PYTHONPATH) — relax `set -u` while
@@ -164,28 +165,11 @@ MFRONT="$(command -v mfront || ls "${PREFIX}"/bin/mfront-* 2>/dev/null | head -1
 MTEST="$(command -v mtest || ls "${PREFIX}"/bin/mtest-* 2>/dev/null | head -1 || true)"
 TFEL_VER="$("${MFRONT}" --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
 record "TFEL:      ${MFRONT} — version ${TFEL_VER:-unknown}"
-# With TFEL_APPEND_VERSION=ON only versioned executables exist
-# (mfront-5.1.0, tfel-config-5.1.0, ...).  MGIS and MFrontGallery look for
-# the *unversioned* names on PATH (find_program(mfront tfel-config ...)),
-# so provide plain-name compatibility symlinks in the prefix, plus the
-# unversioned share/tfel directory some build files assume.
-for tool in mfront mtest tfel-config tfel-check mfront-query mfront-doc \
-            mfm mfm-test-generator; do
-  if [ ! -e "${PREFIX}/bin/${tool}" ]; then
-    target="$(ls "${PREFIX}/bin/${tool}"-* 2>/dev/null | head -1 || true)"
-    [ -n "${target}" ] && ln -sf "$(basename "${target}")" "${PREFIX}/bin/${tool}"
-  fi
-done
-if [ ! -e "${PREFIX}/share/tfel" ]; then
-  tfeldir="$(ls -d "${PREFIX}"/share/tfel-* 2>/dev/null | head -1 || true)"
-  [ -n "${tfeldir}" ] && ln -sfn "$(basename "${tfeldir}")" "${PREFIX}/share/tfel"
-fi
-record "TFEL:      compatibility symlinks created (mfront, tfel-config, mtest, ...)"
-# MGIS' FindTFEL assumes the non-versioned share/tfel/cmake directory; with
-# TFEL_APPEND_VERSION the configs live in share/tfel-<ver>/cmake, so point it
-# there explicitly (otherwise find_package(TFELTests) fails).
-TFEL_CMAKE_DIR="$(ls -d "${PREFIX}"/share/tfel*/cmake 2>/dev/null | head -1 || true)"
-[ -n "${TFEL_CMAKE_DIR}" ] || warn "TFEL cmake config directory not found"
+# Note: TFEL is built with -DTFEL_APPEND_VERSION=OFF (the canonical layout:
+# plain `mfront`/`tfel-config` names, headers in include/, cmake configs in
+# share/tfel/cmake/).  MGIS and MFrontGallery locate TFEL through
+# find_program + those unversioned paths; a version-suffixed install makes
+# both fail (see docs/STAGE1_VERIFICATION.md §3, gotcha 5).
 
 # ----------------------------------------------------------------- step 2 --
 say "Step 2 — MGIS (${MGIS_TAG})"
@@ -202,15 +186,13 @@ else
   warn "TBB not found — configuring MGIS with -Denable-parallel-stl-algorithms=OFF"
 fi
 MGIS_BUILD="${WORK}/mgis-build"
-# TFELHOME in the environment makes MGIS skip `tfel-config --include-path`;
-# with TFEL_APPEND_VERSION that drops the versioned include directory
-# (MFront/MFrontDatabase.hxx). Unset it for configure; PATH + TFEL_DIR
-# carry the information instead.
+# TFELHOME in the environment makes MGIS skip `tfel-config --include-path`
+# and its own TFEL_DIR derivation; unset it for configure so the tools on
+# PATH are queried (the canonical layout then resolves everything).
 env -u TFELHOME cmake -S "${MGIS_SRC}" -B "${MGIS_BUILD}" \
   ${POLICY} \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-  -DTFEL_DIR="${TFEL_CMAKE_DIR}" \
   -Denable-python-bindings=${PYBINDINGS} \
   -Denable-c-bindings=OFF \
   -Denable-parallel-stl-algorithms=${PSTM} \
@@ -239,7 +221,7 @@ if [ "${WITH_GALLERY}" = "1" ]; then
     ${POLICY} \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-    -DTFEL_DIR="${TFEL_CMAKE_DIR}" \
+    -DTFEL_APPEND_VERSION=OFF \
     -Denable-generic-behaviours=ON \
     -Denable-generic-material-properties=ON \
     -Denable-website=OFF
