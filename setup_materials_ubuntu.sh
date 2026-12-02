@@ -339,9 +339,14 @@ if [ "${WITH_MARMOT}" = "1" ]; then
   [ -d "${MARMOT_SRC}" ] || git clone --depth 1 \
       https://github.com/MAteRialMOdelingToolbox/Marmot.git "${MARMOT_SRC}"
   if [ -f "${EIGEN_SRC}/CMakeLists.txt" ]; then
+    # Eigen is header-only for our use; skip its test/benchmark/BLAS/LAPACK
+    # targets (their install rules otherwise fail for libs never built)
     cmake -S "${EIGEN_SRC}" -B "${WORK}/eigen-build" ${POLICY} \
       -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-      -DBUILD_TESTING=OFF && cmake --install "${WORK}/eigen-build"
+      -DBUILD_TESTING=OFF -DEIGEN_BUILD_TESTING=OFF \
+      -DEIGEN_BUILD_BLAS=OFF -DEIGEN_BUILD_LAPACK=OFF \
+      -DEIGEN_BUILD_DOC=OFF \
+      && cmake --install "${WORK}/eigen-build"
     cmake -S "${FAST_SRC}" -B "${WORK}/fastor-build" ${POLICY} \
       -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
       && cmake --install "${WORK}/fastor-build"
