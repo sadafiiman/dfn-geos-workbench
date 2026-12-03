@@ -171,10 +171,10 @@ index d78d7bb1bf..ea6359cff5 100644
                                   DuvautLionsSolid< DruckerPrager >,
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
 new file mode 100644
-index 0000000000..82677ad90d
+index 0000000000..74a18c6052
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
-@@ -0,0 +1,578 @@
+@@ -0,0 +1,629 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -275,6 +275,8 @@ index 0000000000..82677ad90d
 +  integer const elasticStrainOffset,
 +  real64 const temperature,
 +  integer const maxSubSteps,
++  real64 const bulkModulus,
++  real64 const shearModulus,
 +  arrayView3d< real64 > const & stateOld,
 +  arrayView3d< real64 > const & stateNew,
 +  arrayView1d< real64 const > const & thermalExpansionCoefficient,
@@ -289,6 +291,8 @@ index 0000000000..82677ad90d
 +  m_elasticStrainOffset( elasticStrainOffset ),
 +  m_temperature( temperature ),
 +  m_maxSubSteps( maxSubSteps ),
++  m_bulkModulus( bulkModulus ),
++  m_shearModulus( shearModulus ),
 +  m_stateOld( stateOld ),
 +  m_stateNew( stateNew )
 +{}
@@ -523,6 +527,21 @@ index 0000000000..82677ad90d
 +}
 +
 +
++void MFrontSolidModelUpdates::getElasticStrainInc( localIndex const k,
++                                                    localIndex const q,
++                                                    real64 ( & elasticStrainInc )[6] ) const
++{
++  GEOS_ERROR_IF( m_elasticStrainOffset < 0,
++                 GEOS_FMT( "MFront behaviour '{}' has no 'ElasticStrain' "
++                           "internal state variable", m_behaviour->behaviour ) );
++  for( integer i = 0; i < 6; ++i )
++  {
++    elasticStrainInc[i] = m_stateNew[k][q][m_elasticStrainOffset + i]
++                          - m_stateOld[k][q][m_elasticStrainOffset + i];
++  }
++}
++
++
 +void MFrontSolidModelUpdates::saveConvergedState( localIndex const k,
 +                                                  localIndex const q ) const
 +{
@@ -579,6 +598,16 @@ index 0000000000..82677ad90d
 +void MFrontSolidModel::postInputInitialization()
 +{
 +  SolidBase::postInputInitialization();
++  initializeBehaviour();
++}
++
++
++void MFrontSolidModel::initializeBehaviour()
++{
++  if( m_behaviourLoaded )
++  {
++    return;
++  }
 +
 +  // 1. load the behaviour from the library --------------------------------
 +  try
@@ -703,15 +732,35 @@ index 0000000000..82677ad90d
 +                             "scalars, hypothesis 3D)",
 +                             getName(), m_behaviourName, m_library,
 +                             m_materialProperties.size(), m_stateSize ) );
++
++  m_behaviourLoaded = true;
 +}
 +
 +
 +void MFrontSolidModel::allocateConstitutiveData( Group & parent,
 +                                                 localIndex const numPts )
 +{
++  // Clones created by deliverClone() (one per element sub-region) never go
++  // through postInputInitialization(), so load the behaviour here for them.
++  initializeBehaviour();
++
 +  m_stateNew.resize( 0, numPts, m_stateSize );
 +  m_stateOld.resize( 0, numPts, m_stateSize );
 +  SolidBase::allocateConstitutiveData( parent, numPts );
++
++  // The elastic bulk/shear moduli reported to the solid-mechanics kernels (used
++  // as the stabilization scaling) come from the behaviour's elastic operator.
++  // The adapter has a single material set, so the operator is element
++  // independent; getElasticStiffness needs the (zero) allocated state and is
++  // therefore called after allocation.
++  if( numPts > 0 )
++  {
++    real64 stiffness[6][6];
++    KernelWrapper const updates = createKernelUpdates();
++    updates.getElasticStiffness( 0, 0, stiffness );
++    m_bulkModulus  = ( stiffness[0][0] + stiffness[0][1] + stiffness[0][2] ) / 3.0;
++    m_shearModulus = 0.5 * ( stiffness[0][0] - stiffness[0][1] );
++  }
 +}
 +
 +
@@ -741,6 +790,8 @@ index 0000000000..82677ad90d
 +                        m_elasticStrainOffset,
 +                        m_temperature,
 +                        m_maxSubSteps,
++                        m_bulkModulus,
++                        m_shearModulus,
 +                        m_stateOld,
 +                        m_stateNew,
 +                        m_thermalExpansionCoefficient,
@@ -756,10 +807,10 @@ index 0000000000..82677ad90d
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp
 new file mode 100644
-index 0000000000..93072554fc
+index 0000000000..ee52f72b10
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp
-@@ -0,0 +1,304 @@
+@@ -0,0 +1,335 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -852,6 +903,8 @@ index 0000000000..93072554fc
 +                           integer const elasticStrainOffset,
 +                           real64 const temperature,
 +                           integer const maxSubSteps,
++                           real64 const bulkModulus,
++                           real64 const shearModulus,
 +                           arrayView3d< real64 > const & stateOld,
 +                           arrayView3d< real64 > const & stateNew,
 +                           arrayView1d< real64 const > const & thermalExpansionCoefficient,
@@ -916,6 +969,20 @@ index 0000000000..93072554fc
 +                                 real64 ( & elasticStrain )[6] ) const override final;
 +
 +  GEOS_HOST_DEVICE
++  virtual void getElasticStrainInc( localIndex const k,
++                                    localIndex const q,
++                                    real64 ( & elasticStrainInc )[6] ) const override final;
++
++  /// Elastic bulk modulus (from the behaviour's elastic operator) — used by the
++  /// solid-mechanics kernels' stabilization scaling.
++  GEOS_HOST_DEVICE
++  virtual real64 getBulkModulus( localIndex const ) const override final { return m_bulkModulus; }
++
++  /// Elastic shear modulus (from the behaviour's elastic operator).
++  GEOS_HOST_DEVICE
++  virtual real64 getShearModulus( localIndex const ) const override final { return m_shearModulus; }
++
++  GEOS_HOST_DEVICE
 +  virtual void saveConvergedState( localIndex const k,
 +                                   localIndex const q ) const override final;
 +
@@ -955,6 +1022,10 @@ index 0000000000..93072554fc
 +  real64 m_temperature;
 +  /// Maximum number of sub-increments when an integration fails.
 +  integer m_maxSubSteps;
++  /// Elastic bulk modulus (from the behaviour's elastic operator).
++  real64 m_bulkModulus;
++  /// Elastic shear modulus (from the behaviour's elastic operator).
++  real64 m_shearModulus;
 +  /// Internal state at the beginning / end of the step.
 +  arrayView3d< real64 > const m_stateOld;
 +  arrayView3d< real64 > const m_stateNew;
@@ -1010,6 +1081,11 @@ index 0000000000..93072554fc
 +  /// Post-process XML input: load the behaviour, validate, size the state.
 +  virtual void postInputInitialization() override;
 +
++  /// Load/validate the behaviour and size the internal state.  Idempotent; also
++  /// called from allocateConstitutiveData because clones created by
++  /// deliverClone() do not go through postInputInitialization().
++  void initializeBehaviour();
++
 +  /// Allocate the per-quadrature-point storage.
 +  virtual void allocateConstitutiveData( dataRepository::Group & parent,
 +                                         localIndex const numPts ) override;
@@ -1043,6 +1119,10 @@ index 0000000000..93072554fc
 +  integer m_maxSubSteps = 8;
 +  /// Default density (kept for output consistency).
 +  real64 m_defaultDensity = 0;
++  /// Elastic bulk modulus of the behaviour (for the solid-mechanics kernels).
++  real64 m_bulkModulus = 0;
++  /// Elastic shear modulus of the behaviour (for the solid-mechanics kernels).
++  real64 m_shearModulus = 0;
 +
 +  /// The behaviour loaded from the library.
 +  mgis::behaviour::Behaviour m_behaviour;
@@ -1052,6 +1132,8 @@ index 0000000000..93072554fc
 +  std::vector< integer > m_stateOffsets;
 +  /// Total internal-state scalars.
 +  integer m_stateSize = 0;
++  /// Whether the behaviour has been loaded (false for clones until first use).
++  bool m_behaviourLoaded = false;
 +  /// Offset of `ElasticStrain` (-1 if the behaviour has none).
 +  integer m_elasticStrainOffset = -1;
 +  /// Internal state, previous / current: [numElem][numQuad][stateSize].
@@ -1067,10 +1149,10 @@ index 0000000000..93072554fc
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
 new file mode 100644
-index 0000000000..80a719e4c6
+index 0000000000..ad11e149aa
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
-@@ -0,0 +1,352 @@
+@@ -0,0 +1,401 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1134,6 +1216,8 @@ index 0000000000..80a719e4c6
 +  std::shared_ptr< Marmot::Materials::MaterialHypoElastic > const & material,
 +  integer const stateSize,
 +  real64 const characteristicLength,
++  real64 const bulkModulus,
++  real64 const shearModulus,
 +  arrayView3d< real64 > const & stateOld,
 +  arrayView3d< real64 > const & stateNew,
 +  arrayView1d< real64 const > const & thermalExpansionCoefficient,
@@ -1144,6 +1228,8 @@ index 0000000000..80a719e4c6
 +  m_material( material ),
 +  m_stateSize( stateSize ),
 +  m_characteristicLength( characteristicLength ),
++  m_bulkModulus( bulkModulus ),
++  m_shearModulus( shearModulus ),
 +  m_stateOld( stateOld ),
 +  m_stateNew( stateNew )
 +{
@@ -1267,6 +1353,22 @@ index 0000000000..80a719e4c6
 +}
 +
 +
++void MarmotSolidModelUpdates::getElasticStrainInc( localIndex const k,
++                                                    localIndex const q,
++                                                    real64 ( & elasticStrainInc )[6] ) const
++{
++  auto const spanNew = m_material->stateLayout.getSpan( &m_stateNew[k][q][0], "ElasticStrain" );
++  auto const spanOld = m_material->stateLayout.getSpan( &m_stateOld[k][q][0], "ElasticStrain" );
++  GEOS_ERROR_IF( spanNew.size() != 6 || spanOld.size() != 6,
++                 GEOS_FMT( "Marmot material: ElasticStrain has {} component(s), "
++                           "6 expected", spanNew.size() ) );
++  for( integer i = 0; i < 6; ++i )
++  {
++    elasticStrainInc[i] = spanNew[i] - spanOld[i];
++  }
++}
++
++
 +void MarmotSolidModelUpdates::saveConvergedState( localIndex const k,
 +                                                  localIndex const q ) const
 +{
@@ -1310,6 +1412,16 @@ index 0000000000..80a719e4c6
 +void MarmotSolidModel::postInputInitialization()
 +{
 +  SolidBase::postInputInitialization();
++  initializeMaterial();
++}
++
++
++void MarmotSolidModel::initializeMaterial()
++{
++  if( m_materialLoaded )
++  {
++    return;
++  }
 +
 +  ensureMarmotMaterialsRegistered();
 +
@@ -1351,12 +1463,18 @@ index 0000000000..80a719e4c6
 +                             "({} properties, {} state scalars)",
 +                             getName(), m_model, m_materialProperties.size(),
 +                             m_stateSize ) );
++
++  m_materialLoaded = true;
 +}
 +
 +
 +void MarmotSolidModel::allocateConstitutiveData( Group & parent,
 +                                                 localIndex const numPts )
 +{
++  // Clones created by deliverClone() never go through
++  // postInputInitialization(), so create the material here for them.
++  initializeMaterial();
++
 +  m_stateNew.resize( 0, numPts, m_stateSize );
 +  m_stateOld.resize( 0, numPts, m_stateSize );
 +  SolidBase::allocateConstitutiveData( parent, numPts );
@@ -1387,6 +1505,17 @@ index 0000000000..80a719e4c6
 +      }
 +    }
 +  }
++
++  // elastic bulk/shear moduli for the solid-mechanics kernel stabilization,
++  // taken from the material's elastic operator at the (zero) initial state
++  if( numPts > 0 )
++  {
++    real64 stiffness[6][6];
++    KernelWrapper const updates = createKernelUpdates();
++    updates.getElasticStiffness( 0, 0, stiffness );
++    m_bulkModulus  = ( stiffness[0][0] + stiffness[0][1] + stiffness[0][2] ) / 3.0;
++    m_shearModulus = 0.5 * ( stiffness[0][0] - stiffness[0][1] );
++  }
 +}
 +
 +
@@ -1411,6 +1540,8 @@ index 0000000000..80a719e4c6
 +  return KernelWrapper( m_material,
 +                        m_stateSize,
 +                        m_characteristicLength,
++                        m_bulkModulus,
++                        m_shearModulus,
 +                        m_stateOld,
 +                        m_stateNew,
 +                        m_thermalExpansionCoefficient,
@@ -1426,10 +1557,10 @@ index 0000000000..80a719e4c6
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp
 new file mode 100644
-index 0000000000..9bc3afc372
+index 0000000000..392aa83e27
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,223 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1499,6 +1630,8 @@ index 0000000000..9bc3afc372
 +  MarmotSolidModelUpdates( std::shared_ptr< Marmot::Materials::MaterialHypoElastic > const & material,
 +                           integer const stateSize,
 +                           real64 const characteristicLength,
++                           real64 const bulkModulus,
++                           real64 const shearModulus,
 +                           arrayView3d< real64 > const & stateOld,
 +                           arrayView3d< real64 > const & stateNew,
 +                           arrayView1d< real64 const > const & thermalExpansionCoefficient,
@@ -1551,6 +1684,17 @@ index 0000000000..9bc3afc372
 +                                 real64 ( & elasticStrain )[6] ) const override final;
 +
 +  GEOS_HOST_DEVICE
++  virtual void getElasticStrainInc( localIndex const k,
++                                    localIndex const q,
++                                    real64 ( & elasticStrainInc )[6] ) const override final;
++
++  GEOS_HOST_DEVICE
++  virtual real64 getBulkModulus( localIndex const ) const override final { return m_bulkModulus; }
++
++  GEOS_HOST_DEVICE
++  virtual real64 getShearModulus( localIndex const ) const override final { return m_shearModulus; }
++
++  GEOS_HOST_DEVICE
 +  virtual void saveConvergedState( localIndex const k,
 +                                   localIndex const q ) const override final;
 +
@@ -1568,6 +1712,8 @@ index 0000000000..9bc3afc372
 +  std::shared_ptr< Marmot::Materials::MaterialHypoElastic > m_material;
 +  integer m_stateSize;
 +  real64 m_characteristicLength;
++  real64 m_bulkModulus;
++  real64 m_shearModulus;
 +  arrayView3d< real64 > const m_stateOld;
 +  arrayView3d< real64 > const m_stateNew;
 +};
@@ -1592,6 +1738,12 @@ index 0000000000..9bc3afc372
 +  };
 +
 +  virtual void postInputInitialization() override;
++
++  /// Create the Marmot material and size the state.  Idempotent; also called
++  /// from allocateConstitutiveData because deliverClone() clones do not go
++  /// through postInputInitialization().
++  void initializeMaterial();
++
 +  virtual void allocateConstitutiveData( dataRepository::Group & parent,
 +                                         localIndex const numPts ) override;
 +  virtual void saveConvergedState() const override;
@@ -1617,6 +1769,12 @@ index 0000000000..9bc3afc372
 +  std::vector< real64 > m_materialProperties;
 +  /// Number of state scalars.
 +  integer m_stateSize = 0;
++  /// Whether the material has been created (false for clones until first use).
++  bool m_materialLoaded = false;
++  /// Elastic bulk modulus of the material (for the solid-mechanics kernels).
++  real64 m_bulkModulus = 0;
++  /// Elastic shear modulus of the material (for the solid-mechanics kernels).
++  real64 m_shearModulus = 0;
 +  /// Internal state, previous / current.
 +  array3d< real64 > m_stateOld;
 +  array3d< real64 > m_stateNew;
@@ -1666,18 +1824,18 @@ index 883a7c0014..af72eb1b97 100644
 +                                          COMPILE_OPTIONS "${_geos_external_model_options}"
 +                                          COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
 +endif()
-diff --git a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-index c6f9a5b003..dea5dc3a70 100644
---- a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-+++ b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-@@ -116,3 +116,34 @@ install( TARGETS solidMechanicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFI
+diff --git a/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt b/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt
+index 36e8a23c9c..6812f705ac 100644
+--- a/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt
++++ b/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt
+@@ -129,3 +129,34 @@ install( TARGETS multiPhysicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}
  if( externalComponentDeps )
-   target_include_directories( solidMechanicsSolvers PUBLIC ${CMAKE_SOURCE_DIR}/externalComponents )
+   target_include_directories( multiPhysicsSolvers PUBLIC ${CMAKE_SOURCE_DIR}/externalComponents )
  endif()
 +
-+# External constitutive models (MFront/MGIS, Marmot): this file downcasts
-+# through ConstitutivePassThru, which includes their headers when enabled;
-+# both header sets need C++20.
++# External constitutive models (MFront/MGIS, Marmot): both poromechanics files
++# include the solid-mechanics kernel dispatch list, which now names the
++# external models, so they need the same C++20 + includes + macros.
 +if( ENABLE_MFRONT OR ENABLE_MARMOT )
 +  set( _geos_external_model_defs "" )
 +  if( ENABLE_MFRONT )
@@ -1694,14 +1852,95 @@ index c6f9a5b003..dea5dc3a70 100644
 +    list( APPEND _geos_external_model_includes
 +          "${MARMOT_PREFIX}/include" "${MARMOT_PREFIX}/include/eigen3" "${MARMOT_PREFIX}/include/Fastor" )
 +  endif()
-+  # Marmot's third-party headers do not survive GEOS' -Werror warnings; expose
-+  # the external-model includes as system headers and drop -Werror here.
 +  set( _geos_external_model_options "-Wno-error" )
 +  foreach( _dir ${_geos_external_model_includes} )
 +    list( APPEND _geos_external_model_options "-isystem" "${_dir}" )
 +  endforeach()
-+  set_source_files_properties( SolidMechanicsLagrangianFEM.cpp
-+                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
-+                                          COMPILE_OPTIONS "${_geos_external_model_options}"
-+                                          COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
++  foreach( _src MultiphasePoromechanics.cpp SinglePhasePoromechanics.cpp )
++    set_source_files_properties( ${_src}
++                                 PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
++                                            COMPILE_OPTIONS "${_geos_external_model_options}"
++                                            COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
++  endforeach()
 +endif()
+diff --git a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
+index c6f9a5b003..4aa0e2d39d 100644
+--- a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
++++ b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
+@@ -79,7 +79,54 @@ set( dependencyList ${parallelDeps} physicsSolversBase )
+ geos_decorate_link_dependencies( LIST decoratedDependencies DEPENDENCIES ${dependencyList} )
+ 
+ 
++
++# --- external constitutive models (MFront/MGIS, Marmot) ---------------------
++# ConstitutivePassThru.hpp includes the MFront/Marmot solid-model headers when
++# the matching macro is defined, and the generated kernel dispatch list below
++# names them, so every translation unit that includes that list must compile as
++# C++20 with those macros/includes.  Marmot's third-party headers do not
++# survive GEOS' -Werror: expose the includes as system headers and drop -Werror
++# for the affected files.
++set( _geos_external_model_defs "" )
++set( _geos_external_model_options "" )
++if( ENABLE_MFRONT OR ENABLE_MARMOT )
++  set( _geos_external_model_includes "" )
++  if( ENABLE_MFRONT )
++    list( APPEND _geos_external_model_defs GEOS_ENABLE_MFRONT )
++    list( APPEND _geos_external_model_includes "${MFRONT_PREFIX}/include" )
++  endif()
++  if( ENABLE_MARMOT )
++    list( APPEND _geos_external_model_defs GEOS_ENABLE_MARMOT )
++    list( APPEND _geos_external_model_includes
++          "${MARMOT_PREFIX}/include" "${MARMOT_PREFIX}/include/eigen3" "${MARMOT_PREFIX}/include/Fastor" )
++  endif()
++  set( _geos_external_model_options "-Wno-error" )
++  foreach( _dir ${_geos_external_model_includes} )
++    list( APPEND _geos_external_model_options "-isystem" "${_dir}" )
++  endforeach()
++endif()
++
+ file( READ "${CMAKE_CURRENT_LIST_DIR}/kernelSpecs.json" kernelSpecs )
++
++# Make the external solid models dispatchable by the FEM solver kernels through
++# explicit combinations (the hexahedron is enough for the circular-hole model;
++# add more FE_TYPE entries here if needed).
++if( ENABLE_MFRONT OR ENABLE_MARMOT )
++  set( _extra_explicit "" )
++  if( ENABLE_MFRONT )
++    string( APPEND _extra_explicit
++            ", \"CellElementSubRegion#MFrontSolidModel#H1_Hexahedron_Lagrange1_GaussLegendre2\"" )
++  endif()
++  if( ENABLE_MARMOT )
++    string( APPEND _extra_explicit
++            ", \"CellElementSubRegion#MarmotSolidModel#H1_Hexahedron_Lagrange1_GaussLegendre2\"" )
++  endif()
++  string( REPLACE
++          "\"CellElementSubRegion#ElasticIsotropic#H1_Prism11_VEM_Gauss1\" ]"
++          "\"CellElementSubRegion#ElasticIsotropic#H1_Prism11_VEM_Gauss1\"${_extra_explicit} ]"
++          kernelSpecs "${kernelSpecs}" )
++endif()
++
+ set( kernelTemplateFileList "" )
+ 
+   list( APPEND kernelTemplateFileList
+@@ -100,6 +147,21 @@ list(APPEND solidMechanicsSolvers_headers ${headerFiles})
+ list(APPEND solidMechanicsSolvers_sources ${sourceFiles})
+ endforeach()
+ 
++# the files that include the dispatch list (and the generated kernels that name
++# the external models) need the external-model flags
++if( ENABLE_MFRONT OR ENABLE_MARMOT )
++  foreach( _src SolidMechanicsLagrangianFEM.cpp
++                 contact/SolidMechanicsEmbeddedFractures.cpp
++                 ${solidMechanicsSolvers_sources} )
++    if( _src MATCHES "(SolidMechanicsLagrangianFEM|SolidMechanicsEmbeddedFractures|MFrontSolidModel|MarmotSolidModel)" )
++      set_source_files_properties( ${_src}
++                                   PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
++                                              COMPILE_OPTIONS "${_geos_external_model_options}"
++                                              COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
++    endif()
++  endforeach()
++endif()
++
+ 
+ blt_add_library( NAME       solidMechanicsSolvers
+                  SOURCES    ${solidMechanicsSolvers_sources}
