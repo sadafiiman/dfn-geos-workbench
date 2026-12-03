@@ -71,6 +71,7 @@ dfn-geos-workbench/
 │                                    build_geos_mat_image.sh → dfn-geos-mat:1.0
 ├── geos-extension/                ← Stages 2/3: GEOS patch adding <MFront> (MGIS) + <Marmot>
 ├── geos-tests/stage2/             ← T1/T2/T2b (+T6) acceptance tests (TriaxialDriver decks)
+├── geos-tests/stage3/             ← T3: Hoek-Brown in a full FEM simulation (circular hole)
 └── docs/
     ├── TUTORIAL_windows.pdf      ← illustrated input→output walkthrough
     ├── TUTORIAL_MATERIALS.md      ← beginner tutorial: install, verify, first model
@@ -154,6 +155,10 @@ solid model (an MGIS adapter, `ENABLE_MFRONT`-gated, patch against GEOS
 **`dfn-geos-mat:1.0`** — a GEOS that loads MFront behaviours at runtime.
 Acceptance tests T1/T2/T2b pass (`geos-tests/stage2/`, results in
 `docs/STAGE2_VERIFICATION.md` §4; CI: `.github/workflows/geos-mfront.yml`).
+The models also run in a **full simulation**: `geos-tests/stage3/` (T3) drives
+Hoek–Brown through `SolidMechanicsLagrangianFEM` on GEOS' circular-hole
+(`InternalWellbore`) mesh, reproducing the elastic Kirsch concentration and a
+localised plastic zone around the hole.
 
 **Stage 3 is implemented and verified** for the small-strain (hypoelastic)
 Marmot family: the same patch adds a `<Marmot>` solid model and

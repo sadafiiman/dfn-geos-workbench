@@ -137,11 +137,50 @@ T6 then passes: Marmot's `LinearElastic` reproduces the built-in
 log confirms `Marmot model 'rock': material 'LinearElastic' created (2
 properties, 0 state scalars)`.
 
+### 4.4 T3 — the same models in a *full* FEM simulation
+
+T3 (Hoek–Brown on the OGS-style circular-hole geometry, `geos-tests/stage3/`)
+runs the external models through the `SolidMechanicsLagrangianFEM` solver for
+the first time.  That found four real integration gaps the TriaxialDriver never
+hit:
+
+1. **FEM kernel dispatch.**  The solver dispatches on a *generated* type list
+   (`SolidMechanicsKernelsDispatchTypeList`, from `kernelSpecs.json`), which
+   listed only the built-in models → `<MFront>`/`<Marmot>` were rejected at
+   runtime.  The kernel specs now inject an explicit
+   `CellElementSubRegion#(MFront|Marmot)SolidModel#H1_Hexahedron_…`
+   combination when the options are on, and the files that include the list
+   (the solver, the embedded-fractures and two poromechanics files, and the
+   generated kernels) get the C++20 + MGIS/Marmot flags.
+2. **Elastic moduli.**  The implicit kernel calls `getShearModulus(k)` for its
+   stabilization scaling; the adapters now provide `getShearModulus` /
+   `getBulkModulus` derived once from the behaviour's elastic operator
+   (`K=(C₀₀+2C₀₁)/3`, `G=(C₀₀−C₀₁)/2`).
+3. **Clones.**  `ConstitutiveManager::hangConstitutiveRelation` hangs a
+   `deliverClone()` of the model per sub-region, and `deliverClone` copies
+   **only registered wrappers** — the adapter's plain members (`m_behaviour`,
+   `m_materialProperties`, `m_stateSize`) were absent on the clone, so it saw
+   `stateSize = 0` and passed a null internal-state pointer to MFront (a
+   crash).  Initialization is now idempotent (`initializeBehaviour()` /
+   `initializeMaterial()`, guarded by a "loaded" flag) and is also invoked from
+   `allocateConstitutiveData`, which *is* called on the clone.
+4. **`getElasticStrainInc`.**  The average-stress post-processing kernel calls
+   it; both adapters now return the increment of the `ElasticStrain` internal
+   state (`new − old`).
+
+Recorded T3 result (`geos-tests/stage3/README.md`): the elastic control shows
+the Kirsch stress concentration at the hole (von Mises 10.06 vs 5.25 MPa,
+ratio 1.92); Hoek–Brown relieves it (9.43 MPa) and reduces the hole strain
+while the far field stays elastic — a **localised plastic zone** in a full
+simulation.  T1/T2/T2b/T6 still pass unchanged.
+
 ## 5. What is not covered here
 
-* **T3** (OGS circular-hole geometry): the constitutive acceptance is covered
-  by T2/T2b; the benchmark *geometry* needs a GEOS deck + mesh and is not
-  built here.
+* **T3** (OGS circular-hole geometry): ✅ done — see §4.4 and
+  `geos-tests/stage3/`.  The external models now run in a full
+  `SolidMechanicsLagrangianFEM` simulation on GEOS' `InternalWellbore`
+  (circular-hole) mesh: the elastic control reproduces the Kirsch stress
+  concentration and Hoek–Brown produces a localised plastic zone at the hole.
 * **T4** (full 78-deck `validation/` regression): not run end-to-end — it needs
   the stock build of the *same* GEOS commit, which is not available here.  A
   spot-check was run instead: the extension leaves every other target's compile

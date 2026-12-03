@@ -115,6 +115,15 @@ machine precision), T2 (Hoek–Brown hydrostatic vs its MTest result), T2b
 commissioning the adapters.  CI builds the image and runs
 them (`.github/workflows/geos-mfront.yml`).
 
+**In a full simulation** (`geos-tests/stage3/`, T3): the models are also
+dispatchable by `SolidMechanicsLagrangianFEM` on a real mesh.  This required
+(i) adding them to the solver's *generated* kernel dispatch list
+(`kernelSpecs.json`), (ii) `getShearModulus`/`getBulkModulus`/
+`getElasticStrainInc`, and (iii) initialising the model *clone* that
+`ConstitutiveManager::hangConstitutiveRelation` creates per sub-region
+(`deliverClone` copies only registered wrappers).  See
+`docs/STAGE2_VERIFICATION.md` §4.4.
+
 ## Upstream
 
 The change is deliberately additive: a new model file, an option, and the

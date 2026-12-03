@@ -326,8 +326,8 @@ scheduled job.
 | **T2** Hoek–Brown vs MTest (hydrostatic) | ✅ σ = 0.139530 vs 0.139535 MPa (rel. 1.7e-6) |
 | **T2b** Hoek–Brown across stress paths | ✅ three confined paths (radial −2, −2.5, −3 ×10⁻³) vs MTest, rel. ≤ 2.4e-6 |
 | **T6** Marmot vs built-in elasticity | ✅ Marmot `LinearElastic` == built-in `ElasticIsotropic` to machine precision (`rel. diff 0.0`) |
-| **T3** circular-hole benchmark geometry | ⬜ not implemented (needs a GEOS deck + mesh for the OGS geometry; T2/T2b cover the constitutive acceptance) |
+| **T3** circular-hole geometry in a full simulation | ✅ `geos-tests/stage3/`: Hoek–Brown through `SolidMechanicsLagrangianFEM` on the `InternalWellbore` hole; the elastic control reproduces the Kirsch concentration and HB gives a localised plastic zone |
 | **T4** 78-deck `validation/` regression | 🟡 not run end-to-end (needs a stock build of the same commit); spot-check: 31/32 stock `constitutiveDriver` decks pass and every other target's compile flags are unchanged |
 | **T5** panel end-to-end with the image | ✅ `dfn-geos-mat:1.0` built (4.4 GB) and the full T1/T2/T2b/T6 suite passes *inside* it; the panel emits the same deck contract |
 | **M5** Marmot | ✅ implemented for the **small-strain (hypoelastic) family**: `MarmotSolidModel.*` (registry name + `computeStress`), `<Marmot>` deck contract, image `WITH_MARMOT=1`; verified with `LinearElastic` (T6). The automatic-differentiation materials stay excluded (Eigen constraint, `docs/STAGE1_VERIFICATION.md` §7.6) |
-| **M6** full verification/deploy | 🟡 image (T5) + T1/T2/T2b/T6 green; the 78-deck `validation/` regression (T4) and the T3 geometry remain |
+| **M6** full verification/deploy | 🟡 image (T5) + T1/T2/T2b/T6/T3 green; the 78-deck `validation/` regression (T4) remains |
