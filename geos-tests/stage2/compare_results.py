@@ -100,6 +100,19 @@ def main() -> int:
         rel(hb[COL_SIG_AX], hb[COL_SIG_R1]) < 1e-9,
         "T2 hydrostatic state is isotropic (axial == radial stress)")
 
+    # ---- T6: Marmot adapter vs built-in elasticity (optional) ------------
+    t6 = Path("t6_marmot.txt")
+    if t6.exists():
+        marmot = read_table(str(t6))[-1]
+        d6_ax = rel(marmot[COL_SIG_AX], iso[COL_SIG_AX])
+        d6_rad = rel(marmot[COL_SIG_R1], iso[COL_SIG_R1])
+        checks.check(
+            d6_ax < TOL_ADAPTER and d6_rad < TOL_ADAPTER,
+            "T6 Marmot LinearElastic == built-in model "
+            f"(rel. diff axial={d6_ax:.2e}, radial={d6_rad:.2e})")
+    else:
+        print("  SKIP  T6 Marmot (ENABLE_MARMOT not present in this build)")
+
     print()
     if checks.failures:
         print(f"FAILED: {checks.failures} check(s)")

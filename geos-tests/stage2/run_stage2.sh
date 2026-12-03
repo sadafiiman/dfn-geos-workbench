@@ -65,6 +65,15 @@ run_deck t2_hoekbrown.xml t2_hoekbrown.log
 [ -f t1_iso.txt ] && [ -f t1_mfront.txt ] && [ -f t2_hoekbrown.txt ] \
   || fail "driver tables were not produced"
 
+# T6 (Marmot) needs a build with ENABLE_MARMOT; skip cleanly otherwise.
+say "T6: Marmot LinearElastic (skipped when the build lacks ENABLE_MARMOT)"
+if "$GEOSX" -i t6_marmot_elastic.xml > t6_marmot.log 2>&1 && [ -f t6_marmot.txt ]; then
+  grep -q "Launching Triaxial Driver" t6_marmot.log \
+    || { tail -20 t6_marmot.log; fail "T6 driver did not run"; }
+else
+  echo "  (Marmot model not available in this build — see t6_marmot.log)"
+fi
+
 # ---------------------------------------------------------------------------
 # 3. acceptance checks
 # ---------------------------------------------------------------------------

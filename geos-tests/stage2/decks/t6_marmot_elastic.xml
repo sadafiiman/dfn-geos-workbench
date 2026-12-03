@@ -1,0 +1,44 @@
+<?xml version="1.0" ?>
+<!-- T6: the same loading as t1_elastic_iso.xml, but through the external
+     Marmot material library (small-strain family).  Marmot's LinearElastic
+     takes a flat property array {E, nu}; E = 1.0e10 Pa and nu = 0.2 match
+     the built-in deck exactly, so the stress outputs must agree. -->
+<Problem>
+  <Tasks>
+    <TriaxialDriver
+      name="driver"
+      material="rock"
+      mode="strainControl"
+      axialControl="axial"
+      radialControl="radial"
+      initialStress="0"
+      steps="10"
+      outputFile="t6_marmot.txt"
+      logLevel="1" />
+  </Tasks>
+
+  <Events maxTime="1">
+    <SoloEvent name="run" target="/Tasks/driver" />
+  </Events>
+
+  <Constitutive>
+    <Marmot
+      name="rock"
+      model="LinearElastic"
+      materialProperties="1.0e10,0.2" />
+  </Constitutive>
+
+  <Functions>
+    <TableFunction
+      name="axial"
+      inputVarNames="{ time }"
+      coordinates="{ 0.0, 1.0 }"
+      values="{ 0.0, 1.0e-3 }" />
+
+    <TableFunction
+      name="radial"
+      inputVarNames="{ time }"
+      coordinates="{ 0.0, 1.0 }"
+      values="{ 0.0, 0.0 }" />
+  </Functions>
+</Problem>
