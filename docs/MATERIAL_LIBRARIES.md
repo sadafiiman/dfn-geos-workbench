@@ -312,6 +312,16 @@ acceptance test. This was executed and passed on the reference host
 (`docs/STAGE1_VERIFICATION.md` §7.2). MTest's `@MaximumNumberOfSubSteps 10`
 is required by this model; the deck sets it.
 
+> **Units (important for GEOS/MGIS).** This behaviour carries an *absolute*
+> solver tolerance (`@Epsilon 1e-14`) and an absolute J2 regularisation
+> (`InitialJ2`/`J2TOL`); neither is scale invariant. It converges while the
+> stresses are O(1) — the OGS benchmark convention is **MPa** — and the OGS
+> return mapping *fails* when the identical material set is supplied in Pa
+> (`σ_ci = 30e6`, stresses ≈ 1e7): the Newton residual can never reach the
+> `1e-14` tolerance. Give the properties in MPa exactly as in
+> `verify_hydrostatic.mtest` and compare against the MTest reference
+> `0.139535 MPa`. See `docs/STAGE2_VERIFICATION.md` §4.1 for the analysis.
+
 ## 8. Troubleshooting
 
 | Symptom | Cause / fix |

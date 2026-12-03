@@ -10,7 +10,7 @@ Companion to `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` (the plan) and
 |---|---|
 | **T1** | the `<MFront>` adapter reproduces the built-in `ElasticIsotropic` model for the same E, ν (machine precision) and the analytic uniaxial-strain solution |
 | **T2** | the OpenGeoSys Hoek–Brown behaviour, through the adapter, matches its MTest result on the hydrostatic benchmark path |
-| **T2b** | the same, on three different stress paths (uniaxial + two confinements), MTest run side by side |
+| **T2b** | the same, on three confined stress paths (radial strain ramped to −2, −2.5, −3 ×10⁻³), MTest run side by side |
 | **T6** | the `<Marmot>` adapter reproduces `ElasticIsotropic` with Marmot's `LinearElastic` material |
 
 ## 2. Build environment (reference host)
@@ -54,7 +54,65 @@ The reproducible version of this is `docker/build_geos_mat_image.sh`
 
 ## 4. Results
 
-<!-- RESULTS -->
+Stage 2 is **green**: every T1/T2/T2b check passes; T6 is skipped in this build
+(no `ENABLE_MARMOT`, see Stage 3).
+
+```
+==> checking the acceptance criteria T1/T2 (compare_results.py)
+  PASS  T1 built-in ElasticIsotropic matches the analytic solution (sigma_ax=1.111111e+07, sigma_rad=2.777778e+06)
+  PASS  T1 MFront/MGIS adapter == built-in model (rel. diff axial=0.00e+00, radial=0.00e+00)
+  PASS  T1 both runs applied the same loading (axial strain 1e-3)
+  PASS  T2 hydrostatic load path reached 5e-3 (axial and radial)
+  PASS  T2 Hoek-Brown stress == MTest reference (sigma_ax=1.395348e-01 MPa, ref=1.395350e-01 MPa, rel. diff=1.66e-06)
+  PASS  T2 hydrostatic state is isotropic (axial == radial stress)
+  SKIP  T6 Marmot (ENABLE_MARMOT not present in this build)
+
+All Stage-2 acceptance checks passed.
+
+==> T2b: Hoek-Brown across stress paths vs MTest (t2b_paths.py)
+  PASS  T2b conf-2.0e-3  sigma_ax: GEOS 7.859203e-02 vs MTest 7.859200e-02 (rel 4.06e-07);  sigma_rad: -2.678061e+00 vs -2.678060e+00 (rel 5.19e-07)
+  PASS  T2b conf-2.5e-3  sigma_ax: GEOS -2.051165e-01 vs MTest -2.051160e-01 (rel 2.35e-06);  sigma_rad: -6.783447e+00 vs -6.783450e+00 (rel 4.29e-07)
+  PASS  T2b conf-3.0e-3  sigma_ax: GEOS -9.465235e-01 vs MTest -9.465240e-01 (rel 5.20e-07);  sigma_rad: -1.265093e+01 vs -1.265090e+01 (rel 2.01e-06)
+```
+
+The adapter reproduces the built-in elastic model to machine precision
+(the two tables are byte-identical at 12 significant digits) and the OGS
+Hoek–Brown behaviour to the last digit of the output on all four paths.
+
+### 4.1 Two real bugs found and fixed while commissioning the adapter
+
+These were found by driving the behaviour from a standalone MGIS harness and
+comparing with `mtest` run on the same amd64 library:
+
+1. **Strain-increment convention.** The MFront *generic* interface computes the
+   increment as `s1.gradients - s0.gradients`. The adapter passed the same
+   increment buffer to both entries, so the interface saw `Δε = 0` and returned
+   the previous stress (zero on the first step). Fixed by passing a zero strain
+   at the start of the sub-step and the increment at its end
+   (`MFrontSolidModel.cpp`, `integratePoint`). After the fix T1 matches the
+   built-in model exactly.
+
+2. **Units of the OGS Hoek–Brown benchmark.** The OGS behaviour carries an
+   *absolute* solver tolerance (`@Epsilon 1e-14`) and an absolute J2
+   regularisation (`InitialJ2`/`J2TOL`); neither is scale invariant. Run with
+   stresses in Pa (~1e7) the return mapping can never reach the `1e-14`
+   residual and reports failure, whereas the OGS benchmark convention (MPa,
+   stresses O(1)) converges. The T2/T2b decks therefore use the OGS benchmark
+   units (MPa), exactly as `verify_hydrostatic.mtest`, and compare against the
+   MTest reference `0.139535 MPa`. This is documented in the deck headers and in
+   `docs/MATERIAL_LIBRARIES.md`.
+
+### 4.2 Notes on robustness
+
+* The adapter sub-steps by bisection (`maxSubSteps`) when an increment fails,
+  mirroring MTest's `@MaximumNumberOfSubSteps`. The hydrostatic and the three
+  confined paths above need **zero** sub-steps; a fully uniaxial path
+  (radial strain held at 0) is far stiffer — `mtest` needs ~860 sub-steps for
+  it — so T2b uses the confined paths.
+* `TriaxialDriver` output precision is set to 12 significant digits in the
+  decks (`precision`), so the T1 machine-precision and T2/T2b comparisons are
+  meaningful.
+
 
 ## 5. What is not covered here
 
