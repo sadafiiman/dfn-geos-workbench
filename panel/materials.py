@@ -807,13 +807,14 @@ def marmot_solid_snippet(model: str, properties, material_name: str = "") -> str
 
     Requires the GEOS build with the Marmot external-model interface
     (`ENABLE_MARMOT=ON`, the dfn-geos-mat image built with Marmot).  Marmot
-    takes a flat numeric property array, so the values are comma-separated
-    in the order the material expects.
+    takes a flat numeric property array, so the values are ";"-separated in
+    the order the material expects (GEOS' XML input-string validator rejects
+    "," in an attribute).
     """
     name = material_name or f"marmot_{model}"
     props = ""
     if properties:
-        joined = ",".join(str(v) for v in properties)
+        joined = ";".join(str(v) for v in properties)
         props = f'\n          materialProperties="{joined}"'
     return f"""  <!-- External constitutive model (Marmot). Requires the GEOS build
        with ENABLE_MARMOT (dfn-geos-mat image built with Marmot). -->

@@ -160,7 +160,7 @@ class GeosSnippetTests(unittest.TestCase):
         self.assertEqual(frag.tag, "Marmot")
         self.assertEqual(frag.get("name"), "rock")
         self.assertEqual(frag.get("model"), "LinearElastic")
-        self.assertEqual(frag.get("materialProperties"), "10000000000.0,0.2")
+        self.assertEqual(frag.get("materialProperties"), "10000000000.0;0.2")
 
 
 class InjectTests(unittest.TestCase):
