@@ -780,11 +780,10 @@ def geos_solid_snippet(behaviour: str, library: str,
                        material_name: str = "") -> str:
     """The GEOS `<Constitutive>` section for an MFront-backed solid model.
 
-    Requires a GEOS build providing the external-material (MGIS) solid model
-    — the Stage-2 deliverable described in the Task-2 report.  The attribute
-    names follow the convention of the reference MFront integrations
-    (library path + behaviour name + material properties); once the GEOS
-    interface lands, only the element name may need a mechanical rename.
+    Requires a GEOS build providing the external-material (MGIS) solid model —
+    the Stage-2 deliverable (``geos-extension/``, ``ENABLE_MFRONT=ON``; the
+    element/attribute names match ``MFrontSolidModel`` one-for-one).  This is
+    the contract verified by ``geos-tests/stage2`` (T1/T2/T2b).
     """
     name = material_name or f"mfront_{behaviour}"
     props = ""
