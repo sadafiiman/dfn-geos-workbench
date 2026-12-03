@@ -155,8 +155,9 @@ solid model (an MGIS adapter, `ENABLE_MFRONT`-gated, patch against GEOS
 Acceptance tests T1/T2/T2b pass (`geos-tests/stage2/`, results in
 `docs/STAGE2_VERIFICATION.md` §4; CI: `.github/workflows/geos-mfront.yml`).
 
-**Stage 3 is implemented** for the small-strain (hypoelastic) Marmot family:
-the same patch adds a `<Marmot>` solid model, and
-`docker/build_geos_mat_image.sh WITH_MARMOT=1` builds the image with it. The
+**Stage 3 is implemented and verified** for the small-strain (hypoelastic)
+Marmot family: the same patch adds a `<Marmot>` solid model and
+`docker/build_geos_mat_image.sh WITH_MARMOT=1` builds the image with it; T6
+(Marmot `LinearElastic` vs built-in `ElasticIsotropic`) passes. The
 automatic-differentiation materials stay excluded (Eigen constraint). See
 `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §10 for the milestone table.

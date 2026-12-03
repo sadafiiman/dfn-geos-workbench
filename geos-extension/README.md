@@ -58,6 +58,20 @@ cmake --build ../geos-build --target geosx --parallel 4
 </Constitutive>
 ```
 
+A Marmot material (small-strain family) uses the same idea; `materialProperties`
+is a flat numeric array in the material's order:
+
+```xml
+<Constitutive>
+  <Marmot name="rock"
+          model="LinearElastic"                <!-- Marmot registry name -->
+          materialProperties="1.0e10;0.2" />   <!-- ';'-separated (see below) -->
+</Constitutive>
+```
+
+Both forms use `;` as the separator because GEOS' XML input-string validator
+rejects `,`, `{` and `}` inside an attribute.
+
 * `library` is passed to MGIS as-is: an absolute path, a path relative to the
   working directory, or a bare name found on `LD_LIBRARY_PATH`.
 * `materialProperties` lists exactly the properties the behaviour declares
@@ -94,10 +108,11 @@ cmake --build ../geos-build --target geosx --parallel 4
 ## Verification
 
 `geos-tests/stage2/` contains T1 (adapter vs built-in `ElasticIsotropic`,
-machine precision), T2 (Hoek–Brown hydrostatic vs its MTest result) and T2b
-(Hoek–Brown on three confined paths, MTest run side by side).  All pass;
-`docs/STAGE2_VERIFICATION.md` §4 records the results and the two bugs found
-while commissioning the adapter.  CI builds the image and runs
+machine precision), T2 (Hoek–Brown hydrostatic vs its MTest result), T2b
+(Hoek–Brown on three confined paths, MTest run side by side) and T6 (Marmot
+`LinearElastic` vs the built-in model).  All pass;
+`docs/STAGE2_VERIFICATION.md` §4 records the results and the bugs found while
+commissioning the adapters.  CI builds the image and runs
 them (`.github/workflows/geos-mfront.yml`).
 
 ## Upstream

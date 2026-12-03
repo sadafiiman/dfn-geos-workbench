@@ -29,8 +29,8 @@ compiling the **Hoek–Brown** model developed for OpenGeoSys.
 | Verify a behaviour with **MTest** (OGS hydrostatic benchmark load) | ✅ panel *Materials → Verify* |
 | Introspect a compiled library through MGIS (gradients, properties, state variables) | ✅ when MGIS python bindings are installed |
 | Generate the GEOS `<Constitutive>` section binding a behaviour | ✅ snippet generator (see §6 caveat) |
-| **GEOS itself loading MFront models** | ✅ Stage 2 — `geos-extension/` (patch: `MFront` solid model on MGIS) + `docker/build_geos_mat_image.sh` (`dfn-geos-mat:1.0`); verified by `geos-tests/stage2/` (T1/T2) |
-| **GEOS loading Marmot models** | ✅ Stage 3 for the **small-strain (hypoelastic)** family: `<Marmot name= model= materialProperties="p1,p2"/>` in the same patch; image `WITH_MARMOT=1`. The automatic-differentiation materials stay excluded (Eigen constraint, `docs/STAGE1_VERIFICATION.md` §7.6) |
+| **GEOS itself loading MFront models** | ✅ Stage 2 — `geos-extension/` (patch: `MFront` solid model on MGIS) + `docker/build_geos_mat_image.sh` (`dfn-geos-mat:1.0`); verified by `geos-tests/stage2/` (T1/T2/T2b) |
+| **GEOS loading Marmot models** | ✅ Stage 3 for the **small-strain (hypoelastic)** family: `<Marmot name= model= materialProperties="p1;p2"/>` in the same patch; image `WITH_MARMOT=1`; verified by T6 (`docs/STAGE2_VERIFICATION.md` §4). The automatic-differentiation materials stay excluded (Eigen constraint, `docs/STAGE1_VERIFICATION.md` §7.6) |
 
 The existing dfnWorks→GEOS pipeline is **unchanged**; the material stack is
 additive and every piece is optional.
@@ -244,7 +244,7 @@ Keep the panel's *GEOS* configuration as documented in
 5. **GEOS deck section** — generates the `<Constitutive>` entry binding a
    compiled behaviour into a GEOS deck.  Two forms are produced: `<MFront>`
    for MFront/MGIS behaviours and `<Marmot>` for Marmot materials in the
-   small-strain family (a flat comma-separated property list):
+   small-strain family:
 
    ```xml
    <MFront name="rock_hoek_brown"
@@ -252,7 +252,14 @@ Keep the panel's *GEOS* configuration as documented in
      behaviour="HoekBrownC2"
      materialProperties="YoungModulus:1.0e4;PoissonRatio:0.2;UniaxialCompressiveStrengthF:30.0;…"
      maxSubSteps="10" />
+
+   <Marmot name="rock"
+     model="LinearElastic"
+     materialProperties="1.0e10;0.2" />   <!-- flat numeric array, ";"-separated -->
    ```
+
+   > GEOS' XML input-string validator rejects `,`, `{` and `}` in an attribute,
+   > so both forms use `;` as the separator.
 
    > **Scope:** the snippet binds a behaviour into a GEOS build that provides
    > the external-material solid model — the `geos-extension/` patch

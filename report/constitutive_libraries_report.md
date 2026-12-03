@@ -283,8 +283,8 @@ a GEOS build with `ENABLE_MARMOT=ON`.
 | 1 — Installation | TFEL/MGIS/Gallery/Marmot installs, Hoek–Brown standalone | done & verified | ✅ `docs/STAGE1_VERIFICATION.md` |
 | 2 — MFront integration | GEOS fork: `MFront` solid model on MGIS; deck interface; CI build matrix (Linux first) | 4–6 person-weeks | ✅ `geos-extension/` (`ENABLE_MFRONT`) |
 | 2b — Hoek–Brown in GEOS | run the model through the Stage-2 interface; verify against OGS benchmark results | 0.5–1 person-week | ✅ T1/T2/T2b green (`docs/STAGE2_VERIFICATION.md`) |
-| 3 — Marmot integration | `Marmot` solid model on Marmot's material-point API; deck interface | 3–5 person-weeks | ✅ small-strain family (`ENABLE_MARMOT`); AD materials excluded |
-| 4 — Verification & deployment | re-run `validation/` (78 decks), benchmark suite, packaging (`dfn-geos-mat:1.0`), docs | 2–3 person-weeks | 🟡 image + Stage-2 verification done; 78-deck regression open |
+| 3 — Marmot integration | `Marmot` solid model on Marmot's material-point API; deck interface | 3–5 person-weeks | ✅ small-strain family (`ENABLE_MARMOT`), T6 green; AD materials excluded |
+| 4 — Verification & deployment | re-run `validation/` (78 decks), benchmark suite, packaging (`dfn-geos-mat:1.0`), docs | 2–3 person-weeks | 🟡 image + T1/T2/T2b/T6 green; 78-deck regression open |
 
 Linux/CPU first, matching the proposal. A docker image carrying
 GEOS+TFEL+MGIS+the compiled behaviours removes the toolchain from the

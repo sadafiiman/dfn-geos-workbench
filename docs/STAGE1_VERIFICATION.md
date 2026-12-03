@@ -482,9 +482,10 @@ inside a simulator.  That is **Stage 2** — now implemented in this package:
   machine precision) and T2 (Hoek–Brown vs its MTest result), plus the
   triaxial stress-path checks.
 
-**Stage 3** (Marmot inside GEOS) is implemented for the **small-strain
-(hypoelastic)** family: the same patch adds a `<Marmot>` solid model
-(`ENABLE_MARMOT`). The automatic-differentiation materials need a matching
+**Stage 3** (Marmot inside GEOS) is implemented and verified for the
+**small-strain (hypoelastic)** family: the same patch adds a `<Marmot>` solid
+model (`ENABLE_MARMOT`), and T6 (Marmot `LinearElastic` vs the built-in
+elastic model) passes. The automatic-differentiation materials need a matching
 Eigen and stay excluded (§7.6); the design is in
 `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §4/§10. The panel's `<MFront>` deck
 snippet matches the implemented contract.

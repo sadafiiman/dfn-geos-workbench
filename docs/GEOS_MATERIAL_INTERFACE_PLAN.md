@@ -216,17 +216,21 @@ Same shape as Stage 2, different runtime contract:
 * **reuse:** ~60 % of Stage 2 (CMake plumbing, state-field machinery,
   kernel-wrapper structure, tests T1/T4/T5 style, packaging) is shared.
 
-Deck element: `<Marmot name="..." model="ADLinearElastic">` with a
-`<MaterialProperties>` block. The panel's snippet generator gets a sibling
-entry when this lands.
+Deck element (implemented for the small-strain family):
+`<Marmot name="rock" model="LinearElastic" materialProperties="1.0e10;0.2"/>`.
+Marmot takes a flat numeric property array; the values are `;`-separated
+because GEOS' XML input-string validator rejects `,`. The automatic-
+differentiation materials (`ADLinearElastic`, …) stay excluded — they need a
+matching Eigen (`docs/STAGE1_VERIFICATION.md` §7.6). The panel's snippet
+generator emits this form.
 
 ---
 
 ## 5. Panel-side follow-ups (small, ~2–3 days)
 
-* Align `panel/materials.py::geos_solid_snippet` with the attribute names
-  as **implemented** (rename only if the C++ side chooses different keys) and
-  add a `<Marmot>` variant; keep it covered by `tests/test_materials.py`.
+* ✅ `panel/materials.py` produces the implemented attribute names for both
+  `<MFront>` (`geos_solid_snippet`) and `<Marmot>` (`marmot_solid_snippet`);
+  covered by `tests/test_materials.py`.
 * Add "external model" as an option in the Quick-process deck path (the
   pipeline already uploads/runs arbitrary decks — mainly a doc + validation
   of the referenced `library` path in `panel/jobs.py::_missing_input_files`).
@@ -317,12 +321,13 @@ scheduled job.
 | **M1** full kernel surface | ✅ `geos-extension/…/MFrontSolidModel.{hpp,cpp}`: small-strain update (array + `DiscretizationOps`), stress-only, elastic stiffness/strain, converged state, sub-stepping, dynamic state fields in MGIS order |
 | **M2** Hoek–Brown in GEOS | ✅ T2/T2b decks + acceptance checks, all green (`docs/STAGE2_VERIFICATION.md` §4); two adapter bugs found and fixed (strain-increment convention, OGS MPa units) |
 | **M3** packaging | ✅ `docker/build_geos_mat_image.sh` → `dfn-geos-mat:1.0` (GEOS + TFEL/MFront + MGIS + Hoek–Brown) |
-| **M4** regression + upstream | 🟡 T1/T2/T2b green (see `geos-tests/stage2/README.md`); the 78-deck `validation/` run is the remaining regression evidence; patch + README ready for an upstream discussion |
+| **M4** regression + upstream | 🟡 T1/T2/T2b/T6 green (see `geos-tests/stage2/README.md`); the 78-deck `validation/` run is the remaining regression evidence; patch + README ready for an upstream discussion |
 | **T1** adapter vs built-in elasticity | ✅ machine precision — the two tables are byte-identical at 12 significant digits |
 | **T2** Hoek–Brown vs MTest (hydrostatic) | ✅ σ = 0.139530 vs 0.139535 MPa (rel. 1.7e-6) |
 | **T2b** Hoek–Brown across stress paths | ✅ three confined paths (radial −2, −2.5, −3 ×10⁻³) vs MTest, rel. ≤ 2.4e-6 |
+| **T6** Marmot vs built-in elasticity | ✅ Marmot `LinearElastic` == built-in `ElasticIsotropic` to machine precision (`rel. diff 0.0`) |
 | **T3** circular-hole benchmark geometry | ⬜ not implemented (needs a GEOS deck + mesh for the OGS geometry; T2/T2b cover the constitutive acceptance) |
 | **T4** 78-deck `validation/` regression | ⬜ not run in this environment (needs the full harness + hours); the binary is a different build of the same GEOS commit |
 | **T5** panel end-to-end with the image | 🟡 the panel's deck snippet matches the model; a run needs a locally built `dfn-geos-mat` image (built here on the amd64 toolchain image) |
-| **M5** Marmot | 🟡 implemented for the **small-strain (hypoelastic) family**: `MarmotSolidModel.*` (registry name + `computeStress`), `<Marmot>` deck contract, image `WITH_MARMOT=1`; verified with `LinearElastic` (T6). The automatic-differentiation materials stay excluded (Eigen constraint, `docs/STAGE1_VERIFICATION.md` §7.6) |
-| **M6** full verification/deploy | ⬜ follows M5 |
+| **M5** Marmot | ✅ implemented for the **small-strain (hypoelastic) family**: `MarmotSolidModel.*` (registry name + `computeStress`), `<Marmot>` deck contract, image `WITH_MARMOT=1`; verified with `LinearElastic` (T6). The automatic-differentiation materials stay excluded (Eigen constraint, `docs/STAGE1_VERIFICATION.md` §7.6) |
+| **M6** full verification/deploy | 🟡 image + T1/T2/T2b/T6 green; the 78-deck `validation/` regression (T4) and the T3 geometry remain |

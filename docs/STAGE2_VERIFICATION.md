@@ -54,8 +54,8 @@ The reproducible version of this is `docker/build_geos_mat_image.sh`
 
 ## 4. Results
 
-Stage 2 is **green**: every T1/T2/T2b check passes; T6 is skipped in this build
-(no `ENABLE_MARMOT`, see Stage 3).
+Stage 2 and the Stage-3 Marmot adapter are **green**: T1, T2, T2b and T6 all
+pass in a single `ENABLE_MFRONT=ON ENABLE_MARMOT=ON` build.
 
 ```
 ==> checking the acceptance criteria T1/T2 (compare_results.py)
@@ -65,7 +65,7 @@ Stage 2 is **green**: every T1/T2/T2b check passes; T6 is skipped in this build
   PASS  T2 hydrostatic load path reached 5e-3 (axial and radial)
   PASS  T2 Hoek-Brown stress == MTest reference (sigma_ax=1.395348e-01 MPa, ref=1.395350e-01 MPa, rel. diff=1.66e-06)
   PASS  T2 hydrostatic state is isotropic (axial == radial stress)
-  SKIP  T6 Marmot (ENABLE_MARMOT not present in this build)
+  PASS  T6 Marmot LinearElastic == built-in model (rel. diff axial=0.00e+00, radial=0.00e+00)
 
 All Stage-2 acceptance checks passed.
 
@@ -113,6 +113,29 @@ comparing with `mtest` run on the same amd64 library:
   decks (`precision`), so the T1 machine-precision and T2/T2b comparisons are
   meaningful.
 
+### 4.3 Stage-3 (Marmot) commissioning
+
+Switching the same build on for Marmot (`ENABLE_MARMOT=ON`) surfaced three
+issues, all fixed:
+
+1. **Warning policy.** GEOS compiles with `-Werror -Wfloat-equal -Wcast-qual
+   -Wunused-parameter`; Marmot's Eigen/Fastor headers trip them, so
+   `MarmotSolidModel.cpp` (and the two files that dispatch to it) would not
+   compile. Fixed by exposing the Marmot include directories as **system**
+   headers (`-isystem`, warnings suppressed) and dropping `-Werror` for those
+   three translation units only — the same per-file approach as the MFront
+   includes, so no other target's flags change.
+2. **Adapter API bug.** `stateLayout.getSpan()` was called with its arguments
+   swapped; the signature is `getSpan(double* base, const std::string& name)`.
+   Fixed.
+3. **Deck separator.** GEOS' XML input-string validator rejects `,`, `{` and
+   `}` inside an attribute, so the Marmot "flat numeric array" cannot be
+   comma-separated. Both `<MFront>` and `<Marmot>` use `;`.
+
+T6 then passes: Marmot's `LinearElastic` reproduces the built-in
+`ElasticIsotropic` stress to machine precision (`rel. diff 0.0`); the adapter
+log confirms `Marmot model 'rock': material 'LinearElastic' created (2
+properties, 0 state scalars)`.
 
 ## 5. What is not covered here
 
