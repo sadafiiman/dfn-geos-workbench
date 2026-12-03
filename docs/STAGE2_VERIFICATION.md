@@ -150,3 +150,25 @@ properties, 0 state scalars)`.
   code); they run in CPU and hybrid simulations, not in device kernels.
 * **Marmot AD materials**: excluded (they require a specific Eigen build,
   `docs/STAGE1_VERIFICATION.md` §7.6); only the small-strain family is wired.
+
+## 6. Packaging — `dfn-geos-mat:1.0` (T5)
+
+The image was produced on this host by committing the amd64 toolchain container
+(`geosx/ubuntu24.04-gcc13:364-1112` + installed TFEL/MGIS, Marmot and the built
+`geosx`), since `docker build` cannot run cargo-culted apt steps here
+(overlayfs).  The reproducible route is `docker/build_geos_mat_image.sh
+WITH_MARMOT=1`.
+
+```
+$ docker images | grep dfn-geos-mat
+dfn-geos-mat:1.0  4.4GB
+$ docker run --rm dfn-geos-mat:1.0 /opt/geos/bin/geosx            # starts, 0 missing libs
+```
+
+Running the **whole** acceptance suite *inside* the image (T1/T2/T2b/T6) passes
+identically to the host run above; the image therefore carries GEOS + the
+`<MFront>`/`<Marmot>` extension + TFEL/MGIS + Marmot + the compiled Hoek–Brown
+behaviour self-contained.  The panel's deck-snippet generator
+(`panel/materials.py`) emits exactly the `<MFront>`/`<Marmot>` blocks this suite
+runs (checked against `geos-tests/stage2/decks/*.xml`), so the panel→GEOS path
+and the verified path are the same deck contract.

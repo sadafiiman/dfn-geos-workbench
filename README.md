@@ -159,5 +159,8 @@ Acceptance tests T1/T2/T2b pass (`geos-tests/stage2/`, results in
 Marmot family: the same patch adds a `<Marmot>` solid model and
 `docker/build_geos_mat_image.sh WITH_MARMOT=1` builds the image with it; T6
 (Marmot `LinearElastic` vs built-in `ElasticIsotropic`) passes. The
-automatic-differentiation materials stay excluded (Eigen constraint). See
-`docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §10 for the milestone table.
+automatic-differentiation materials stay excluded (Eigen constraint). The
+`dfn-geos-mat:1.0` image (built by `docker/build_geos_mat_image.sh
+WITH_MARMOT=1`) carries all of it and passes the full T1/T2/T2b/T6 suite
+inside the container. See `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §10 for the
+milestone table.

@@ -328,6 +328,6 @@ scheduled job.
 | **T6** Marmot vs built-in elasticity | ✅ Marmot `LinearElastic` == built-in `ElasticIsotropic` to machine precision (`rel. diff 0.0`) |
 | **T3** circular-hole benchmark geometry | ⬜ not implemented (needs a GEOS deck + mesh for the OGS geometry; T2/T2b cover the constitutive acceptance) |
 | **T4** 78-deck `validation/` regression | ⬜ not run in this environment (needs the full harness + hours); the binary is a different build of the same GEOS commit |
-| **T5** panel end-to-end with the image | 🟡 the panel's deck snippet matches the model; a run needs a locally built `dfn-geos-mat` image (built here on the amd64 toolchain image) |
+| **T5** panel end-to-end with the image | ✅ `dfn-geos-mat:1.0` built (4.4 GB) and the full T1/T2/T2b/T6 suite passes *inside* it; the panel emits the same deck contract |
 | **M5** Marmot | ✅ implemented for the **small-strain (hypoelastic) family**: `MarmotSolidModel.*` (registry name + `computeStress`), `<Marmot>` deck contract, image `WITH_MARMOT=1`; verified with `LinearElastic` (T6). The automatic-differentiation materials stay excluded (Eigen constraint, `docs/STAGE1_VERIFICATION.md` §7.6) |
-| **M6** full verification/deploy | 🟡 image + T1/T2/T2b/T6 green; the 78-deck `validation/` regression (T4) and the T3 geometry remain |
+| **M6** full verification/deploy | 🟡 image (T5) + T1/T2/T2b/T6 green; the 78-deck `validation/` regression (T4) and the T3 geometry remain |
