@@ -1,0 +1,122 @@
+<?xml version="1.0" ?>
+<!-- T3 control — the same circular-hole geometry and loading as
+     t3_kirsch_base.xml, but with the built-in ElasticIsotropic model
+     (E = 1e4 MPa, nu = 0.2).  This validates the mesh and boundary conditions
+     independently of the MFront adapter and gives the elastic (Kirsch)
+     reference against which the Hoek-Brown run is compared. -->
+<Problem>
+  <Constitutive>
+    <ElasticIsotropic
+      name="rock"
+      defaultDensity="2700"
+      defaultYoungModulus="1.0e4"
+      defaultPoissonRatio="0.2" />
+  </Constitutive>
+
+  <ElementRegions>
+    <CellElementRegion
+      name="Omega"
+      cellBlocks="{ * }"
+      materialList="{ rock }" />
+  </ElementRegions>
+
+  <FieldSpecifications>
+    <FieldSpecification
+      name="Sxx"
+      initialCondition="1"
+      setNames="{ all }"
+      objectPath="ElementRegions"
+      fieldName="rock_stress"
+      component="0"
+      scale="-11.25" />
+
+    <FieldSpecification
+      name="Syy"
+      initialCondition="1"
+      setNames="{ all }"
+      objectPath="ElementRegions"
+      fieldName="rock_stress"
+      component="1"
+      scale="-9.0" />
+
+    <FieldSpecification
+      name="Szz"
+      initialCondition="1"
+      setNames="{ all }"
+      objectPath="ElementRegions"
+      fieldName="rock_stress"
+      component="2"
+      scale="-15.0" />
+
+    <Traction
+      name="WellLoad"
+      setNames="{ rneg }"
+      objectPath="faceManager"
+      scale="-2.0"
+      tractionType="normal" />
+
+    <FieldSpecification
+      name="xconstraint"
+      objectPath="nodeManager"
+      fieldName="totalDisplacement"
+      component="0"
+      scale="0.0"
+      setNames="{ xneg, xpos }" />
+
+    <FieldSpecification
+      name="yconstraint"
+      objectPath="nodeManager"
+      fieldName="totalDisplacement"
+      component="1"
+      scale="0.0"
+      setNames="{ tneg, tpos, ypos }" />
+
+    <FieldSpecification
+      name="zconstraint"
+      objectPath="nodeManager"
+      fieldName="totalDisplacement"
+      component="2"
+      scale="0.0"
+      setNames="{ zneg, zpos }" />
+  </FieldSpecifications>
+
+  <Tasks>
+    <PackCollection
+      name="stressCollection"
+      objectPath="ElementRegions/Omega/cb1"
+      fieldName="averageStress" />
+  </Tasks>
+
+  <Outputs>
+    <VTK
+      name="vtkOutput"
+      plotFileRoot="plot_elastic"
+      format="ascii" />
+    <TimeHistory
+      name="stressOutput"
+      sources="{/Tasks/stressCollection}"
+      filename="stress_history_elastic" />
+  </Outputs>
+
+  <Solvers gravityVector="{0.0, 0.0, 0.0}">
+    <SolidMechanicsLagrangianFEM
+      name="mechanicsSolver"
+      logLevel="1"
+      discretization="FE1"
+      targetRegions="{ Omega }">
+      <NonlinearSolverParameters
+        newtonTol="1.0e-5"
+        newtonMaxIter="20" />
+      <LinearSolverParameters
+        directParallel="0" />
+    </SolidMechanicsLagrangianFEM>
+  </Solvers>
+
+  <NumericalMethods>
+    <FiniteElements>
+      <FiniteElementSpace
+        name="FE1"
+        order="1" />
+    </FiniteElements>
+  </NumericalMethods>
+</Problem>

@@ -1,0 +1,45 @@
+<?xml version="1.0" ?>
+<!-- T3 elastic control (mesh + events) — same geometry as t3_kirsch_smoke.xml,
+     but including the built-in ElasticIsotropic base deck. -->
+<Problem>
+  <Included>
+    <File name="./t3_elastic_base.xml"/>
+  </Included>
+
+  <Mesh>
+    <InternalWellbore
+      name="mesh1"
+      elementTypes="{ C3D8 }"
+      radius="{ 0.1, 5.0 }"
+      theta="{ 0, 180 }"
+      zCoords="{ -1, 1 }"
+      nr="{ 8 }"
+      nt="{ 12 }"
+      nz="{ 1 }"
+      trajectory="{ { 0.0, 0.0, -1.0 },
+                    { 0.0, 0.0, 1.0 } }"
+      autoSpaceRadialElems="{ 1 }"
+      useCartesianOuterBoundary="0"
+      cellBlockNames="{ cb1 }"/>
+  </Mesh>
+
+  <Events maxTime="1.0">
+    <PeriodicEvent
+      name="solverApplications"
+      forceDt="1"
+      targetExactTimestep="1"
+      target="/Solvers/mechanicsSolver" />
+
+    <PeriodicEvent
+      name="outputs"
+      timeFrequency="1"
+      targetExactTimestep="1"
+      target="/Outputs/vtkOutput" />
+
+    <PeriodicEvent
+      name="stressOutput"
+      timeFrequency="1"
+      targetExactTimestep="0"
+      target="/Outputs/stressOutput" />
+  </Events>
+</Problem>

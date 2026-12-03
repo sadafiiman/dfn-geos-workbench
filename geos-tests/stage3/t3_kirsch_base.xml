@@ -1,0 +1,131 @@
+<?xml version="1.0" ?>
+<!-- T3 — Hoek-Brown (via the MFront/MGIS adapter) in a full GEOS simulation on
+     the OGS-style circular-hole geometry.  The hole is the wellbore (rneg) of
+     GEOS' InternalWellbore mesh; the far-field stress is applied as an initial
+     stress and the hole is loaded by a normal traction.
+
+     The OGS Hoek-Brown behaviour is defined in MPa (its absolute @Epsilon
+     tolerance is not scale invariant), so every stress-like quantity here is in
+     MPa and the lengths in m — a consistent unit system for the constitutive
+     law.  The OGS benchmark material set is used (E = 1e4 MPa, sigma_ci = 30
+     MPa); the far-field stresses are O(sigma_ci) so the rock yields around the
+     hole. -->
+<Problem>
+  <Constitutive>
+    <MFront
+      name="rock"
+      library="./libHoekBrownC2.so"
+      behaviour="HoekBrownC2"
+      materialProperties="YoungModulus:1.0e4;PoissonRatio:0.2;UniaxialCompressiveStrengthF:30.0;CurveFittingParameterF:4.3;ExponentF:0.502;EstimatedParameterF:0.02;InitialJ2:1e-8;J2TOL:1e-6;TransitionAngle:28;UniaxialCompressiveStrengthG:30.0;CurveFittingParameterG:0.05;ExponentG:0.5;EstimatedParameterG:1.0"
+      maxSubSteps="20" />
+  </Constitutive>
+
+  <ElementRegions>
+    <CellElementRegion
+      name="Omega"
+      cellBlocks="{ * }"
+      materialList="{ rock }" />
+  </ElementRegions>
+
+  <FieldSpecifications>
+    <!-- in-situ stress, MPa -->
+    <FieldSpecification
+      name="Sxx"
+      initialCondition="1"
+      setNames="{ all }"
+      objectPath="ElementRegions"
+      fieldName="rock_stress"
+      component="0"
+      scale="-11.25" />
+
+    <FieldSpecification
+      name="Syy"
+      initialCondition="1"
+      setNames="{ all }"
+      objectPath="ElementRegions"
+      fieldName="rock_stress"
+      component="1"
+      scale="-9.0" />
+
+    <FieldSpecification
+      name="Szz"
+      initialCondition="1"
+      setNames="{ all }"
+      objectPath="ElementRegions"
+      fieldName="rock_stress"
+      component="2"
+      scale="-15.0" />
+
+    <!-- wellbore pressure, MPa -->
+    <Traction
+      name="WellLoad"
+      setNames="{ rneg }"
+      objectPath="faceManager"
+      scale="-2.0"
+      tractionType="normal" />
+
+    <FieldSpecification
+      name="xconstraint"
+      objectPath="nodeManager"
+      fieldName="totalDisplacement"
+      component="0"
+      scale="0.0"
+      setNames="{ xneg, xpos }" />
+
+    <FieldSpecification
+      name="yconstraint"
+      objectPath="nodeManager"
+      fieldName="totalDisplacement"
+      component="1"
+      scale="0.0"
+      setNames="{ tneg, tpos, ypos }" />
+
+    <FieldSpecification
+      name="zconstraint"
+      objectPath="nodeManager"
+      fieldName="totalDisplacement"
+      component="2"
+      scale="0.0"
+      setNames="{ zneg, zpos }" />
+  </FieldSpecifications>
+
+  <Tasks>
+    <PackCollection
+      name="stressCollection"
+      objectPath="ElementRegions/Omega/cb1"
+      fieldName="averageStress" />
+  </Tasks>
+
+  <Outputs>
+    <VTK
+      name="vtkOutput"
+      plotFileRoot="plot"
+      format="ascii" />
+    <TimeHistory
+      name="stressOutput"
+      sources="{/Tasks/stressCollection}"
+      filename="stress_history" />
+  </Outputs>
+
+  <Solvers gravityVector="{0.0, 0.0, 0.0}">
+    <SolidMechanicsLagrangianFEM
+      name="mechanicsSolver"
+      logLevel="1"
+      discretization="FE1"
+      targetRegions="{ Omega }">
+      <NonlinearSolverParameters
+        newtonTol="1.0e-5"
+        newtonMaxIter="20" />
+      <LinearSolverParameters
+        directParallel="0" />
+    </SolidMechanicsLagrangianFEM>
+  </Solvers>
+
+  <NumericalMethods>
+    <FiniteElements>
+      <FiniteElementSpace
+        name="FE1"
+        order="1" />
+    </FiniteElements>
+  </NumericalMethods>
+</Problem>
