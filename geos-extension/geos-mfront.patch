@@ -164,10 +164,10 @@ index d78d7bb1bf..ea6359cff5 100644
                                   DuvautLionsSolid< DruckerPrager >,
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
 new file mode 100644
-index 0000000000..b7ed078a93
+index 0000000000..82677ad90d
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
-@@ -0,0 +1,571 @@
+@@ -0,0 +1,578 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -325,6 +325,13 @@ index 0000000000..b7ed078a93
 +    {
 +      strainSegMF[i] = strainIncMF[i] / real64( nSeg );
 +    }
++    // The MFront generic interface computes the strain increment as
++    // (s1.gradients - s0.gradients).  The adapter therefore reports a zero
++    // strain at the start of the sub-step and the increment at its end; the
++    // behaviour's internal state variables (e.g. ElasticStrain) carry the
++    // accumulated history.  Passing the same buffer to both entries would make
++    // the interface see a zero increment and return the previous stress.
++    real64 zeroStrainSeg[6] = {};
 +
 +    bool converged = true;
 +    real64 tangent[36] = {};
@@ -346,7 +353,7 @@ index 0000000000..b7ed078a93
 +      // 4 = consistent tangent operator, 0 = integration only
 +      view.K[0] = ( wantTangent && seg == nSeg - 1 ) ? 4.0 : 0.0;
 +      view.rdt = &rdt;
-+      view.s0.gradients = strainSegMF;
++      view.s0.gradients = zeroStrainSeg;
 +      view.s0.thermodynamic_forces = curStress;
 +      view.s0.material_properties = props;
 +      view.s0.internal_state_variables = curState;
