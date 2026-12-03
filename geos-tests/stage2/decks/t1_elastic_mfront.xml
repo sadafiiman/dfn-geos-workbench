@@ -12,7 +12,8 @@
       radialControl="radial"
       initialStress="0"
       steps="10"
-      outputFile="t1_mfront.txt"
+      precision="12"
+      output="t1_mfront.txt"
       logLevel="1" />
   </Tasks>
 

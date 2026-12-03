@@ -13,7 +13,8 @@
       radialControl="radial"
       initialStress="0"
       steps="10"
-      outputFile="t6_marmot.txt"
+      precision="12"
+      output="t6_marmot.txt"
       logLevel="1" />
   </Tasks>
 

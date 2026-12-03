@@ -13,7 +13,8 @@
       radialControl="radial"
       initialStress="0"
       steps="10"
-      outputFile="t1_iso.txt"
+      precision="12"
+      output="t1_iso.txt"
       logLevel="1" />
   </Tasks>
 

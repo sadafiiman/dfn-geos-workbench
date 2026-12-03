@@ -3,9 +3,14 @@
 
 For every load path (radial strain 0, -5e-4, -1.5e-3, axial ramping to 5e-3)
 an MTest deck and a GEOS TriaxialDriver deck are generated with identical
-loading and the same material set (Pa); both are run, and the final stresses
-are compared.  This goes beyond T2 (one hydrostatic point) and exercises the
-adapter on paths where the behaviour is plastic and the tangent asymmetric.
+loading and the same material set (MPa, as in the OGS benchmark); both are run,
+and the final stresses are compared.  This goes beyond T2 (one hydrostatic
+point) and exercises the adapter on paths where the behaviour is plastic and
+the tangent asymmetric.
+
+The OGS Hoek-Brown behaviour is defined in MPa: its absolute solver tolerance
+(@Epsilon 1e-14) and the J2 regularisation (InitialJ2/J2TOL) are not scale
+invariant, so the material properties follow the OGS benchmark convention.
 
 Requirements: ``mtest`` and ``geosx`` on the PATH (the dfn-geos-mat image has
 both), and ``libHoekBrownC2.so`` in the working directory.
@@ -20,25 +25,25 @@ import sys
 from pathlib import Path
 
 PATHS = [
-    ("uniaxial", 0.0),
-    ("conf-0.5e-3", -5.0e-4),
-    ("conf-1.5e-3", -1.5e-3),
+    ("conf-2.0e-3", -2.0e-3),
+    ("conf-2.5e-3", -2.5e-3),
+    ("conf-3.0e-3", -3.0e-3),
 ]
 MAX_STRAIN = 5.0e-3
 STEPS = 100
 TOL = 1e-4                     # relative: GEOS solver loop vs MTest loop
 
 PROPS = (
-    ("YoungModulus", "1.0e10"),
+    ("YoungModulus", "1.0e4"),
     ("PoissonRatio", "0.2"),
-    ("UniaxialCompressiveStrengthF", "30.0e6"),
+    ("UniaxialCompressiveStrengthF", "30.0"),
     ("CurveFittingParameterF", "4.3"),
     ("ExponentF", "0.502"),
     ("EstimatedParameterF", "0.02"),
     ("InitialJ2", "1e-8"),
     ("J2TOL", "1e-6"),
     ("TransitionAngle", "28"),
-    ("UniaxialCompressiveStrengthG", "30.0e6"),
+    ("UniaxialCompressiveStrengthG", "30.0"),
     ("CurveFittingParameterG", "0.05"),
     ("ExponentG", "0.5"),
     ("EstimatedParameterG", "1.0"),
@@ -57,8 +62,8 @@ def mtest_deck(radial: float) -> str:
 @Real 'tmax' 1.;
 @Real 'em' {MAX_STRAIN};
 @ImposedStrain 'EXX' {{0 : 0, 'tmax' : 'em'}};
-@ImposedStrain 'EYY' {{0 : {radial}}};
-@ImposedStrain 'EZZ' {{0 : {radial}}};
+@ImposedStrain 'EYY' {{0 : 0, 'tmax' : {radial}}};
+@ImposedStrain 'EZZ' {{0 : 0, 'tmax' : {radial}}};
 
 @NonLinearConstraint<Stress> 'SXY';
 @NonLinearConstraint<Stress> 'SXZ';
@@ -75,7 +80,7 @@ def geos_deck(radial: float, tag: str) -> str:
   <Tasks>
     <TriaxialDriver name="driver" material="rock" mode="strainControl"
       axialControl="axial" radialControl="radial" initialStress="0"
-      steps="{STEPS}" outputFile="t2b_{tag}.txt" logLevel="1" />
+      steps="{STEPS}" precision="12" output="t2b_{tag}.txt" logLevel="1" />
   </Tasks>
   <Events maxTime="1">
     <SoloEvent name="run" target="/Tasks/driver" />
@@ -88,7 +93,7 @@ def geos_deck(radial: float, tag: str) -> str:
     <TableFunction name="axial" inputVarNames="{{ time }}"
       coordinates="{{ 0.0, 1.0 }}" values="{{ 0.0, {MAX_STRAIN} }}" />
     <TableFunction name="radial" inputVarNames="{{ time }}"
-      coordinates="{{ 0.0, 1.0 }}" values="{{ {radial}, {radial} }}" />
+      coordinates="{{ 0.0, 1.0 }}" values="{{ 0.0, {radial} }}" />
   </Functions>
 </Problem>
 """

@@ -22,7 +22,11 @@ COL_TIME, COL_EAX, COL_ER1, COL_SIG_AX, COL_SIG_R1 = 0, 1, 2, 4, 5
 
 E_ISO = 1.0e10
 NU_ISO = 0.2
-HB_REFERENCE_PA = 139535.0          # MTest, verify_hydrostatic.res (0.139535 MPa)
+# The OGS Hoek-Brown behaviour is defined in MPa (matching the OGS benchmark and
+# verify_hydrostatic.mtest): its absolute solver tolerance (@Epsilon 1e-14) and
+# the J2 regularisation (InitialJ2/J2TOL) are not scale invariant, so a Pa-scaled
+# problem cannot converge.  MTest reference: 0.139535 MPa.
+HB_REFERENCE_MPA = 0.139535
 TOL_ADAPTER = 1.0e-9                # MFront vs built-in: should be machine precision
 TOL_MTEST = 1.0e-4                  # GEOS solver vs MTest: same engine, different loop
 
@@ -89,12 +93,12 @@ def main() -> int:
     checks.check(
         abs(hb[COL_EAX] - 5.0e-3) < 1e-12 and abs(hb[COL_ER1] - 5.0e-3) < 1e-12,
         "T2 hydrostatic load path reached 5e-3 (axial and radial)")
-    d_ax = rel(hb[COL_SIG_AX], HB_REFERENCE_PA)
-    d_rad = rel(hb[COL_SIG_R1], HB_REFERENCE_PA)
+    d_ax = rel(hb[COL_SIG_AX], HB_REFERENCE_MPA)
+    d_rad = rel(hb[COL_SIG_R1], HB_REFERENCE_MPA)
     checks.check(
         d_ax < TOL_MTEST and d_rad < TOL_MTEST,
         "T2 Hoek-Brown stress == MTest reference "
-        f"(sigma_ax={hb[COL_SIG_AX]:.6e} Pa, ref={HB_REFERENCE_PA:.6e} Pa, "
+        f"(sigma_ax={hb[COL_SIG_AX]:.6e} MPa, ref={HB_REFERENCE_MPA:.6e} MPa, "
         f"rel. diff={d_ax:.2e})")
     checks.check(
         rel(hb[COL_SIG_AX], hb[COL_SIG_R1]) < 1e-9,

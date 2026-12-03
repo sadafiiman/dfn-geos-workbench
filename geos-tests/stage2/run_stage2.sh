@@ -49,9 +49,9 @@ rm -rf src
 # ---------------------------------------------------------------------------
 # 2. run the constitutive driver (strain control, tables written to files)
 # ---------------------------------------------------------------------------
-run_deck() {  # run_deck <deck> <log>
-  say "geosx -i $1"
-  if ! "$GEOSX" -i "$1" > "$2" 2>&1; then
+run_deck() {  # run_deck <deck-in-decks/> <log>
+  say "geosx -i decks/$1"
+  if ! "$GEOSX" -i "decks/$1" > "$2" 2>&1; then
     tail -40 "$2"
     fail "geosx failed on $1"
   fi
@@ -67,7 +67,7 @@ run_deck t2_hoekbrown.xml t2_hoekbrown.log
 
 # T6 (Marmot) needs a build with ENABLE_MARMOT; skip cleanly otherwise.
 say "T6: Marmot LinearElastic (skipped when the build lacks ENABLE_MARMOT)"
-if "$GEOSX" -i t6_marmot_elastic.xml > t6_marmot.log 2>&1 && [ -f t6_marmot.txt ]; then
+if "$GEOSX" -i decks/t6_marmot_elastic.xml > t6_marmot.log 2>&1 && [ -f t6_marmot.txt ]; then
   grep -q "Launching Triaxial Driver" t6_marmot.log \
     || { tail -20 t6_marmot.log; fail "T6 driver did not run"; }
 else
