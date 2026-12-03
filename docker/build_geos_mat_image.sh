@@ -104,7 +104,8 @@ if [ -n "${MARMOT_INSTALL}" ]; then
     ${MARMOT_INSTALL}"
 fi
 
-say "configuring and building geosx (ENABLE_MFRONT${WITH_MARMOT:+=, Marmot}) — the long step"
+if [ "${WITH_MARMOT}" = "1" ]; then _MAT_LABEL=", Marmot"; else _MAT_LABEL=""; fi
+say "configuring and building geosx (ENABLE_MFRONT${_MAT_LABEL}) — the long step"
 docker exec "${NAME}" bash -lc "set -e
   export PATH=/opt/materials/bin:\$PATH LD_LIBRARY_PATH=/opt/materials/lib
   cd /work/GEOS
