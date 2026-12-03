@@ -24,28 +24,27 @@ index 2804dce0c0..012727dea1 100644
  option( ENABLE_TRILINOS "Enables TRILINOS" ON )
  option( ENABLE_HYPRE "Enables HYPRE" ON )
 diff --git a/src/coreComponents/constitutive/CMakeLists.txt b/src/coreComponents/constitutive/CMakeLists.txt
-index 39ddb39771..6645e1a6e8 100644
+index 39ddb39771..eda97b271d 100644
 --- a/src/coreComponents/constitutive/CMakeLists.txt
 +++ b/src/coreComponents/constitutive/CMakeLists.txt
-@@ -197,6 +197,8 @@ set( constitutive_headers
-      solid/PropertyConversions.hpp
-      solid/ReactiveSolid.hpp
-      solid/SolidBase.hpp
-+     solid/MFrontSolidModel.hpp
-+     solid/MarmotSolidModel.hpp
-      solid/SolidUtilities.hpp
-      solid/SolidInternalEnergy.hpp
-      solid/SolidModelDiscretizationOps.hpp
-@@ -335,6 +337,8 @@ set( constitutive_sources
-      solid/ModifiedCamClay.cpp
-      solid/DelftEgg.cpp
-      solid/ElasticIsotropic.cpp
-+     solid/MFrontSolidModel.cpp
-+     solid/MarmotSolidModel.cpp
-      solid/ElasticIsotropicPressureDependent.cpp
-      solid/ElasticTransverseIsotropic.cpp
-      solid/ElasticOrthotropic.cpp
-@@ -393,9 +397,62 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
+@@ -381,6 +381,16 @@ endif()
+ geos_decorate_link_dependencies( LIST decoratedDependencies
+                                  DEPENDENCIES ${dependencyList} )
+ 
++# Optional external constitutive models (see the option blocks below).
++if( ENABLE_MFRONT )
++  list( APPEND constitutive_sources solid/MFrontSolidModel.cpp )
++  list( APPEND constitutive_headers solid/MFrontSolidModel.hpp )
++endif()
++if( ENABLE_MARMOT )
++  list( APPEND constitutive_sources solid/MarmotSolidModel.cpp )
++  list( APPEND constitutive_headers solid/MarmotSolidModel.hpp )
++endif()
++
+ blt_add_library( NAME       constitutive
+                  SOURCES    ${constitutive_sources}
+                  HEADERS    ${constitutive_headers}
+@@ -393,9 +403,68 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
  
  install( TARGETS constitutive LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
  
@@ -61,11 +60,17 @@ index 39ddb39771..6645e1a6e8 100644
 +  if( NOT MFRONT_PREFIX )
 +    message( FATAL_ERROR "ENABLE_MFRONT requires -DMFRONT_PREFIX=<TFEL/MGIS install prefix>" )
 +  endif()
++  # NOTE: the include path is attached to the adapter's translation unit (and
++  # to the two files that dispatch to it) rather than to the target: a PUBLIC
++  # include here would change the compile flags of every GEOS target and force
++  # a full rebuild.
++  set( _mfront_include_dirs "${MFRONT_PREFIX}/include" )
 +  set_source_files_properties( solid/MFrontSolidModel.cpp
-+                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON )
-+  target_compile_definitions( constitutive PRIVATE GEOS_ENABLE_MFRONT )
-+  target_include_directories( constitutive PUBLIC "${MFRONT_PREFIX}/include" )
-+  target_link_libraries( constitutive PUBLIC
++                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
++                                          INCLUDE_DIRECTORIES "${_mfront_include_dirs}" )
++  set_source_files_properties( solid/MFrontSolidModel.cpp
++                               PROPERTIES COMPILE_DEFINITIONS "GEOS_ENABLE_MFRONT" )
++  target_link_libraries( constitutive PRIVATE
 +      "${MFRONT_PREFIX}/lib/libMFrontGenericInterface.so"
 +      "${MFRONT_PREFIX}/lib/libTFELMFrontDatabase.so"
 +      "${MFRONT_PREFIX}/lib/libTFELMaterial.so"
@@ -95,14 +100,14 @@ index 39ddb39771..6645e1a6e8 100644
 +  if( NOT MARMOT_PREFIX )
 +    message( FATAL_ERROR "ENABLE_MARMOT requires -DMARMOT_PREFIX=<Marmot install prefix>" )
 +  endif()
++  set( _marmot_include_dirs "${MARMOT_PREFIX}/include"
++                            "${MARMOT_PREFIX}/include/eigen3"
++                            "${MARMOT_PREFIX}/include/Fastor" )
 +  set_source_files_properties( solid/MarmotSolidModel.cpp
-+                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON )
-+  target_compile_definitions( constitutive PRIVATE GEOS_ENABLE_MARMOT )
-+  target_include_directories( constitutive PUBLIC
-+      "${MARMOT_PREFIX}/include"
-+      "${MARMOT_PREFIX}/include/eigen3"
-+      "${MARMOT_PREFIX}/include/Fastor" )
-+  target_link_libraries( constitutive PUBLIC "${MARMOT_PREFIX}/lib/libMarmot.so" )
++                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
++                                          INCLUDE_DIRECTORIES "${_marmot_include_dirs}"
++                                          COMPILE_DEFINITIONS "GEOS_ENABLE_MARMOT" )
++  target_link_libraries( constitutive PRIVATE "${MARMOT_PREFIX}/lib/libMarmot.so" )
 +  set_target_properties( constitutive PROPERTIES
 +      BUILD_RPATH "${MARMOT_PREFIX}/lib"
 +      INSTALL_RPATH "${MARMOT_PREFIX}/lib" )
@@ -1607,10 +1612,10 @@ index 0000000000..d9fbb097d4
 +#endif /* GEOS_CONSTITUTIVE_SOLID_MARMOTSOLIDMODEL_HPP_ */
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutiveDrivers/CMakeLists.txt b/src/coreComponents/constitutiveDrivers/CMakeLists.txt
-index 883a7c0014..fb1e07cbde 100644
+index 883a7c0014..78276e826d 100644
 --- a/src/coreComponents/constitutiveDrivers/CMakeLists.txt
 +++ b/src/coreComponents/constitutiveDrivers/CMakeLists.txt
-@@ -73,3 +73,19 @@ blt_add_library( NAME       constitutiveDrivers
+@@ -73,3 +73,28 @@ blt_add_library( NAME       constitutiveDrivers
  
  target_include_directories( constitutiveDrivers PUBLIC ${CMAKE_SOURCE_DIR}/coreComponents )
  install( TARGETS constitutiveDrivers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
@@ -1626,15 +1631,24 @@ index 883a7c0014..fb1e07cbde 100644
 +  if( ENABLE_MARMOT )
 +    list( APPEND _geos_external_model_defs GEOS_ENABLE_MARMOT )
 +  endif()
++  set( _geos_external_model_includes "" )
++  if( ENABLE_MFRONT )
++    list( APPEND _geos_external_model_includes "${MFRONT_PREFIX}/include" )
++  endif()
++  if( ENABLE_MARMOT )
++    list( APPEND _geos_external_model_includes
++          "${MARMOT_PREFIX}/include" "${MARMOT_PREFIX}/include/eigen3" "${MARMOT_PREFIX}/include/Fastor" )
++  endif()
 +  set_source_files_properties( solid/TriaxialDriver.cpp
 +                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
++                                          INCLUDE_DIRECTORIES "${_geos_external_model_includes}"
 +                                          COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
 +endif()
 diff --git a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-index c6f9a5b003..bc84e75697 100644
+index c6f9a5b003..6944458fa7 100644
 --- a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
 +++ b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-@@ -116,3 +116,19 @@ install( TARGETS solidMechanicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFI
+@@ -116,3 +116,28 @@ install( TARGETS solidMechanicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFI
  if( externalComponentDeps )
    target_include_directories( solidMechanicsSolvers PUBLIC ${CMAKE_SOURCE_DIR}/externalComponents )
  endif()
@@ -1650,7 +1664,16 @@ index c6f9a5b003..bc84e75697 100644
 +  if( ENABLE_MARMOT )
 +    list( APPEND _geos_external_model_defs GEOS_ENABLE_MARMOT )
 +  endif()
++  set( _geos_external_model_includes "" )
++  if( ENABLE_MFRONT )
++    list( APPEND _geos_external_model_includes "${MFRONT_PREFIX}/include" )
++  endif()
++  if( ENABLE_MARMOT )
++    list( APPEND _geos_external_model_includes
++          "${MARMOT_PREFIX}/include" "${MARMOT_PREFIX}/include/eigen3" "${MARMOT_PREFIX}/include/Fastor" )
++  endif()
 +  set_source_files_properties( SolidMechanicsLagrangianFEM.cpp
 +                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
++                                          INCLUDE_DIRECTORIES "${_geos_external_model_includes}"
 +                                          COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
 +endif()
