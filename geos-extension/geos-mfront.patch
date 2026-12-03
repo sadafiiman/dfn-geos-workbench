@@ -24,7 +24,7 @@ index 2804dce0c0..012727dea1 100644
  option( ENABLE_TRILINOS "Enables TRILINOS" ON )
  option( ENABLE_HYPRE "Enables HYPRE" ON )
 diff --git a/src/coreComponents/constitutive/CMakeLists.txt b/src/coreComponents/constitutive/CMakeLists.txt
-index 39ddb39771..eda97b271d 100644
+index 39ddb39771..a6fdd99a32 100644
 --- a/src/coreComponents/constitutive/CMakeLists.txt
 +++ b/src/coreComponents/constitutive/CMakeLists.txt
 @@ -381,6 +381,16 @@ endif()
@@ -44,7 +44,7 @@ index 39ddb39771..eda97b271d 100644
  blt_add_library( NAME       constitutive
                   SOURCES    ${constitutive_sources}
                   HEADERS    ${constitutive_headers}
-@@ -393,9 +403,68 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
+@@ -393,9 +403,75 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
  
  install( TARGETS constitutive LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
  
@@ -103,9 +103,16 @@ index 39ddb39771..eda97b271d 100644
 +  set( _marmot_include_dirs "${MARMOT_PREFIX}/include"
 +                            "${MARMOT_PREFIX}/include/eigen3"
 +                            "${MARMOT_PREFIX}/include/Fastor" )
++  # Marmot's Eigen/Fastor headers are third-party and do not survive GEOS'
++  # -Werror -Wfloat-equal -Wcast-qual ...; expose them as *system* includes
++  # (warnings suppressed) and drop -Werror for this one translation unit.
++  set( _marmot_compile_options "-Wno-error" )
++  foreach( _dir ${_marmot_include_dirs} )
++    list( APPEND _marmot_compile_options "-isystem" "${_dir}" )
++  endforeach()
 +  set_source_files_properties( solid/MarmotSolidModel.cpp
 +                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
-+                                          INCLUDE_DIRECTORIES "${_marmot_include_dirs}"
++                                          COMPILE_OPTIONS "${_marmot_compile_options}"
 +                                          COMPILE_DEFINITIONS "GEOS_ENABLE_MARMOT" )
 +  target_link_libraries( constitutive PRIVATE "${MARMOT_PREFIX}/lib/libMarmot.so" )
 +  set_target_properties( constitutive PROPERTIES
@@ -1060,10 +1067,10 @@ index 0000000000..93072554fc
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
 new file mode 100644
-index 0000000000..5a32ade672
+index 0000000000..80a719e4c6
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
-@@ -0,0 +1,351 @@
+@@ -0,0 +1,352 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1249,7 +1256,7 @@ index 0000000000..5a32ade672
 +                                                localIndex const q,
 +                                                real64 ( & elasticStrain )[6] ) const
 +{
-+  auto const span = m_material->stateLayout.getSpan( "ElasticStrain", &m_stateNew[k][q][0] );
++  auto const span = m_material->stateLayout.getSpan( &m_stateNew[k][q][0], "ElasticStrain" );
 +  GEOS_ERROR_IF( span.size() != 6,
 +                 GEOS_FMT( "Marmot material: ElasticStrain has {} component(s), "
 +                           "6 expected", span.size() ) );
@@ -1306,12 +1313,13 @@ index 0000000000..5a32ade672
 +
 +  ensureMarmotMaterialsRegistered();
 +
-+  // numeric property list
++  // numeric property list (";"-separated because GEOS' input-string validator
++  // rejects ',' in an XML attribute)
 +  m_materialProperties.clear();
 +  {
 +    std::stringstream stream( m_materialPropertiesString );
 +    std::string token;
-+    while( std::getline( stream, token, ',' ) )
++    while( std::getline( stream, token, ';' ) )
 +    {
 +      if( token.find_first_not_of( " \t" ) == string::npos )
 +      {
@@ -1418,10 +1426,10 @@ index 0000000000..5a32ade672
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp
 new file mode 100644
-index 0000000000..d9fbb097d4
+index 0000000000..9bc3afc372
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,196 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1456,9 +1464,10 @@ index 0000000000..d9fbb097d4
 + *
 + *   <Marmot name="rock"
 + *           model="LinearElastic"
-+ *           materialProperties="1.0e10,0.2" />
++ *           materialProperties="1.0e10;0.2" />
 + *
-+ * (Marmot takes a flat numeric array; the order is the material's.)
++ * (Marmot takes a flat numeric array; the order is the material's.  The values
++ *  are ";"-separated because GEOS' XML input-string validator rejects ",".)
 + */
 +
 +#ifndef GEOS_CONSTITUTIVE_SOLID_MARMOTSOLIDMODEL_HPP_
@@ -1619,10 +1628,10 @@ index 0000000000..d9fbb097d4
 +#endif /* GEOS_CONSTITUTIVE_SOLID_MARMOTSOLIDMODEL_HPP_ */
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutiveDrivers/CMakeLists.txt b/src/coreComponents/constitutiveDrivers/CMakeLists.txt
-index 883a7c0014..78276e826d 100644
+index 883a7c0014..af72eb1b97 100644
 --- a/src/coreComponents/constitutiveDrivers/CMakeLists.txt
 +++ b/src/coreComponents/constitutiveDrivers/CMakeLists.txt
-@@ -73,3 +73,28 @@ blt_add_library( NAME       constitutiveDrivers
+@@ -73,3 +73,34 @@ blt_add_library( NAME       constitutiveDrivers
  
  target_include_directories( constitutiveDrivers PUBLIC ${CMAKE_SOURCE_DIR}/coreComponents )
  install( TARGETS constitutiveDrivers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
@@ -1646,16 +1655,22 @@ index 883a7c0014..78276e826d 100644
 +    list( APPEND _geos_external_model_includes
 +          "${MARMOT_PREFIX}/include" "${MARMOT_PREFIX}/include/eigen3" "${MARMOT_PREFIX}/include/Fastor" )
 +  endif()
++  # Marmot's third-party headers do not survive GEOS' -Werror warnings; expose
++  # the external-model includes as system headers and drop -Werror here.
++  set( _geos_external_model_options "-Wno-error" )
++  foreach( _dir ${_geos_external_model_includes} )
++    list( APPEND _geos_external_model_options "-isystem" "${_dir}" )
++  endforeach()
 +  set_source_files_properties( solid/TriaxialDriver.cpp
 +                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
-+                                          INCLUDE_DIRECTORIES "${_geos_external_model_includes}"
++                                          COMPILE_OPTIONS "${_geos_external_model_options}"
 +                                          COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
 +endif()
 diff --git a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-index c6f9a5b003..6944458fa7 100644
+index c6f9a5b003..dea5dc3a70 100644
 --- a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
 +++ b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-@@ -116,3 +116,28 @@ install( TARGETS solidMechanicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFI
+@@ -116,3 +116,34 @@ install( TARGETS solidMechanicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFI
  if( externalComponentDeps )
    target_include_directories( solidMechanicsSolvers PUBLIC ${CMAKE_SOURCE_DIR}/externalComponents )
  endif()
@@ -1679,8 +1694,14 @@ index c6f9a5b003..6944458fa7 100644
 +    list( APPEND _geos_external_model_includes
 +          "${MARMOT_PREFIX}/include" "${MARMOT_PREFIX}/include/eigen3" "${MARMOT_PREFIX}/include/Fastor" )
 +  endif()
++  # Marmot's third-party headers do not survive GEOS' -Werror warnings; expose
++  # the external-model includes as system headers and drop -Werror here.
++  set( _geos_external_model_options "-Wno-error" )
++  foreach( _dir ${_geos_external_model_includes} )
++    list( APPEND _geos_external_model_options "-isystem" "${_dir}" )
++  endforeach()
 +  set_source_files_properties( SolidMechanicsLagrangianFEM.cpp
 +                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
-+                                          INCLUDE_DIRECTORIES "${_geos_external_model_includes}"
++                                          COMPILE_OPTIONS "${_geos_external_model_options}"
 +                                          COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
 +endif()
