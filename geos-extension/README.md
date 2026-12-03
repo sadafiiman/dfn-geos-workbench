@@ -52,7 +52,7 @@ cmake --build ../geos-build --target geosx --parallel 4
   <MFront name="rock"
           library="./libHoekBrownC2.so"        <!-- dlopen() path -->
           behaviour="HoekBrownC2"
-          materialProperties="YoungModulus:1.0e10;PoissonRatio:0.2;..."  <!-- Name:value;... -->
+          materialProperties="YoungModulus:1.0e4;PoissonRatio:0.2;..."  <!-- Name:value;... -->
           temperature="293.15"                 <!-- optional external state variable -->
           maxSubSteps="8" />                   <!-- optional sub-stepping limit -->
 </Constitutive>
@@ -63,6 +63,19 @@ cmake --build ../geos-build --target geosx --parallel 4
 * `materialProperties` lists exactly the properties the behaviour declares
   (`mgis::behaviour` metadata); the panel's *Materials* page generates this
   string from the introspection table.
+* **Units are the behaviour's own.** Several MFront behaviours (including the
+  OGS Hoek–Brown model) carry *absolute* tolerances that are not scale
+  invariant; give the properties in the units the behaviour was written for.
+  For the OGS Hoek–Brown benchmark that is **MPa**, exactly as in
+  `materials/hoek_brown/verify_hydrostatic.mtest` (`YoungModulus:1.0e4;…;
+  UniaxialCompressiveStrengthF:30.0`). Running it in Pa makes the return
+  mapping fail to converge.
+* The adapter reports the strain increment to MGIS as
+  `s1.gradients - s0.gradients` (a zero strain at the start of the sub-step and
+  the increment at its end); the behaviour's internal state carries the history.
+* `TriaxialDriver` (GEOS 1.1.0) writes its table through the `output` attribute
+  (not `outputFile`) and prints `precision` significant digits (default 4);
+  raise `precision` for numeric comparisons.
 * Only **small-strain, mechanical** behaviours are supported: gradients =
   `Strain` (6 components), thermodynamic forces = `Stress` (6).  The 3D
   hypothesis is used.
@@ -81,8 +94,11 @@ cmake --build ../geos-build --target geosx --parallel 4
 ## Verification
 
 `geos-tests/stage2/` contains T1 (adapter vs built-in `ElasticIsotropic`,
-machine precision) and T2 (Hoek–Brown hydrostatic vs its MTest result).  CI
-builds the image and runs both (`.github/workflows/geos-mfront.yml`).
+machine precision), T2 (Hoek–Brown hydrostatic vs its MTest result) and T2b
+(Hoek–Brown on three confined paths, MTest run side by side).  All pass;
+`docs/STAGE2_VERIFICATION.md` §4 records the results and the two bugs found
+while commissioning the adapter.  CI builds the image and runs
+them (`.github/workflows/geos-mfront.yml`).
 
 ## Upstream
 

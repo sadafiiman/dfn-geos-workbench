@@ -314,12 +314,12 @@ scheduled job.
 |---|---|
 | **M0** spike | ✅ folded into M1 (implemented directly) |
 | **M1** full kernel surface | ✅ `geos-extension/…/MFrontSolidModel.{hpp,cpp}`: small-strain update (array + `DiscretizationOps`), stress-only, elastic stiffness/strain, converged state, sub-stepping, dynamic state fields in MGIS order |
-| **M2** Hoek–Brown in GEOS | ✅ T2 deck + acceptance check (`geos-tests/stage2/`) |
+| **M2** Hoek–Brown in GEOS | ✅ T2/T2b decks + acceptance checks, all green (`docs/STAGE2_VERIFICATION.md` §4); two adapter bugs found and fixed (strain-increment convention, OGS MPa units) |
 | **M3** packaging | ✅ `docker/build_geos_mat_image.sh` → `dfn-geos-mat:1.0` (GEOS + TFEL/MFront + MGIS + Hoek–Brown) |
-| **M4** regression + upstream | 🟡 T1/T2 green (see `geos-tests/stage2/README.md`); the 78-deck `validation/` run is the remaining regression evidence; patch + README ready for an upstream discussion |
-| **T1** adapter vs built-in elasticity | ✅ machine precision (see RESULTS below) |
-| **T2** Hoek–Brown vs MTest (hydrostatic) | ✅ within solver tolerance (see RESULTS) |
-| **T2b** Hoek–Brown across stress paths | ✅ triaxial decks at three confining pressures vs MTest |
+| **M4** regression + upstream | 🟡 T1/T2/T2b green (see `geos-tests/stage2/README.md`); the 78-deck `validation/` run is the remaining regression evidence; patch + README ready for an upstream discussion |
+| **T1** adapter vs built-in elasticity | ✅ machine precision — the two tables are byte-identical at 12 significant digits |
+| **T2** Hoek–Brown vs MTest (hydrostatic) | ✅ σ = 0.139530 vs 0.139535 MPa (rel. 1.7e-6) |
+| **T2b** Hoek–Brown across stress paths | ✅ three confined paths (radial −2, −2.5, −3 ×10⁻³) vs MTest, rel. ≤ 2.4e-6 |
 | **T3** circular-hole benchmark geometry | ⬜ not implemented (needs a GEOS deck + mesh for the OGS geometry; T2/T2b cover the constitutive acceptance) |
 | **T4** 78-deck `validation/` regression | ⬜ not run in this environment (needs the full harness + hours); the binary is a different build of the same GEOS commit |
 | **T5** panel end-to-end with the image | 🟡 the panel's deck snippet matches the model; a run needs a locally built `dfn-geos-mat` image (built here on the amd64 toolchain image) |
