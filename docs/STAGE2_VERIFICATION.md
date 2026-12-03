@@ -142,10 +142,13 @@ properties, 0 state scalars)`.
 * **T3** (OGS circular-hole geometry): the constitutive acceptance is covered
   by T2/T2b; the benchmark *geometry* needs a GEOS deck + mesh and is not
   built here.
-* **T4** (78-deck `validation/` regression): the binary is a different build
-  of the same GEOS commit; a subset comparison against the pre-extension
-  binary is described in `validation/README.md` and can be run with
-  `validation/run_decks.py`.
+* **T4** (full 78-deck `validation/` regression): not run end-to-end — it needs
+  the stock build of the *same* GEOS commit, which is not available here.  A
+  spot-check was run instead: the extension leaves every other target's compile
+  flags byte-identical (the same objects are reused), and **31 of the 32** stock
+  `inputFiles/constitutiveDriver` decks run cleanly with the extension-enabled
+  `geosx` (the single failure is `triaxialDriver_base.xml`, an include-only base
+  file).  The full run is `validation/run_decks.py` (`validation/README.md`).
 * **Device execution**: the adapters are host-only (MGIS/Marmot are host
   code); they run in CPU and hybrid simulations, not in device kernels.
 * **Marmot AD materials**: excluded (they require a specific Eigen build,
