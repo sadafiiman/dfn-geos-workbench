@@ -249,11 +249,21 @@ I'll give you a stress."* Those 13 numbers are the rock-mass parameters
 `docs/MATERIAL_LIBRARIES.md` §7.
 
 Finally, the **GEOS deck section** card generates the XML that will bind
-this model into a GEOS input file, plus an MTest deck. **Important and
-honest:** a stock GEOS cannot read that `<MFront>` block yet — loading
-external models *inside GEOS* is the Stage-2 interface described in
-`report/constitutive_libraries_report.md` §5. Everything up to that
-boundary (install → compile → verify → deck section) works today.
+this model into a GEOS input file, plus an MTest deck. A **stock** GEOS still
+cannot read that `<MFront>` block, but the Stage-2 extension
+(`geos-extension/`, a small additive patch) adds it and is verified end to end
+— the Hoek–Brown behaviour runs inside GEOS and matches MTest on the
+hydrostatic and confined benchmark paths (T1/T2/T2b,
+`docs/STAGE2_VERIFICATION.md`). Two things to know when you use it:
+
+* give the properties in the units the behaviour expects — the OGS Hoek–Brown
+  benchmark is defined in **MPa** (`σ_ci = 30`, not `30e6`); its absolute
+  tolerances make a Pa-scaled deck fail to converge;
+* the deck section in the panel already produces the right attribute names
+  (`output`, not `outputFile`; see the tutorial's deck snippet).
+
+The interface design and cost are in
+`report/constitutive_libraries_report.md` §5.
 
 ---
 
@@ -333,8 +343,12 @@ conda create -n marmot -c https://repo.prefix.dev/matthiasneuner/edelweiss -c co
 
 The panel picks Marmot up automatically once a prefix with `include/Marmot`
 exists (or set **Settings → Marmot install prefix**). Marmot's *models* are
-used from C++, so — like the GEOS `<MFront>` block — they need the Stage-3
-interface to appear inside a GEOS simulation.
+used from C++, and the Stage-3 extension adds a `<Marmot>` block to GEOS for
+the **small-strain (hypoelastic)** material family
+(`docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §4). The automatic-differentiation
+materials stay excluded (they need a specific Eigen build), and the T6
+acceptance test (`geos-tests/stage2/decks/t6_marmot_elastic.xml`) needs a GEOS
+build with `ENABLE_MARMOT=ON`.
 
 ---
 

@@ -165,9 +165,10 @@ Ubuntu/WSL2) or, **on Windows always**, provided as the docker image
 here; the panel mounts `materials/` at `/work`). *Settings → Material
 libraries* selects `auto|native|docker`. Beginner click-by-click in
 [`TUTORIAL_MATERIALS.md`](TUTORIAL_MATERIALS.md), full reference in
-[`MATERIAL_LIBRARIES.md`](MATERIAL_LIBRARIES.md). The
-dfnWorks→GEOS pipeline is not affected; the GEOS-side loading of these
-models is the Stage-2 work described in
+[`MATERIAL_LIBRARIES.md`](MATERIAL_LIBRARIES.md). The dfnWorks→GEOS pipeline
+is not affected; loading these models *inside GEOS* is the implemented
+Stage-2/3 interface (`geos-extension/`, verified in
+[`STAGE2_VERIFICATION.md`](STAGE2_VERIFICATION.md)), designed in
 `report/constitutive_libraries_report.md`.
 
 ---

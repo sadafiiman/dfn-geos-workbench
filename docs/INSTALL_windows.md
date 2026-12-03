@@ -193,6 +193,11 @@ the image) or force `docker`; *image* blank = auto-detect
 `/work`, so compiled behaviours land on your Windows disk. Build with Marmot:
 `--build-arg WITH_MARMOT=1`.
 
+Loading those behaviours *inside GEOS* uses the added `<MFront>`/`<Marmot>`
+solid model; the GEOS-with-extension image is `dfn-geos-mat:1.0`
+(`docker/build_geos_mat_image.sh`, `WITH_MARMOT=1` for Stage 3), verified in
+`docs/STAGE2_VERIFICATION.md`.
+
 **WSL2** remains an alternative (`setup_materials_windows.ps1` without
 `-WithMaterials` installs natively inside the distro). A **native MSVC**
 toolchain is out of scope for now — status in

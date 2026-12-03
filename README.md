@@ -69,8 +69,8 @@ dfn-geos-workbench/
 ├── docker/                        ← materials.Dockerfile (dfn-materials:1.0) +
 │                                    build_materials_image.sh (restricted-Docker fallback)
 │                                    build_geos_mat_image.sh → dfn-geos-mat:1.0
-├── geos-extension/                ← Stage 2: GEOS patch adding <MFront> (MGIS adapter)
-├── geos-tests/stage2/             ← T1/T2 acceptance tests (TriaxialDriver decks)
+├── geos-extension/                ← Stages 2/3: GEOS patch adding <MFront> (MGIS) + <Marmot>
+├── geos-tests/stage2/             ← T1/T2/T2b (+T6) acceptance tests (TriaxialDriver decks)
 └── docs/
     ├── TUTORIAL_windows.pdf      ← illustrated input→output walkthrough
     ├── TUTORIAL_MATERIALS.md      ← beginner tutorial: install, verify, first model
@@ -78,6 +78,7 @@ dfn-geos-workbench/
     ├── INSTALL_windows.md         ← deployment platform
     ├── MATERIAL_LIBRARIES.md      ← MFront/MGIS · Marmot install & usage
     ├── STAGE1_VERIFICATION.md     ← step-by-step install + verified results
+    ├── STAGE2_VERIFICATION.md     ← GEOS-side build + T1/T2/T2b results
     ├── GEOS_MATERIAL_INTERFACE_PLAN.md ← Stages 2–3 + Windows plan (what's left)
     └── USER_GUIDE.md              ← panel manual
 ```
@@ -147,9 +148,15 @@ every step, the confirmed version pair (TFEL 5.1.0 + MGIS 3.1, python
 bindings working), the compiled OpenGeoSys Hoek–Brown behaviour and its
 passing MTest hydrostatic verification.
 
-**Stage 2 is implemented**: `geos-extension/` adds the `<MFront>` solid model
-(an MGIS adapter, `ENABLE_MFRONT`-gated, patch against GEOS `2a2ebd174e`), and
-`docker/build_geos_mat_image.sh` produces **`dfn-geos-mat:1.0`** — a GEOS that
-loads MFront behaviours at runtime. Acceptance tests T1/T2 live in
-`geos-tests/stage2/` (CI: `.github/workflows/geos-mfront.yml`). Marmot inside
-GEOS (Stage 3) remains open — see `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §10.
+**Stage 2 is implemented and verified**: `geos-extension/` adds the `<MFront>`
+solid model (an MGIS adapter, `ENABLE_MFRONT`-gated, patch against GEOS
+`2a2ebd174e`), and `docker/build_geos_mat_image.sh` produces
+**`dfn-geos-mat:1.0`** — a GEOS that loads MFront behaviours at runtime.
+Acceptance tests T1/T2/T2b pass (`geos-tests/stage2/`, results in
+`docs/STAGE2_VERIFICATION.md` §4; CI: `.github/workflows/geos-mfront.yml`).
+
+**Stage 3 is implemented** for the small-strain (hypoelastic) Marmot family:
+the same patch adds a `<Marmot>` solid model, and
+`docker/build_geos_mat_image.sh WITH_MARMOT=1` builds the image with it. The
+automatic-differentiation materials stay excluded (Eigen constraint). See
+`docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §10 for the milestone table.

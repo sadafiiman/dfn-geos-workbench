@@ -249,16 +249,19 @@ Keep the panel's *GEOS* configuration as documented in
    ```xml
    <MFront name="rock_hoek_brown"
      library="materials/compiled/HoekBrownC2/libHoekBrownC2.so"
-     behaviour="HoekBrownC2">
-     <MaterialProperties> ... </MaterialProperties>
-   </MFront>
+     behaviour="HoekBrownC2"
+     materialProperties="YoungModulus:1.0e4;PoissonRatio:0.2;UniaxialCompressiveStrengthF:30.0;…"
+     maxSubSteps="10" />
    ```
 
-   > **Caveat (honest scope):** this section is for a GEOS build that
-   > provides the external-material solid model — the Stage-2 GEOS–MGIS
-   > interface (report §5). A stock GEOS build rejects the `<MFront>` block.
-   > Until then, use the generated **MTest deck** to verify behaviours, and
-   > the snippet as the reference contract for the Stage-2 implementation.
+   > **Scope:** the snippet binds a behaviour into a GEOS build that provides
+   > the external-material solid model — the `geos-extension/` patch
+   > (`ENABLE_MFRONT` / `ENABLE_MARMOT`). A stock GEOS rejects the block.
+   > The Hoek–Brown `<MFront>` block is verified inside GEOS in
+   > `geos-tests/stage2/` (T1/T2/T2b, `docs/STAGE2_VERIFICATION.md`); the
+   > generated **MTest deck** verifies the behaviour standalone.
+   > Give the properties in the behaviour's units — the OGS Hoek–Brown
+   > benchmark is MPa, not Pa (see §7).
 
 Everything the page produces lives under the panel home:
 

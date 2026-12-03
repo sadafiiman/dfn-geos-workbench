@@ -269,19 +269,22 @@ wired into this package:
 | `docs/STAGE1_VERIFICATION.md` | step-by-step install/verification runbook + the **recorded results of a completed Stage-1 run** (versions, MTest log, panel acceptance test) |
 | `tests/test_materials.py` | standard-library-only tests for the new module (25 at the time of writing) |
 
-The GEOS XML snippet (`<MFront library=… behaviour=…>` + property block) is
-the **data contract** Stage 2 implements; a stock GEOS build rejects it —
-that limitation is stated on the page, in the docs, and here.
+The GEOS XML snippet (`<MFront library=… behaviour=… materialProperties=…>`) is
+the **data contract**; a stock GEOS build rejects it, and the Stage-2 extension
+(`geos-extension/`) implements it.  Stage 2 (MFront/MGIS) and Stage 3 (Marmot,
+small-strain family) are now implemented and Stage 2 is verified end to end
+(T1/T2/T2b, `docs/STAGE2_VERIFICATION.md`); Stage 3's acceptance test (T6) needs
+a GEOS build with `ENABLE_MARMOT=ON`.
 
 ## 7. Development plan and effort estimate
 
-| Stage | Content | Estimate | Depends on |
+| Stage | Content | Estimate | Status |
 |---|---|---|---|
-| 1 — Installation | TFEL/MGIS/Gallery/Marmot installs, Hoek–Brown standalone | **done & verified** (this version; see `docs/STAGE1_VERIFICATION.md`) | — |
-| 2 — MFront integration | GEOS fork: `MFront` solid model on MGIS; deck interface; CI build matrix (Linux first) | 4–6 person-weeks | Stage 1 |
-| 2b — Hoek–Brown in GEOS | run the model through the Stage-2 interface; verify against OGS benchmark results | 0.5–1 person-week | Stage 2 |
-| 3 — Marmot integration | `Marmot` solid model on Marmot's material-point API; deck interface | 3–5 person-weeks | Stage 2 (shared plumbing) |
-| 4 — Verification & deployment | re-run `validation/` (78 decks), benchmark suite, packaging (docker image `dfn-geos-mat:1.0`), docs | 2–3 person-weeks | Stages 2–3 |
+| 1 — Installation | TFEL/MGIS/Gallery/Marmot installs, Hoek–Brown standalone | done & verified | ✅ `docs/STAGE1_VERIFICATION.md` |
+| 2 — MFront integration | GEOS fork: `MFront` solid model on MGIS; deck interface; CI build matrix (Linux first) | 4–6 person-weeks | ✅ `geos-extension/` (`ENABLE_MFRONT`) |
+| 2b — Hoek–Brown in GEOS | run the model through the Stage-2 interface; verify against OGS benchmark results | 0.5–1 person-week | ✅ T1/T2/T2b green (`docs/STAGE2_VERIFICATION.md`) |
+| 3 — Marmot integration | `Marmot` solid model on Marmot's material-point API; deck interface | 3–5 person-weeks | ✅ small-strain family (`ENABLE_MARMOT`); AD materials excluded |
+| 4 — Verification & deployment | re-run `validation/` (78 decks), benchmark suite, packaging (`dfn-geos-mat:1.0`), docs | 2–3 person-weeks | 🟡 image + Stage-2 verification done; 78-deck regression open |
 
 Linux/CPU first, matching the proposal. A docker image carrying
 GEOS+TFEL+MGIS+the compiled behaviours removes the toolchain from the

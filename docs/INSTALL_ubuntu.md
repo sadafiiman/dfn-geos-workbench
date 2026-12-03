@@ -180,11 +180,12 @@ bash setup_materials_ubuntu.sh --with-marmot   # + Marmot
 
 Then start the panel and open the **Materials** page: it detects the
 toolchain, compiles `.mfront` behaviours, verifies them with MTest and
-generates the GEOS deck section. Beginner walkthrough:
-`docs/TUTORIAL_MATERIALS.md`; full reference, Windows notes and
+generates the GEOS deck section. Loading those behaviours **inside GEOS** is
+the added `<MFront>`/`<Marmot>` solid model (Stage 2/3,
+`geos-extension/`; verified in `docs/STAGE2_VERIFICATION.md`). Beginner
+walkthrough: `docs/TUTORIAL_MATERIALS.md`; full reference, Windows notes and
 troubleshooting: `docs/MATERIAL_LIBRARIES.md`; dependencies, licensing and
-the GEOS-side integration plan:
-`report/constitutive_libraries_report.md`.
+the GEOS-side integration plan: `report/constitutive_libraries_report.md`.
 
 Note: TFEL 5.x needs a C++20 compiler (gcc ≥ 11) and cmake ≥ 3.20 — Ubuntu
 24.04 is fine out of the box; on older releases update cmake first
