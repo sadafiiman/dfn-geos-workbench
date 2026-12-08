@@ -578,6 +578,8 @@ def render_report(state: dict, out: Path) -> Path:
               "constant) depend on dfnGen's cluster filter, which can leave "
               "a fracture family empty after isolation removal — a case "
               "pydfnworks refuses to process.")
+    if SAMPLE.is_dir():
+        pdf.muted("Sample location: " + str(SAMPLE))
 
     pdf.h2("Run summary")
     rows = []
@@ -916,6 +918,11 @@ def main() -> int:
     ap.add_argument("--out", default=str(REPORT_DEFAULT),
                     help="PDF destination (default docs/SAMPLES_REPORT.pdf)")
     args = ap.parse_args()
+
+    if not SAMPLE.is_dir() and not args.report_only:
+        print(f"[flagship] sample not found: {SAMPLE} — the dfnWorks "
+              "checkout is expected next to the workbench", file=sys.stderr)
+        return 1
 
     state = load_state()
     done = state.get("stages", {})
