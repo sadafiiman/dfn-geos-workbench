@@ -76,10 +76,13 @@ PARAMS = {
     "n_poly": 80,
     "orientation_option": 1,
     "boundary_faces": [1, 1, 0, 0, 0, 0],
-    # the example keeps boundary-intersecting fractures (dfnGen default);
-    # dropping them would thin the network so much that a family can end up
-    # empty, which dfnGen refuses ("No fractures ... in the requested family")
-    "ignore_boundary_faces": False,
+    # dfnGen's cluster filter (keepOnlyLargestCluster + boundaryFaces) drops
+    # every fracture cluster that does not span *all* flagged boundary faces;
+    # on the example's 10 m domain with 4 m fractures no cluster does, and a
+    # family can end up empty (dfnGen then aborts).  Keeping isolated
+    # fractures preserves the full requested network (nPoly = 80) — the EDFM
+    # path embeds every fracture anyway.
+    "keep_isolated_fractures": True,
     "ncpu": 4,
     "mesh_dfm": False,            # EDFM is the proven end-to-end path
     "geos_nproc": 1,
@@ -592,6 +595,10 @@ def render_report(state: dict, out: Path) -> Path:
         ["Seed", str(p["seed"])],
         ["Orientation option", str(p["orientation_option"])],
         ["Boundary faces (x,y,z)", "{1, 1, 0, 0, 0, 0}"],
+        ["Isolated fractures kept", "yes (keepIsolatedFractures = 1 — "
+         "dfnGen's cluster filter would otherwise drop every fracture "
+         "cluster that does not span both flagged boundary faces, which "
+         "on this 10 m domain empties a family)"],
         ["Fracture families", "3 rectangular, constant size 2 m"],
     ], aligns=["l", "l"])
     d = st.get("designer", {})
@@ -608,8 +615,9 @@ def render_report(state: dict, out: Path) -> Path:
     if m.get("status") is None:
         pdf.status(None, "stage skipped")
     else:
-        pdf.status(m.get("status"), f"finished in {m.get('seconds', 0):.1f} s"
-                   if m.get("seconds") is not None else "")
+        ok = m.get("status")
+        pdf.status(ok, f"finished in {(m.get('seconds') or 0):.1f} s" if ok
+                   else f"return code {m.get('rc')}")
         pdf.para("The panel generated the dfnWorks driver script from the "
                  "case parameters (dfnGen network generation → LaGriT "
                  "meshing → UGE export) and ran it inside the official "
@@ -869,7 +877,7 @@ def main() -> int:
     state = load_state()
     done = state.get("stages", {})
     if not args.report_only:
-        for name in STAGE_ORDER:
+        for idx, name in enumerate(STAGE_ORDER):
             if name in args.skip:
                 STAGES[name](state, skip=True)
                 continue
@@ -878,6 +886,10 @@ def main() -> int:
                 continue
             log(f"{name}: running …")
             STAGES[name](state, skip=False)
+            # a re-run invalidates everything downstream (later stages build
+            # on this stage's artifacts)
+            for later in STAGE_ORDER[idx + 1:]:
+                state["stages"].pop(later, None)
             save_state(state)
         save_state(state)
     out = Path(args.out)

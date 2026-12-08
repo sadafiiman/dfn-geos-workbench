@@ -115,6 +115,7 @@ class FlagshipSetupTest(unittest.TestCase):
         self.assertEqual(PARAMS["n_poly"], 80)
         self.assertEqual(PARAMS["seed"], 6969420)
         self.assertEqual(PARAMS["domain"], [10.0, 10.0, 10.0])
+        self.assertIs(PARAMS["keep_isolated_fractures"], True)
 
     def test_every_stage_is_registered(self):
         from flagship_report import STAGES, STAGE_ORDER
@@ -131,6 +132,7 @@ class FlagshipSetupTest(unittest.TestCase):
         self.assertIn("trend=35.0", text)
         self.assertIn("plunge=45.0", text)
         self.assertIn("boundaryFaces']['value'] = [1, 1, 0, 0, 0, 0]", text)
+        self.assertIn("keepIsolatedFractures']['value'] = 1", text)
 
 
 if __name__ == "__main__":
