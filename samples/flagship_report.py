@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 """Flagship sample: one dfnWorks example through every recent feature, in PDF.
 
-The dfnWorks ``examples/constant`` deck (three constant-size rectangular
-fracture families, domain 10x10x10 m, seed 6969420) is run through the
-workbench features added most recently, and every stage's real output is
-collected into a single PDF report (``docs/SAMPLES_REPORT.pdf``):
+The dfnWorks ``examples/dfm_4_frac`` deck (four deterministic user
+fractures in a 1 m domain, meshed with the DFN surface mesh *and* the
+conforming DFM mesh) is run through the workbench features added most
+recently, and every stage's real output is collected into a single PDF
+report (``docs/SAMPLES_REPORT.pdf``):
 
-1. **DFN designer**     — case parameters mirrored from the example, sampled
+1. **DFN designer**     — user-fracture table rows mirrored from the example,
                           network preview (XY/XZ/YZ) as vector drawings;
 2. **dfnWorks stage**   — the panel-generated driver meshed inside the
-                          official ``ees16/dfnworks`` docker image;
+                          official ``ees16/dfnworks`` docker image (DFN +
+                          conforming DFM mesh);
 3. **DFN designer, real**— the produced ``dfnGen`` deck imported through the
                           ``.dat`` parser and the *real* fracture polygons
                           previewed from the run outputs;
-4. **mesh converter**   — ``poly_to_geos_edfm.py`` builds the GEOS EDFM deck;
-5. **GEOS stage**       — the deck solved inside the ``dfn-geos`` image;
+4. **mesh converters**  — the conformal path (``dfn_to_geos.py``) and the
+                          EDFM path (``poly_to_geos_edfm.py``);
+5. **GEOS stage**       — the EDFM deck solved inside the ``dfn-geos`` image;
 6. **Materials page**   — toolchain detection, MFront compilation of the
                           OpenGeoSys Hoek-Brown behaviour, MGIS introspection,
                           MTest verification and the generated GEOS deck
@@ -63,52 +66,43 @@ GEOS_IMAGE = "dfn-geos:1.1"
 GEOS_MAT_IMAGE = "dfn-geos-mat:1.0"
 GEOSX = "/opt/geos/bin/geosx"
 MFRONT_IN_IMAGE = "/opt/materials/bin/mfront"
-SAMPLE = ROOT.parent / "dfnWorks" / "examples" / "constant"
+SAMPLE = ROOT.parent / "dfnWorks" / "examples" / "dfm_4_frac"
 
-# The flagship case: the dfnWorks examples/constant driver, expressed as
-# panel case parameters (the panel works in count space: stopCondition=0 and
-# nPoly = total accepted fractures).  h uses the panel default rather than
-# the example's flow-oriented 0.1 m so the demo meshes in minutes.
+# The flagship case: the shipped dfnWorks examples/dfm_4_frac deck, run
+# exactly as shipped — four deterministic user fractures in a 1 m domain
+# (h = 0.1 m), meshed with the DFN surface mesh *and* the conforming DFM
+# mesh (mesh_dfm), so both converters have real input.  User fractures are
+# deterministic, which makes the flagship reproducible (the stochastic
+# examples/constant deck, by contrast, ends up with an empty fracture
+# family after dfnGen's cluster filtering, which pydfnworks refuses).
+# The panel's "fractures" rows mirror the example's add_user_fract calls.
 PARAMS = {
-    "domain": [10.0, 10.0, 10.0],
-    "h": 0.3,
-    "seed": 6969420,
-    "n_poly": 80,
-    "orientation_option": 1,
-    "boundary_faces": [1, 1, 0, 0, 0, 0],
-    # dfnGen's cluster filter (keepOnlyLargestCluster + boundaryFaces) drops
-    # every fracture cluster that does not span *all* flagged boundary faces;
-    # on the example's 10 m domain with 4 m fractures no cluster does, and a
-    # family can end up empty (dfnGen then aborts).  Keeping isolated
-    # fractures preserves the full requested network (nPoly = 80) — the EDFM
-    # path embeds every fracture anyway.
-    "keep_isolated_fractures": True,
+    "domain": [1.0, 1.0, 1.0],
+    "h": 0.1,
     "ncpu": 4,
-    "mesh_dfm": False,            # EDFM is the proven end-to-end path
+    "mesh_dfm": True,             # the example meshes the conforming DFM too
     "geos_nproc": 1,
-    "families": [
-        {"shape": "rect", "distribution": "constant", "constant": 2.0,
-         "aspect": 1.0, "kappa": 20.0, "probability": 0.25,
-         "beta_distribution": 1, "beta": 0.0, "trend": 0.0, "plunge": 0.0,
-         "hy": {"alpha": 1e-13, "beta": 1.0}},
-        {"shape": "rect", "distribution": "constant", "constant": 2.0,
-         "aspect": 1.0, "kappa": 20.0, "probability": 0.25,
-         "beta_distribution": 1, "beta": 0.0, "trend": 35.0, "plunge": 90.0,
-         "hy": {"alpha": 1e-13, "beta": 1.0}},
-        {"shape": "rect", "distribution": "constant", "constant": 2.0,
-         "aspect": 1.0, "kappa": 20.0, "probability": 0.5,
-         "beta_distribution": 1, "beta": 0.0, "trend": 70.0, "plunge": 45.0,
-         "hy": {"alpha": 1e-13, "beta": 1.0}},
+    "families": [],               # no stochastic families in this example
+    "fractures": [
+        {"shape": "rect", "radii": 0.6, "translation": [-0.4, 0.0, 0.0],
+         "normal": [0.0, 0.0, 1.0], "permeability": 1.0e-12},
+        {"shape": "rect", "radii": 1.0, "aspect_ratio": 0.65,
+         "translation": [0.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0],
+         "permeability": 1.0e-12},
+        {"shape": "rect", "radii": 0.6, "translation": [0.4, 0.0, 0.2],
+         "normal": [0.0, 0.0, 1.0], "permeability": 2.0e-12},
+        {"shape": "rect", "radii": 0.6, "translation": [0.4, 0.0, -0.2],
+         "normal": [0.0, 0.0, 1.0], "permeability": 1.0e-12},
     ],
 }
 
 STAGE_ORDER = ["designer", "mesh", "designer_real", "convert", "geos",
                "materials", "marmot"]
 STAGE_TITLES = {
-    "designer": "DFN designer (parameters + preview)",
-    "mesh": "dfnWorks meshing (docker)",
+    "designer": "DFN designer (user fractures + preview)",
+    "mesh": "dfnWorks meshing (docker, DFN + DFM)",
     "designer_real": "DFN designer on the real run (.dat import)",
-    "convert": "Mesh converter (dfnWorks -> GEOS EDFM)",
+    "convert": "Mesh converters (conformal DFM + EDFM)",
     "geos": "GEOS solver run (docker)",
     "materials": "Materials page (MFront / MGIS / MTest)",
     "marmot": "Marmot flow (dfn-geos-mat image)",
@@ -261,6 +255,7 @@ def stage_designer_real(state: dict, skip: bool) -> None:
         state["stages"]["designer_real"] = {
             "status": False, "error": "no dfnGen .dat deck in the outputs"}
         return
+    t0 = time.perf_counter()
     parsed = parse_dfn_dat(dat_path.read_text(encoding="utf-8",
                                               errors="ignore"))
     data = fractures_from_case(CASE)
@@ -276,43 +271,56 @@ def stage_designer_real(state: dict, skip: bool) -> None:
         n_int = max(n_int, sum(1 for line in conn.open(errors="ignore")
                                if line.strip()
                                and not line.startswith("#")) // 2)
-    # the authored families vs what the deck says (round-trip check)
-    authored = [{k: f.get(k) for k in ("shape", "distribution", "constant",
-                                       "probability", "trend", "plunge")}
-                for f in PARAMS["families"]]
-    imported = [{k: f.get(k) for k in ("shape", "distribution", "constant",
-                                       "probability", "trend", "plunge")}
-                for f in parsed["families"]]
     state["stages"]["designer_real"] = {
         "status": True,
+        "seconds": round(time.perf_counter() - t0, 2),
         "dat_file": str(dat_path.relative_to(CASE)),
-        "params": parsed["params"], "families": imported,
-        "authored_families": authored,
-        "families_match": imported == authored,
+        "params": parsed["params"], "families": parsed["families"],
+        "unmapped": parsed["unmapped"],
         "n_real": len(real.get("fractures", [])),
         "count_label": count_label(real) if real else "",
         "n_intersections": n_int,
         "svgs": [svgs["xy"], svgs["xz"], svgs["yz"]] if data else [],
         "notes": parsed["notes"],
     }
-    log(f"designer_real: .dat imported ({len(imported)} families), "
+    log(f"designer_real: .dat imported ({len(parsed['families'])} families, "
+        f"{len(parsed['unmapped'])} extra keys), "
         f"{len(real.get('fractures', []))} real polygons")
 
 
 def stage_convert(state: dict, skip: bool) -> None:
-    """Mesh converter: dfnWorks job dir -> GEOS EDFM deck."""
+    """Mesh converters: dfnWorks outputs -> GEOS conformal + EDFM decks."""
     if skip:
         state["stages"]["convert"] = {"status": None, "note": "skipped"}
         return
-    out = CASE / "geos_case_edfm"
-    if out.exists():
-        shutil.rmtree(out)
-    cmd = [sys.executable, str(ROOT / "conversion" / "poly_to_geos_edfm.py"),
-           "--job-dir", str(CASE / "output"), "--out", str(out)]
-    rc, text, dur = run(cmd, cwd=ROOT)
-    files = sorted(str(p.relative_to(CASE)) for p in out.rglob("*")
-                   if p.is_file()) if out.is_dir() else []
-    deck = out / "geos_dfn_edfm.xml"
+    out_edfm = CASE / "geos_case_edfm"
+    out_conf = CASE / "geos_case"
+    for out in (out_edfm, out_conf):
+        if out.exists():
+            shutil.rmtree(out)
+    conv = ROOT / "conversion"
+    commands = []
+    dfm_dir = CASE / "output" / "dfm_mesh"
+    if (dfm_dir / "dfm_tet_mesh.inp").is_file():
+        commands.append(("conformal (DFM mesh → VTM + XML)",
+                         [sys.executable, str(conv / "dfn_to_geos.py"),
+                          "--dfm-dir", str(dfm_dir), "--out", str(out_conf)]))
+    commands.append(("EDFM (fracture outlines → XML)",
+                     [sys.executable, str(conv / "poly_to_geos_edfm.py"),
+                      "--job-dir", str(CASE / "output"),
+                      "--out", str(out_edfm)]))
+    results, all_text = [], ""
+    t0 = time.perf_counter()
+    for label, cmd in commands:
+        rc, text, _ = run(cmd, cwd=ROOT)
+        all_text += text
+        results.append({"what": label, "rc": rc})
+    dur = time.perf_counter() - t0
+    files = sorted(
+        str(p.relative_to(CASE)) for p in
+        list(out_edfm.rglob("*")) + list(out_conf.rglob("*"))
+        if p.is_file()) if out_edfm.is_dir() else []
+    deck = out_edfm / "geos_dfn_edfm.xml"
     stats = {}
     if deck.is_file():
         dtext = deck.read_text(encoding="utf-8", errors="ignore")
@@ -320,19 +328,23 @@ def stage_convert(state: dict, skip: bool) -> None:
             "rectangles": len(re.findall(r"<Rectangle\b", dtext)),
             "max_time": (re.search(r'<Events maxTime="([^"]+)"', dtext)
                          or [None, ""])[1],
-            "regions": re.findall(r'<CellElementRegion[^>]*name="([^"]+)"',
-                                  dtext)
-                        or re.findall(r'regionName="([^"]+)"', dtext)[:2],
             "bytes": deck.stat().st_size,
         }
+    vtm = out_conf / "geos_dfn.vtm"
+    conf_stats = {}
+    if vtm.is_file():
+        conf_stats = {"vtm": f"{vtm.stat().st_size / 1024:.1f} KiB",
+                      "blocks": len(re.findall(r"<Block ", vtm.read_text(
+                          encoding="utf-8", errors="ignore")))}
     state["stages"]["convert"] = {
-        "status": rc == 0 and bool(files), "seconds": round(dur, 2), "rc": rc,
-        "command": "python3 conversion/poly_to_geos_edfm.py "
-                   f"--job-dir case/output --out {out.relative_to(ROOT)}",
-        "files": files, "deck_stats": stats,
-        "log_tail": tail(text, 12),
+        "status": all(r["rc"] == 0 for r in results) and bool(files),
+        "seconds": round(dur, 2),
+        "commands": results,
+        "files": files, "deck_stats": stats, "conformal": conf_stats,
+        "log_tail": tail(all_text, 12),
     }
-    log(f"convert: rc={rc}, {len(files)} files, "
+    log(f"convert: {len(results)} converter(s) rc={[r['rc'] for r in results]}"
+        f", {len(files)} files, "
         f"{stats.get('rectangles', '?')} fracture rectangles")
 
 
@@ -353,11 +365,16 @@ def stage_geos(state: dict, skip: bool) -> None:
     cycles = re.findall(r"Time: \S+ s, dt: \S+ s, Cycle: (\d+)", out)
     final_t = re.findall(r"Time: (\S+) s", out)
     outputs = []
-    edfm = CASE / "geos_case_edfm"
-    for p in sorted(edfm.rglob("*")):
-        if p.suffix in (".pvd", ".vtu", ".pvtu", ".vtp") and p.is_file():
-            outputs.append([str(p.relative_to(CASE)),
-                            f"{p.stat().st_size / 1024:.1f} KiB"])
+    # GEOS writes its plots relative to its working directory (the case
+    # root), so scan the whole case for plot files
+    skip_dirs = ("output", "geos_case", "logs")
+    for p in sorted(CASE.rglob("*")):
+        if p.suffix not in (".pvd", ".vtu", ".pvtu", ".vtp") or not p.is_file():
+            continue
+        rel = p.relative_to(CASE)
+        if rel.parts[0] in skip_dirs:
+            continue
+        outputs.append([str(rel), f"{p.stat().st_size / 1024:.1f} KiB"])
     state["stages"]["geos"] = {
         "status": rc == 0, "seconds": round(dur, 2), "rc": rc,
         "command": f"docker run --rm {GEOS_IMAGE} {GEOSX} -i "
@@ -408,6 +425,7 @@ def stage_materials(state: dict, skip: bool) -> None:
     }
     state["stages"]["materials"] = {
         "status": bool(comp["ok"]) and bool(mtest.get("ok")),
+        "seconds": round(time.perf_counter() - t0, 1),
         "env": {k: env.get(k) for k in
                 ("mfront_exe", "mfront_version", "mtest_exe", "mgis_version",
                  "expected_mgis", "pairing_ok", "marmot_dir")},
@@ -491,6 +509,7 @@ def stage_marmot(state: dict, skip: bool) -> None:
         hb_ok = "All T3 acceptance checks passed" in out3
     state["stages"]["marmot"] = {
         "status": bool(suite_ok) and bool(hb_ok),
+        "seconds": round(dur2 + dur3, 1),
         "image": GEOS_MAT_IMAGE,
         "stage2": {"rc": rc2, "seconds": round(dur2, 1),
                    "suite_ok": suite_ok,
@@ -542,19 +561,23 @@ def render_report(state: dict, out: Path) -> Path:
     # ---------------------------------------------------------- cover page --
     pdf.h1("dfn-GEOS Workbench — flagship sample results")
     pdf.para(
-        "One shipped sample — the dfnWorks “constant” example fracture "
-        "network — processed end-to-end by the features added to the "
-        "workbench most recently: the DFN designer (.dat import + network "
-        "preview), the dfnWorks → GEOS pipeline (Quick-process stages), the "
-        "mesh converter, the GEOS solver stage, the Materials page (MFront / "
-        "MGIS / MTest, Hoek-Brown) and the Marmot-enabled GEOS image.  Every "
+        "One shipped sample — the dfnWorks “dfm_4_frac” example — processed "
+        "end-to-end by the features added to the "
+        "workbench most recently: the DFN designer (user-fracture rows, .dat "
+        "import + network preview), the dfnWorks → GEOS pipeline (Quick-"
+        "process stages), both mesh converters, the GEOS solver stage, the "
+        "Materials page (MFront / MGIS / MTest, Hoek-Brown) and the "
+        "Marmot-enabled GEOS image.  Every "
         "number in this report comes from the run recorded next to this PDF "
         f"(samples/flagship/), executed on {today}.")
-    pdf.muted("Sample provenance: dfnWorks/examples/constant (driver.py with "
-              "three constant-size rectangular families, domain 10 m cube, "
-              "seed 6969420).  The panel mesh resolution h = 0.3 m is its "
-              "own default (the example ships h = 0.1 m for flow "
-              "post-processing, which the pipeline does not need).")
+    pdf.muted("Sample provenance: dfnWorks/examples/dfm_4_frac (driver.py "
+              "with four add_user_fract calls), run exactly as shipped — "
+              "domain 1 m, h = 0.1 m, DFM meshing on.  User fractures are "
+              "deterministic, which makes every number in this report "
+              "reproducible; the stochastic examples (e.g. examples/"
+              "constant) depend on dfnGen's cluster filter, which can leave "
+              "a fracture family empty after isolation removal — a case "
+              "pydfnworks refuses to process.")
 
     pdf.h2("Run summary")
     rows = []
@@ -580,30 +603,33 @@ def render_report(state: dict, out: Path) -> Path:
     # ------------------------------------------------------------- sample --
     pdf.h1("1  The flagship sample and the DFN designer")
     pdf.para(
-        "The case is the shipped dfnWorks example “constant”: three "
-        "fracture families of constant size (2 m squares) with trend/plunge "
-        "(0°, 0°), (35°, 90°) and (70°, 45°), family probabilities 0.25 / "
-        "0.25 / 0.5, in a 10 m cubic domain.  In the panel's DFN designer "
-        "(Edit DFN) the same inputs are table rows; the panel works in "
-        "count space, so the example's stopCondition=0 + nPoly=80 map "
-        "directly to the designer's *Number of fractures* field.")
-    p = PARAMS
+        "The case is the shipped dfnWorks example “dfm_4_frac”, run exactly "
+        "as it ships: four deterministic user fractures in a 1 m cubic "
+        "domain (mesh edge h = 0.1 m) — two horizontal squares, one 1 m "
+        "vertical square (aspect 0.65) crossing both, and one more "
+        "horizontal pair offset in z.  User fractures are deterministic, so "
+        "the flagship run is reproducible bit-for-bit, and the DFN designer "
+        "shows them as editable table rows (the *User fractures* table).")
     pdf.table(["Parameter", "Value"], [
-        ["Domain (m)", "{10, 10, 10}"],
-        ["Mesh edge h (m)", f"{p['h']:g}"],
-        ["Number of fractures (nPoly)", str(p["n_poly"])],
-        ["Seed", str(p["seed"])],
-        ["Orientation option", str(p["orientation_option"])],
-        ["Boundary faces (x,y,z)", "{1, 1, 0, 0, 0, 0}"],
-        ["Isolated fractures kept", "yes (keepIsolatedFractures = 1 — "
-         "dfnGen's cluster filter would otherwise drop every fracture "
-         "cluster that does not span both flagged boundary faces, which "
-         "on this 10 m domain empties a family)"],
-        ["Fracture families", "3 rectangular, constant size 2 m"],
+        ["Domain (m)", "{1, 1, 1}"],
+        ["Mesh edge h (m)", f"{PARAMS['h']:g}"],
+        ["Fractures", "4 user fractures (no stochastic families)"],
+        ["DFM mesh", "yes — the example also builds the conforming "
+         "fracture–matrix mesh"],
     ], aligns=["l", "l"])
+    pdf.h3("User fractures (DFN designer table rows)")
+    pdf.table(["#", "Shape", "Radius (m)", "Aspect", "Translation (m)",
+               "Normal", "Permeability (m²)"],
+              [[str(i + 1), f["shape"], f"{f['radii']:g}",
+                f"{f.get('aspect_ratio', 1.0):g}",
+                "{%s}" % ", ".join(f"{v:g}" for v in f["translation"]),
+                "{%s}" % ", ".join(f"{v:g}" for v in f["normal"]),
+                f"{f['permeability']:g}"]
+               for i, f in enumerate(PARAMS["fractures"])],
+              aligns=["c", "l", "r", "r", "l", "l", "r"], size=7.8)
     d = st.get("designer", {})
     if d.get("svgs"):
-        pdf.h3("Designer preview (families sampled with the case seed)")
+        pdf.h3("Designer preview (exact user fractures)")
         pdf.svg_row(d["svgs"], 158,
                     captions=["XY projection", "XZ projection",
                               "YZ projection"])
@@ -647,25 +673,31 @@ def render_report(state: dict, out: Path) -> Path:
         pdf.para("The dfnGen deck produced by the run is imported through "
                  "the panel's own .dat parser — the same code path the "
                  "*Edit DFN → import* button uses — and pre-fills the "
-                 "designer form.  The imported families are compared with "
-                 "the authored ones to show the round trip is lossless.")
-        rows = []
-        for i, (a, b) in enumerate(zip(dr.get("authored_families", []),
-                                       dr.get("families", [])), 1):
-            same = a == b
-            rows.append([
-                f"family {i}",
-                f"trend {a['trend']:g}, plunge {a['plunge']:g}, "
-                f"p={a['probability']:g}",
-                f"trend {b['trend']:g}, plunge {b['plunge']:g}, "
-                f"p={b['probability']:g}",
-                pdf.chip(same)[0]])
+                 "designer form.  The imported global parameters are "
+                 "compared with the authored case to show the round trip "
+                 "is lossless.")
+        imp = dr.get("params", {})
+        rows = [
+            ["Domain (m)", "{%s}" % ", ".join(f"{v:g}" for v in
+                                              PARAMS["domain"]),
+             "{%s}" % ", ".join(f"{v:g}" for v in (imp.get("domain") or [])),
+             pdf.chip(list(map(float, imp.get("domain") or []))
+                      == [float(v) for v in PARAMS["domain"]])[0]],
+            ["Mesh edge h (m)", f"{PARAMS['h']:g}", f"{imp.get('h', 0):g}",
+             pdf.chip(float(imp.get("h", 0)) == float(PARAMS["h"]))[0]],
+        ]
         pdf.table(["", "authored in designer", "imported from .dat",
                    "match"], rows, aligns=["l", "l", "l", "c"])
+        unmapped = dr.get("unmapped") or {}
+        if unmapped:
+            keys = sorted(unmapped)[:8]
+            pdf.muted("The dfnGen deck also carries (read-only in the "
+                      "designer): " + ", ".join(
+                          f"{k} = {unmapped[k]}" for k in keys
+                          if k != "polyA") + (" …" if len(unmapped) > 8
+                                              else ""))
         if dr.get("notes"):
             pdf.bullets(dr["notes"])
-        verdict = ("exact" if dr.get("families_match") else "DIFFERS")
-        pdf.muted(f"Round-trip: {verdict} — " + str(dr.get("params", {})))
         if dr.get("svgs"):
             pdf.h3("Real fracture network (dfnWorks polygons)")
             pdf.svg_row(dr["svgs"], 158,
@@ -677,30 +709,40 @@ def render_report(state: dict, out: Path) -> Path:
 
     # ------------------------------------------------------------- convert --
     c = st.get("convert", {})
-    pdf.h1("4  Mesh converter (dfnWorks → GEOS)")
+    pdf.h1("4  Mesh converters (dfnWorks → GEOS)")
     if c.get("status") is None:
         pdf.status(None, "stage skipped")
     else:
         pdf.status(c.get("status"),
                    f"finished in {(c.get('seconds') or 0):.2f} s")
-        pdf.para("The converter reads the dfnWorks job directory (polys/, "
-                 "params.txt, full_mesh.inp) and writes a self-contained "
-                 "GEOS EDFM deck: an InternalMesh matrix plus one Rectangle "
-                 "geometry per dfnWorks fracture, an embedded-surface "
-                 "generator, and SinglePhaseFlow in the matrix and fracture "
-                 "regions.")
-        if c.get("command"):
-            pdf.mono("$ " + c["command"])
+        pdf.para("Because the example also builds the conforming DFM mesh, "
+                 "both converters run — exactly what the panel's "
+                 "*Convert to GEOS* stage does when a DFM mesh is present: "
+                 "the conformal path turns the fracture–matrix mesh into a "
+                 "VTK multi-block case, and the EDFM path turns the "
+                 "fracture outlines into a self-contained deck (InternalMesh "
+                 "matrix plus one Rectangle geometry per dfnWorks fracture).")
+        for r in c.get("commands") or []:
+            pdf.status(r.get("rc") == 0, r.get("what", ""))
         s = c.get("deck_stats") or {}
+        cf = c.get("conformal") or {}
+        rows = []
         if s:
-            pdf.table(["Deck fact", "Value"], [
-                ["geos_dfn_edfm.xml", f"{s.get('bytes', 0) / 1024:.1f} KiB"],
-                ["Embedded fractures (Rectangle)", str(s.get("rectangles"))],
-                ["Simulation end time (maxTime)", f"{s.get('max_time')} s"],
-            ], aligns=["l", "l"])
+            rows += [["EDFM deck geos_dfn_edfm.xml",
+                      f"{s.get('bytes', 0) / 1024:.1f} KiB"],
+                     ["Embedded fractures (Rectangle)",
+                      str(s.get("rectangles"))],
+                     ["Simulation end time (maxTime)",
+                      f"{s.get('max_time')} s"]]
+        if cf:
+            rows.append(["Conformal case geos_dfn.vtm", cf.get("vtm", "")])
+            rows.append(["Conformal multi-block dataset blocks",
+                         str(cf.get("blocks", ""))])
+        if rows:
+            pdf.table(["Artifact", "Value"], rows, aligns=["l", "l"])
         if c.get("files"):
-            pdf.table(["Files produced", ""],
-                      [[f, ""] for f in c["files"]], aligns=["l", "l"])
+            pdf.table(["Files produced", ""], [[f, ""] for f in c["files"]],
+                      aligns=["l", "l"])
 
     # ---------------------------------------------------------------- geos --
     g = st.get("geos", {})
@@ -837,11 +879,12 @@ def render_report(state: dict, out: Path) -> Path:
     pdf.h1("8  Feature coverage")
     pdf.para("Where each recently added feature was exercised in this run:")
     rows = [
-        ["DFN designer — parameters & preview", "§1", st.get("designer", {})],
-        ["dfnWorks stage (docker backend)", "§2", st.get("mesh", {})],
+        ["DFN designer — user fractures & preview", "§1", st.get("designer", {})],
+        ["dfnWorks stage (docker backend, DFN + DFM)", "§2", st.get("mesh", {})],
         ["DFN designer — .dat import, real preview", "§3",
          st.get("designer_real", {})],
-        ["Mesh converter (EDFM deck)", "§4", st.get("convert", {})],
+        ["Mesh converters (conformal DFM + EDFM deck)", "§4",
+         st.get("convert", {})],
         ["GEOS stage (docker backend)", "§5", st.get("geos", {})],
         ["Materials page — compile/introspect/verify/snippets", "§6",
          st.get("materials", {})],

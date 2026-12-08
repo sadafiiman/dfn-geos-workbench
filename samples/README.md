@@ -7,21 +7,26 @@ stage's real output is written into a single PDF report
 
 ## The flagship sample
 
-The sample is the **`dfnWorks/examples/constant`** deck (shipped with
-dfnWorks): three constant-size rectangular fracture families
-(trend/plunge (0°, 0°), (35°, 90°), (70°, 45°), probabilities 0.25 / 0.25 /
-0.5) in a 10 m cubic domain, seed 6969420.  The panel mesh resolution
-`h = 0.3 m` is the panel's own default — the example ships `h = 0.1 m` for
-flow post-processing, which the pipeline does not run.
+The sample is the **`dfnWorks/examples/dfm_4_frac`** deck (shipped with
+dfnWorks), run exactly as it ships: **four deterministic user fractures**
+in a 1 m cubic domain (mesh edge `h = 0.1 m`) — two horizontal squares, one
+1 m vertical square (aspect 0.65) crossing both, and another horizontal
+pair offset in z.  It also builds the **conforming DFM mesh** (`mesh_dfm`),
+so both mesh converters have real input.
+
+User fractures are deterministic, which makes the whole run reproducible —
+the stochastic examples (e.g. `examples/constant`) depend on dfnGen's
+cluster filter, which can leave a fracture family empty after isolation
+removal, a case pydfnworks refuses to process.
 
 ## What gets run
 
 | # | Stage | Feature exercised | Backend |
 |---|---|---|---|
-| 1 | `designer` | DFN designer: parameters + sampled network preview (XY/XZ/YZ) | native (numpy) |
-| 2 | `mesh` | dfnWorks stage: panel-generated driver, dfnGen → LaGriT → UGE | docker `ees16/dfnworks:latest` |
+| 1 | `designer` | DFN designer: user-fracture table rows + network preview (XY/XZ/YZ) | native (numpy) |
+| 2 | `mesh` | dfnWorks stage: panel-generated driver, dfnGen → LaGriT → UGE (+ DFM mesh) | docker `ees16/dfnworks:latest` |
 | 3 | `designer_real` | DFN designer: `.dat` import round-trip + real polygons preview | native |
-| 4 | `convert` | mesh converter: dfnWorks job dir → GEOS EDFM deck | native |
+| 4 | `convert` | both converters: conformal DFM → VTM, fracture outlines → GEOS EDFM deck | native |
 | 5 | `geos` | GEOS stage: solve `geos_dfn_edfm.xml` | docker `dfn-geos:1.1` |
 | 6 | `materials` | Materials page: MFront compile, MGIS introspection, MTest verification, GEOS deck snippets | native MFront/TFEL |
 | 7 | `marmot` | Stage-2 acceptance suite (T1/T2/T2b/T6) + T3 full simulation (Hoek-Brown, circular hole) | docker `dfn-geos-mat:1.0` |

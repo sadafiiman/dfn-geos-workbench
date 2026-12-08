@@ -107,15 +107,16 @@ class PdfWriterTest(unittest.TestCase):
 class FlagshipSetupTest(unittest.TestCase):
     def test_params_mirror_the_example(self):
         from flagship_report import PARAMS
-        fams = PARAMS["families"]
-        self.assertEqual(len(fams), 3)
-        self.assertEqual([f["trend"] for f in fams], [0.0, 35.0, 70.0])
-        self.assertEqual([f["plunge"] for f in fams], [0.0, 90.0, 45.0])
-        self.assertAlmostEqual(sum(f["probability"] for f in fams), 1.0)
-        self.assertEqual(PARAMS["n_poly"], 80)
-        self.assertEqual(PARAMS["seed"], 6969420)
-        self.assertEqual(PARAMS["domain"], [10.0, 10.0, 10.0])
-        self.assertIs(PARAMS["keep_isolated_fractures"], True)
+        frs = PARAMS["fractures"]
+        self.assertEqual(len(frs), 4)                     # dfm_4_frac
+        self.assertEqual([f["radii"] for f in frs],
+                         [0.6, 1.0, 0.6, 0.6])
+        self.assertEqual(frs[1]["normal"], [1.0, 0.0, 0.0])
+        self.assertAlmostEqual(frs[1]["aspect_ratio"], 0.65)
+        self.assertEqual(PARAMS["domain"], [1.0, 1.0, 1.0])
+        self.assertEqual(PARAMS["h"], 0.1)
+        self.assertIs(PARAMS["mesh_dfm"], True)
+        self.assertEqual(PARAMS["families"], [])
 
     def test_every_stage_is_registered(self):
         from flagship_report import STAGES, STAGE_ORDER
@@ -127,12 +128,16 @@ class FlagshipSetupTest(unittest.TestCase):
         driver = write_driver_script(
             Path(tempfile.mkdtemp(prefix="pdf-test-")), "t", PARAMS)
         text = driver.read_text()
-        self.assertIn("nPoly']['value'] = 80", text)
-        self.assertIn("stopCondition']['value'] = 0", text)
-        self.assertIn("trend=35.0", text)
-        self.assertIn("plunge=45.0", text)
-        self.assertIn("boundaryFaces']['value'] = [1, 1, 0, 0, 0, 0]", text)
-        self.assertIn("keepIsolatedFractures']['value'] = 1", text)
+        # user fractures emitted verbatim, no stochastic machinery
+        self.assertIn("DFN.add_user_fract(shape='rect', radii=0.6, "
+                      "translation=[-0.4, 0.0, 0.0]", text)
+        self.assertIn("normal_vector=[0.0, 0.0, 1.0]", text)
+        self.assertIn("permeability=2e-12", text)
+        self.assertNotIn("stopCondition", text)
+        self.assertNotIn("nPoly", text)
+        self.assertIn("DFN.mesh_dfm(allowed_percentage=5.0", text)
+        self.assertIn('domainSize"]["value"] = [1.0, 1.0, 1.0]', text)
+        self.assertIn('h"]["value"] = 0.1', text)
 
 
 if __name__ == "__main__":
