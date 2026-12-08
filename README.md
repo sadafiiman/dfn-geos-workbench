@@ -29,7 +29,12 @@ Compatibility** as a complete, runnable package:
 * a **proof of concept** generated from a real dfnWorks run, verified against
   the VTK library with the same lookup pattern GEOS uses;
 * the **technical report** answering all five deliverable questions
-  (`report/feasibility_report.md`).
+  (`report/feasibility_report.md`);
+* a **sample-results report generator** (`samples/`): one shipped sample —
+  the dfnWorks `examples/constant` deck — processed end-to-end by the
+  features above (DFN designer, dfnWorks→GEOS pipeline, Materials page,
+  Marmot) with every stage's real output written to a single PDF
+  (`docs/SAMPLES_REPORT.pdf`).
 
 ```
 dfn-geos-workbench/
@@ -72,6 +77,9 @@ dfn-geos-workbench/
 ├── geos-extension/                ← Stages 2/3: GEOS patch adding <MFront> (MGIS) + <Marmot>
 ├── geos-tests/stage2/             ← T1/T2/T2b (+T6) acceptance tests (TriaxialDriver decks)
 ├── geos-tests/stage3/             ← T3: Hoek-Brown in a full FEM simulation (circular hole)
+├── samples/                       ← flagship sample run → results PDF
+│   ├── flagship_report.py         ← run one dfnWorks example through every feature
+│   └── pdf_writer.py              ← stdlib-only PDF writer (vector network previews)
 └── docs/
     ├── TUTORIAL_windows.pdf      ← illustrated input→output walkthrough
     ├── TUTORIAL_MATERIALS.md      ← beginner tutorial: install, verify, first model
@@ -120,6 +128,10 @@ bash setup_materials_ubuntu.sh --docker # or build the dfn-materials:1.0 image
 bash verify_materials.sh                # PASS/FAIL checklist (native route)
 #    Windows: docker, like dfnWorks/GEOS ->  setup_materials_windows.ps1 -WithMaterials
 #    then open the panel -> "Materials"; beginners: docs/TUTORIAL_MATERIALS.md
+
+# 5) flagship sample run -> results PDF (what the features produce, end-to-end)
+python3 samples/flagship_report.py            # docs/SAMPLES_REPORT.pdf
+#    --reuse reuses finished stages; --skip marmot etc. skips docker stages
 ```
 
 The panel drives the same three stages with one click; stage 1 runs natively
