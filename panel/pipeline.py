@@ -174,6 +174,14 @@ def write_driver_script(case_dir: Path, case_name: str, params: dict) -> Path:
     if bfaces:
         extra += (f"\nDFN.params['boundaryFaces']['value'] = "
                   f"{[int(v) for v in bfaces]}")
+    # keepIsolatedFractures: 0 (default) keeps only fracture clusters that
+    # also connect to *every* face listed in boundaryFaces (dfnGen
+    # facesMatch), which on large domains can thin the network until a
+    # family is empty (dfnGen then aborts).  1 keeps every accepted
+    # fracture, so the generated network matches the requested nPoly.
+    if params.get("keep_isolated_fractures") is not None:
+        extra += ("\nDFN.params['keepIsolatedFractures']['value'] = "
+                  f"{int(bool(params['keep_isolated_fractures']))}")
 
     include_dfm = bool(params.get("mesh_dfm", True))
     code = DRIVER_TEMPLATE.format(

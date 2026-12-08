@@ -230,6 +230,16 @@ class DriverMatrixTests(unittest.TestCase):
         self.assertIn("'alpha': 2e-12", code)
         self.assertIn("'beta': 1.5", code)
 
+    def test_keep_isolated_fractures_passthrough(self):
+        fam = {"shape": "rect", "distribution": "constant", "constant": 1.0,
+               "probability": 1.0}
+        code = self._write({"n_poly": 2, "families": [fam],
+                            "keep_isolated_fractures": True})
+        self.assertIn("keepIsolatedFractures']['value'] = 1", code)
+        # omitted -> not written (dfnWorks default applies)
+        code2 = self._write({"n_poly": 2, "families": [fam]})
+        self.assertNotIn("keepIsolatedFractures", code2)
+
 
 if __name__ == "__main__":
     unittest.main()
