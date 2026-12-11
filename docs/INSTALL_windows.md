@@ -177,29 +177,42 @@ stage *3 · Run GEOS* is unavailable.
 
 ## 7. Optional: external constitutive material libraries (MFront/MGIS · Marmot)
 
-**Docker, like dfnWorks and GEOS above** — the toolchain (TFEL/MFront, MGIS,
-MFrontGallery, the Hoek–Brown behaviour) is built once into an image and the
-panel drives it; nothing is compiled on Windows itself.
+**One command adds everything** (Docker Desktop with Linux containers
+running — the toolchain, the extension-enabled GEOS solver, its acceptance
+verification and the panel configuration):
 
 ```powershell
-:: once (Docker Desktop with Linux containers running)
-powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -WithMaterials
-python run_panel.py --port 8765      :: Materials page → Mode: docker image dfn-materials:1.0
+:: once — ~45-60 min (the geosx compile inside Docker), everything after
+:: this is just docker pulls/builds of the small images
+powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -WithGeosMat
 ```
+
+That single file:
+
+1. builds **`dfn-materials:1.0`** — Stage 1: TFEL/MFront + MGIS +
+   MFrontGallery + the Hoek–Brown behaviour (skipped when the image exists);
+2. builds **`dfn-geos-mat:1.0`** — Stages 2/3: GEOS with the added
+   `<MFront>` (MGIS) and `<Marmot>` solid models
+   (`docker/build_geos_mat_image.ps1`; skipped when the image exists);
+3. runs the **Stage-2 acceptance suite** (T1/T2/T2b/T6) inside the new
+   image and fails loudly if anything is off;
+4. writes **`config.json`** so the panel's *Run GEOS* stage uses the
+   extension-enabled solver.
+
+Then just start the panel (`python run_panel.py --port 8765`): the
+*Materials* page compiles behaviours, introspects them through MGIS,
+verifies them with MTest and generates the GEOS deck sections; GEOS runs
+pick up `dfn-geos-mat:1.0` automatically (the panel prefers it over the
+stock `dfn-geos:1.1`).
 
 Settings → *Material libraries*: *backend* `auto` (native if present, else
 the image) or force `docker`; *image* blank = auto-detect
 `dfn-materials:1.0`. The panel mounts the project's `materials/` folder at
-`/work`, so compiled behaviours land on your Windows disk. Build with Marmot:
-`--build-arg WITH_MARMOT=1`.
-
-Loading those behaviours *inside GEOS* uses the added `<MFront>`/`<Marmot>`
-solid model; the GEOS-with-extension image is `dfn-geos-mat:1.0`
-(`docker/build_geos_mat_image.sh`, `WITH_MARMOT=1` for Stage 3), verified in
-`docs/STAGE2_VERIFICATION.md`.
+`/work`, so compiled behaviours land on your Windows disk.
 
 **WSL2** remains an alternative (`setup_materials_windows.ps1` without
-`-WithMaterials` installs natively inside the distro). A **native MSVC**
+`-WithMaterials` installs natively inside the distro; `-WithGeosMat` is
+the Docker route). A **native MSVC**
 toolchain is out of scope for now — status in
 `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §7.
 

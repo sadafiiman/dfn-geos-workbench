@@ -68,12 +68,14 @@ dfn-geos-workbench/
 ├── start_windows.cmd              ← daily Windows launcher
 ├── setup_materials_ubuntu.sh      ← Task-2 stage 1: TFEL/MFront + MGIS + MFrontGallery
 │                                    + Hoek–Brown (+ Marmot); --docker builds the image
-├── setup_materials_windows.ps1    ← Windows: -WithMaterials builds the docker image
-│                                    (the route dfnWorks/GEOS use); WSL2 without it
+├── setup_materials_windows.ps1    ← Windows: -WithGeosMat adds the whole
+│                                      material extension with Docker Desktop,
+│                                      one command; -WithMaterials = stage 1 only
 ├── verify_materials.sh            ← PASS/FAIL checklist for every component (native)
 ├── docker/                        ← materials.Dockerfile (dfn-materials:1.0) +
 │                                    build_materials_image.sh (restricted-Docker fallback)
-│                                    build_geos_mat_image.sh → dfn-geos-mat:1.0
+│                                    build_geos_mat_image.sh/.ps1 → dfn-geos-mat:1.0
+│                                    (GEOS with <MFront>/<Marmot>; the .ps1 is Windows)
 ├── geos-extension/                ← Stages 2/3: GEOS patch adding <MFront> (MGIS) + <Marmot>
 ├── geos-tests/stage2/             ← T1/T2/T2b (+T6) acceptance tests (TriaxialDriver decks)
 ├── geos-tests/stage3/             ← T3: Hoek-Brown in a full FEM simulation (circular hole)
@@ -126,7 +128,9 @@ geosx -i ../poc/geos_case_edfm/geos_dfn_edfm.xml   # EDFM deck (runs today)
 bash setup_materials_ubuntu.sh          # native: TFEL/MFront + MGIS + MFrontGallery + Hoek–Brown
 bash setup_materials_ubuntu.sh --docker # or build the dfn-materials:1.0 image
 bash verify_materials.sh                # PASS/FAIL checklist (native route)
-#    Windows: docker, like dfnWorks/GEOS ->  setup_materials_windows.ps1 -WithMaterials
+#    Windows: docker, like dfnWorks/GEOS ->
+#      setup_materials_windows.ps1 -WithGeosMat   # one command: toolchain +
+#      GEOS<MFront>/<Marmot> image + acceptance tests + panel config
 #    then open the panel -> "Materials"; beginners: docs/TUTORIAL_MATERIALS.md
 
 # 5) flagship sample run -> results PDF (what the features produce, end-to-end)
