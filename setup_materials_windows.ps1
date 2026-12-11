@@ -150,8 +150,9 @@ if ($WithGeosMat) {
     New-Item -ItemType Directory -Force (Join-Path $work "shims") | Out-Null
     # a plain geosx shim: t2b_paths.py calls bare 'geosx'; images built by the
     # fixed builder have it on PATH already, older ones do not — harmless.
-    Set-Content -NoNewline (Join-Path $work "shims\geosx") `
-        'exec /opt/geos/bin/geosx "$@"'
+    # The shebang is required (Popen execve's it directly) and the payload
+    # must stay LF-only — hence the explicit `n, no CRLF.
+    Set-Content -NoNewline (Join-Path $work "shims\geosx") "#!/bin/sh`nexec /opt/geos/bin/geosx `$@`n"
     & docker run --rm -v "${work}:/tests" `
         -e "WORK=/tests/work" `
         -e "PATH=/tests/shims:/opt/materials/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" `
