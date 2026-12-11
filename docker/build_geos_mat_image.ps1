@@ -62,7 +62,7 @@ function Bash-Step([string]$Payload, [string]$Title) {
 # --- start the build container -------------------------------------------------
 docker rm -f $name 2>$null | Out-Null
 Info "starting the build container ($BaseImage)"
-& docker run -d --name $name -v "$dockerDir:/host-patch:ro" $BaseImage sleep infinity
+& docker run -d --name $name -v "${dockerDir}:/host-patch:ro" $BaseImage sleep infinity
 if ($LASTEXITCODE -ne 0) { Fail "could not start the build container - check that Docker Desktop is running" }
 
 try {
