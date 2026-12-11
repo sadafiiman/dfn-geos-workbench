@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Windows scripts must be plain ASCII.
+
+Windows PowerShell 5.1 (``powershell.exe``) reads .ps1 files WITHOUT a BOM
+as ANSI: a UTF-8 em-dash then decodes to a smart-quote character, which the
+tokenizer treats as a string delimiter - the script fails to PARSE (the
+"The Try statement is missing its Catch or Finally block" cascade).
+setup_windows.ps1 is pure ASCII for exactly this reason; this test keeps
+every other .ps1/.cmd in the repository honest.
+
+Run from the workbench root:  python3 tests/test_windows_scripts.py
+"""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class WindowsScriptEncodingTests(unittest.TestCase):
+    def test_all_ps1_files_are_ascii(self):
+        bad = []
+        for p in sorted(ROOT.rglob("*.ps1")):
+            if any(part.startswith(("external", "vendor"))
+                   for part in p.parts):
+                continue          # third-party build trees (gitignored)
+            try:
+                p.read_bytes().decode("ascii")
+            except UnicodeDecodeError as exc:
+                bad.append(f"{p.relative_to(ROOT)} ({exc})")
+        self.assertEqual(bad, [], "non-ASCII .ps1 files (PS 5.1 reads them "
+                         "as ANSI and they stop parsing): " + ", ".join(bad))
+
+    def test_all_cmd_files_are_ascii(self):
+        bad = []
+        for p in sorted(ROOT.rglob("*.cmd")) + sorted(ROOT.rglob("*.bat")):
+            if any(part.startswith(("external", "vendor"))
+                   for part in p.parts):
+                continue          # third-party build trees (gitignored)
+            try:
+                p.read_bytes().decode("ascii")
+            except UnicodeDecodeError as exc:
+                bad.append(f"{p.relative_to(ROOT)} ({exc})")
+        self.assertEqual(bad, [], "non-ASCII .cmd/.bat files: " + ", ".join(bad))
+
+    def test_sample_report_prose_is_not_checked_here(self):
+        # documentation (docs/*.md, README) keeps its typographic dashes;
+        # only scripts handed to Windows command interpreters are restricted
+        self.assertTrue((ROOT / "README.md").exists())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

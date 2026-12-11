@@ -1,8 +1,8 @@
 # =============================================================================
-# dfn–GEOS Workbench — material libraries on Windows (Task 2, Stage 1)
+# dfn-GEOS Workbench - material libraries on Windows (Task 2, Stage 1)
 #
-# TFEL/MFront + MGIS + the Hoek–Brown behaviour are installed inside WSL2
-# with the Ubuntu script (the recommended route, like GEOS itself — see
+# TFEL/MFront + MGIS + the Hoek-Brown behaviour are installed inside WSL2
+# with the Ubuntu script (the recommended route, like GEOS itself - see
 # docs/INSTALL_windows.md). The panel then runs either natively on Windows
 # or inside WSL2 and talks to the toolchain through the WSL binaries.
 #
@@ -28,7 +28,7 @@
 # and points the panel at it.  ~45-60 min once (the geosx compile).
 #
 # By default the Ubuntu prerequisites (cmake, g++, pybind11, ...) are
-# installed with apt inside WSL — this asks for your **Linux** password
+# installed with apt inside WSL - this asks for your **Linux** password
 # (the one you chose when Ubuntu was set up). Use -NoApt if they are
 # already installed.
 # =============================================================================
@@ -39,7 +39,7 @@ param(
     [switch]$NoApt,
     [switch]$Verify,
     # Build the dfn-materials:1.0 docker image instead of installing inside
-    # WSL2 — this is the Windows route (Docker Desktop), like dfnWorks/GEOS.
+    # WSL2 - this is the Windows route (Docker Desktop), like dfnWorks/GEOS.
     [switch]$WithMaterials,
     # The full extension on Docker Desktop: dfn-materials:1.0 (Stage 1) +
     # dfn-geos-mat:1.0 (Stages 2/3: GEOS with <MFront>/<Marmot>) + the
@@ -54,7 +54,7 @@ function Warn($msg)  { Write-Host "[warn] $msg" -ForegroundColor Yellow }
 function Fail($msg)  { Write-Host "[fail] $msg" -ForegroundColor Red; exit 1 }
 function Ok($msg)    { Write-Host "    $msg" -ForegroundColor Green }
 # PowerShell 5.1: redirected native stderr (2>$null / *>) becomes an
-# ErrorRecord and aborts when $ErrorActionPreference = "Stop" — docker calls
+# ErrorRecord and aborts when $ErrorActionPreference = "Stop" - docker calls
 # that *expect* stderr run with the preference lowered instead.
 function Invoke-Silent([scriptblock] $Cmd) {
     $prev = $ErrorActionPreference
@@ -88,7 +88,7 @@ if ($WithMaterials) {
         try {
             & docker build -f $dockerfile -t dfn-materials:1.0 .
             if ($LASTEXITCODE -ne 0) {
-                Warn "docker build failed — retrying with the legacy builder (BuildKit disabled)"
+                Warn "docker build failed - retrying with the legacy builder (BuildKit disabled)"
                 $env:DOCKER_BUILDKIT = "0"
                 & docker build -f $dockerfile -t dfn-materials:1.0 .
             }
@@ -102,10 +102,10 @@ if ($WithMaterials) {
 
         Info "smoke-testing the image"
         & docker run --rm dfn-materials:1.0 mfront --version
-        if ($LASTEXITCODE -ne 0) { Fail "the image built but did not run — check Docker Desktop" }
+        if ($LASTEXITCODE -ne 0) { Fail "the image built but did not run - check Docker Desktop" }
     }
     if (-not $WithGeosMat) {
-        Info "dfn-materials:1.0 is ready — the panel detects it automatically"
+        Info "dfn-materials:1.0 is ready - the panel detects it automatically"
         Info "start the panel and open the Materials page (settings: backend 'auto' or 'docker')"
         return
     }
@@ -114,7 +114,7 @@ if ($WithMaterials) {
 # --- full extension on Docker Desktop (Stage 1 + 2 + 3 + verification) --------
 if ($WithGeosMat) {
     if (-not (Test-Image "dfn-materials:1.0")) {
-        Fail "dfn-materials:1.0 is required but missing — run this script with -WithMaterials first"
+        Fail "dfn-materials:1.0 is required but missing - run this script with -WithMaterials first"
     }
 
     $builder = Join-Path $repo "docker\build_geos_mat_image.ps1"
@@ -149,9 +149,9 @@ if ($WithGeosMat) {
     }
     New-Item -ItemType Directory -Force (Join-Path $work "shims") | Out-Null
     # a plain geosx shim: t2b_paths.py calls bare 'geosx'; images built by the
-    # fixed builder have it on PATH already, older ones do not — harmless.
+    # fixed builder have it on PATH already, older ones do not - harmless.
     # The shebang is required (Popen execve's it directly) and the payload
-    # must stay LF-only — hence the explicit `n, no CRLF.
+    # must stay LF-only - hence the explicit `n, no CRLF.
     Set-Content -NoNewline (Join-Path $work "shims\geosx") "#!/bin/sh`nexec /opt/geos/bin/geosx `$@`n"
     & docker run --rm -v "${work}:/tests" `
         -e "WORK=/tests/work" `
@@ -172,7 +172,7 @@ if ($WithGeosMat) {
         $cfg = [System.IO.File]::ReadAllText($configPath) | ConvertFrom-Json
     } else {
         $cfg = New-Object System.Object
-        Info "config.json not found — writing a fresh one (the panel is at $repo)"
+        Info "config.json not found - writing a fresh one (the panel is at $repo)"
     }
     foreach ($pair in (@("geos_backend", "docker"),
                         @("geos_docker_image", "dfn-geos-mat:1.0"),
@@ -190,12 +190,12 @@ if ($WithGeosMat) {
                                    (New-Object System.Text.UTF8Encoding($false)))
     Ok "config.json: the panel now runs GEOS through dfn-geos-mat:1.0"
 
-    Info "done — the full material extension is in place:"
+    Info "done - the full material extension is in place:"
     Write-Host "    dfn-materials:1.0   toolchain (Stage 1) + Hoek-Brown" -ForegroundColor White
     Write-Host "    dfn-geos-mat:1.0    GEOS with <MFront>/<Marmot> (Stages 2/3)" -ForegroundColor White
     Write-Host "  Start the panel (run_panel.py) and use:" -ForegroundColor White
-    Write-Host "    * the Materials page — compile behaviours, verify, deck snippets" -ForegroundColor White
-    Write-Host "    * the pipeline as before — GEOS runs are the extension-enabled solver" -ForegroundColor White
+    Write-Host "    * the Materials page - compile behaviours, verify, deck snippets" -ForegroundColor White
+    Write-Host "    * the pipeline as before - GEOS runs are the extension-enabled solver" -ForegroundColor White
     return
 }
 
@@ -214,7 +214,7 @@ try {
 if (-not $wslOk) {
     Warn "WSL distro '$WslDistro' not found."
     Info "install it once with:   wsl --install -d $WslDistro"
-    Fail "no WSL2 distro — that is the recommended host for the material toolchain"
+    Fail "no WSL2 distro - that is the recommended host for the material toolchain"
 }
 
 # --- translate the repo path into the WSL namespace ---------------------------
@@ -230,7 +230,7 @@ if (-not $NoApt) { $flags = "$flags --apt" }
 
 Info "running setup_materials_ubuntu.sh inside WSL ($WslDistro)"
 if (-not $NoApt) {
-    Info "apt will install the build prerequisites — enter your Linux password if asked"
+    Info "apt will install the build prerequisites - enter your Linux password if asked"
 }
 & wsl.exe -d $WslDistro -- bash -lc "cd '$wslPath' && bash setup_materials_ubuntu.sh $flags"
 if ($LASTEXITCODE -ne 0) { Fail "the Ubuntu setup script failed inside WSL (exit $LASTEXITCODE)" }
