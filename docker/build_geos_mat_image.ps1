@@ -98,7 +98,9 @@ set -e
 mkdir -p /work
 git clone https://github.com/GEOS-DEV/GEOS.git /work/GEOS
 cd /work/GEOS && git checkout GEOS_COMMIT && git submodule update --init --recursive
-git apply --whitespace=nowarn /host-patch/geos-mfront.patch
+# strip CRs defensively: a CRLF checkout of the host copy must not break context matching
+tr -d '\r' < /host-patch/geos-mfront.patch > /work/geos-mfront.patch
+git apply --whitespace=nowarn /work/geos-mfront.patch
 '@
 $p2 = $p2.Replace("GEOS_COMMIT", $geosCommit)
     Bash-Step $p2 "GEOS + geos-mfront.patch"

@@ -100,7 +100,8 @@ docker exec "${NAME}" bash -lc "set -e
     git clone https://github.com/GEOS-DEV/GEOS.git /work/GEOS
     cd /work/GEOS && git checkout ${GEOS_COMMIT} && git submodule update --init --recursive
   fi
-  cd /work/GEOS && git apply --whitespace=nowarn /host-patch/geos-mfront.patch"
+  cd /work/GEOS && tr -d '\r' < /host-patch/geos-mfront.patch > /work/geos-mfront.patch
+  cd /work/GEOS && git apply --whitespace=nowarn /work/geos-mfront.patch"
 
 if [ -n "${MARMOT_INSTALL}" ]; then
   say "building Marmot (Eigen + Fastor + Marmot → /opt/marmot)"
