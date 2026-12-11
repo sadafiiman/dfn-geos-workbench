@@ -1,0 +1,12 @@
+# Line endings are normalized per file type (checkout + checkin).
+#
+# LF: shell scripts run inside the docker containers (CRLF breaks bash),
+#     and the PowerShell builders carry bash payloads in here-strings
+#     (CRLF would break their backslash line continuations).
+#     Python/PowerShell 5.1 handle LF fine on Windows.
+*.sh   text eol=lf
+*.py   text eol=lf
+*.ps1  text eol=lf
+# CRLF: the Windows cmd launchers REQUIRE CRLF.
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
