@@ -20,6 +20,13 @@
 #   powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -Verify
 #   powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -WslDistro Ubuntu-22.04
 #
+# One command for ALL the material features (Docker Desktop, no WSL needed):
+#   powershell -ExecutionPolicy Bypass -File setup_materials_windows.ps1 -WithGeosMat
+# builds dfn-materials:1.0 (Stage 1: TFEL/MFront + MGIS + MFrontGallery +
+# Hoek-Brown), then dfn-geos-mat:1.0 (Stages 2/3: GEOS with the <MFront> and
+# <Marmot> solid models), runs the Stage-2 acceptance suite inside the image
+# and points the panel at it.  ~45-60 min once (the geosx compile).
+#
 # By default the Ubuntu prerequisites (cmake, g++, pybind11, ...) are
 # installed with apt inside WSL — this asks for your **Linux** password
 # (the one you chose when Ubuntu was set up). Use -NoApt if they are
@@ -33,7 +40,11 @@ param(
     [switch]$Verify,
     # Build the dfn-materials:1.0 docker image instead of installing inside
     # WSL2 — this is the Windows route (Docker Desktop), like dfnWorks/GEOS.
-    [switch]$WithMaterials
+    [switch]$WithMaterials,
+    # The full extension on Docker Desktop: dfn-materials:1.0 (Stage 1) +
+    # dfn-geos-mat:1.0 (Stages 2/3: GEOS with <MFront>/<Marmot>) + the
+    # Stage-2 acceptance suite + panel configuration.  Implies -WithMaterials.
+    [switch]$WithGeosMat
 )
 
 $ErrorActionPreference = "Stop"
@@ -41,42 +52,149 @@ $ErrorActionPreference = "Stop"
 function Info($msg)  { Write-Host "==> $msg" -ForegroundColor Cyan }
 function Warn($msg)  { Write-Host "[warn] $msg" -ForegroundColor Yellow }
 function Fail($msg)  { Write-Host "[fail] $msg" -ForegroundColor Red; exit 1 }
+function Ok($msg)    { Write-Host "    $msg" -ForegroundColor Green }
+# PowerShell 5.1: redirected native stderr (2>$null / *>) becomes an
+# ErrorRecord and aborts when $ErrorActionPreference = "Stop" — docker calls
+# that *expect* stderr run with the preference lowered instead.
+function Invoke-Silent([scriptblock] $Cmd) {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "SilentlyContinue"
+    try { & $Cmd } finally { $ErrorActionPreference = $prev }
+}
+function Test-Image($img) {
+    Invoke-Silent { docker image inspect $img *> $null }
+    return ($LASTEXITCODE -eq 0)
+}
 
 # --- locate the workbench -----------------------------------------------------
 $repo = Split-Path -Parent $MyInvocation.MyCommand.Path
 Info "workbench: $repo"
 
+if ($WithGeosMat) { $WithMaterials = $true }
+
 # --- docker route (the default way to run the toolchain on Windows) -----------
 # Docker Desktop with Linux containers: no WSL distro, no C++ toolchain on
 # the host.  The panel detects the image automatically.
 if ($WithMaterials) {
-    Info "building the dfn-materials:1.0 image (Docker Desktop)"
-    $repoPath = (Resolve-Path $repo).Path
-    $dockerfile = Join-Path $repoPath "docker\materials.Dockerfile"
-    if (-not (Test-Path $dockerfile)) { Fail "docker\materials.Dockerfile not found in $repo" }
+    if (Test-Image "dfn-materials:1.0") {
+        Ok "dfn-materials:1.0 already exists - skipping the build"
+    } else {
+        Info "building the dfn-materials:1.0 image (Docker Desktop)"
+        $repoPath = (Resolve-Path $repo).Path
+        $dockerfile = Join-Path $repoPath "docker\materials.Dockerfile"
+        if (-not (Test-Path $dockerfile)) { Fail "docker\materials.Dockerfile not found in $repo" }
 
-    Push-Location $repoPath
-    try {
-        & docker build -f $dockerfile -t dfn-materials:1.0 .
-        if ($LASTEXITCODE -ne 0) {
-            Warn "docker build failed — retrying with the legacy builder (BuildKit disabled)"
-            $env:DOCKER_BUILDKIT = "0"
+        Push-Location $repoPath
+        try {
             & docker build -f $dockerfile -t dfn-materials:1.0 .
-        }
-        if ($LASTEXITCODE -ne 0) {
-            Warn "if your environment cannot run 'docker build' (restricted/sandboxed Docker),"
-            Warn "build the image from Linux/WSL instead:"
-            Warn "    bash docker/build_materials_image.sh"
-            Fail "could not build dfn-materials:1.0"
-        }
-    } finally { Pop-Location }
+            if ($LASTEXITCODE -ne 0) {
+                Warn "docker build failed — retrying with the legacy builder (BuildKit disabled)"
+                $env:DOCKER_BUILDKIT = "0"
+                & docker build -f $dockerfile -t dfn-materials:1.0 .
+            }
+            if ($LASTEXITCODE -ne 0) {
+                Warn "if your environment cannot run 'docker build' (restricted/sandboxed Docker),"
+                Warn "build the image from Linux/WSL instead:"
+                Warn "    bash docker/build_materials_image.sh"
+                Fail "could not build dfn-materials:1.0"
+            }
+        } finally { Pop-Location }
 
-    Info "smoke-testing the image"
-    & docker run --rm dfn-materials:1.0 mfront --version
-    if ($LASTEXITCODE -ne 0) { Fail "the image built but did not run — check Docker Desktop" }
+        Info "smoke-testing the image"
+        & docker run --rm dfn-materials:1.0 mfront --version
+        if ($LASTEXITCODE -ne 0) { Fail "the image built but did not run — check Docker Desktop" }
+    }
+    if (-not $WithGeosMat) {
+        Info "dfn-materials:1.0 is ready — the panel detects it automatically"
+        Info "start the panel and open the Materials page (settings: backend 'auto' or 'docker')"
+        return
+    }
+}
 
-    Info "dfn-materials:1.0 is ready — the panel detects it automatically"
-    Info "start the panel and open the Materials page (settings: backend 'auto' or 'docker')"
+# --- full extension on Docker Desktop (Stage 1 + 2 + 3 + verification) --------
+if ($WithGeosMat) {
+    if (-not (Test-Image "dfn-materials:1.0")) {
+        Fail "dfn-materials:1.0 is required but missing — run this script with -WithMaterials first"
+    }
+
+    $builder = Join-Path $repo "docker\build_geos_mat_image.ps1"
+    if (-not (Test-Path $builder)) { Fail "docker\build_geos_mat_image.ps1 not found in $repo" }
+    if (Test-Image "dfn-geos-mat:1.0") {
+        Ok "dfn-geos-mat:1.0 already exists - skipping the build (delete the image to rebuild)"
+    } else {
+        Info "building dfn-geos-mat:1.0 - GEOS + MFront/MGIS + Marmot (the long step, 45-60 min)"
+        & powershell -ExecutionPolicy Bypass -File $builder -Image dfn-geos-mat:1.0
+        if ($LASTEXITCODE -ne 0) { Fail "could not build dfn-geos-mat:1.0" }
+    }
+
+    # --- Stage-2 acceptance suite (T1/T2/T2b/T6) inside the new image ---------
+    Info "running the Stage-2 acceptance suite (T1/T2/T2b/T6) inside dfn-geos-mat:1.0"
+    $work = Join-Path $env:TEMP "dfn-geos-mat-verify"
+    if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+    Copy-Item -Recurse (Join-Path $repo "geos-tests\stage2") $work
+    New-Item -ItemType Directory -Force (Join-Path $work "hb") | Out-Null
+    # the Hoek-Brown source: freshly built images carry it (the builder
+    # compiles it into /opt/materials/hoek_brown); fall back to the repo copy
+    $hbInImage = "/opt/materials/hoek_brown/HoekBrownC2.mfront"
+    Invoke-Silent { docker run --rm dfn-geos-mat:1.0 test -f $hbInImage *> $null }
+    if ($LASTEXITCODE -eq 0) {
+        $hbSource = $hbInImage
+    } else {
+        $hbFile = Join-Path $repo "materials\hoek_brown\HoekBrownC2.mfront"
+        if (-not (Test-Path $hbFile)) {
+            Fail "Hoek-Brown source not found (neither in the image nor in materials\hoek_brown\)"
+        }
+        Copy-Item $hbFile (Join-Path $work "hb\HoekBrownC2.mfront")
+        $hbSource = "/tests/hb/HoekBrownC2.mfront"
+    }
+    New-Item -ItemType Directory -Force (Join-Path $work "shims") | Out-Null
+    # a plain geosx shim: t2b_paths.py calls bare 'geosx'; images built by the
+    # fixed builder have it on PATH already, older ones do not — harmless.
+    Set-Content -NoNewline (Join-Path $work "shims\geosx") `
+        'exec /opt/geos/bin/geosx "$@"'
+    & docker run --rm -v "${work}:/tests" `
+        -e "WORK=/tests/work" `
+        -e "PATH=/tests/shims:/opt/materials/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" `
+        -e "GEOSX=/opt/geos/bin/geosx" `
+        -e "MFRONT=/opt/materials/bin/mfront" `
+        -e "HB_SOURCE=$hbSource" `
+        -e "HOME=/tmp" `
+        dfn-geos-mat:1.0 bash /tests/run_stage2.sh
+    if ($LASTEXITCODE -ne 0) {
+        Fail "the Stage-2 acceptance suite failed inside the image (see the output above)"
+    }
+    Ok "all Stage-2 acceptance checks passed (T1 adapter, T2/T2b Hoek-Brown, T6 Marmot)"
+
+    # --- point the panel at the extension-enabled solver ------------------------
+    $configPath = Join-Path $repo "config.json"
+    if (Test-Path $configPath) {
+        $cfg = [System.IO.File]::ReadAllText($configPath) | ConvertFrom-Json
+    } else {
+        $cfg = New-Object System.Object
+        Info "config.json not found — writing a fresh one (the panel is at $repo)"
+    }
+    foreach ($pair in (@("geos_backend", "docker"),
+                        @("geos_docker_image", "dfn-geos-mat:1.0"),
+                        @("materials_backend", "docker"),
+                        @("materials_docker_image", "dfn-materials:1.0"))) {
+        if ($cfg.PSObject.Properties[$pair[0]]) {
+            $cfg.($pair[0]) = $pair[1]
+        } else {
+            Add-Member -InputObject $cfg -MemberType NoteProperty `
+                -Name $pair[0] -Value $pair[1]
+        }
+    }
+    $json = $cfg | ConvertTo-Json
+    [System.IO.File]::WriteAllText($configPath, $json,
+                                   (New-Object System.Text.UTF8Encoding($false)))
+    Ok "config.json: the panel now runs GEOS through dfn-geos-mat:1.0"
+
+    Info "done — the full material extension is in place:"
+    Write-Host "    dfn-materials:1.0   toolchain (Stage 1) + Hoek-Brown" -ForegroundColor White
+    Write-Host "    dfn-geos-mat:1.0    GEOS with <MFront>/<Marmot> (Stages 2/3)" -ForegroundColor White
+    Write-Host "  Start the panel (run_panel.py) and use:" -ForegroundColor White
+    Write-Host "    * the Materials page — compile behaviours, verify, deck snippets" -ForegroundColor White
+    Write-Host "    * the pipeline as before — GEOS runs are the extension-enabled solver" -ForegroundColor White
     return
 }
 
