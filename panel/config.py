@@ -21,7 +21,12 @@ DEFAULT_HOME = Path(os.environ.get("DFN_GEOS_PANEL_HOME",
 
 # Images produced by setup_windows.ps1 -WithGeos (and other builds of this
 # project).  Used to offer a sensible default when no image is configured.
-GEOS_IMAGE_PREFERENCE = ("dfn-geos:1.1", "dfn-geos:latest")
+# Solver images the panel prefers, best first.  dfn-geos-mat carries the
+# same solver as dfn-geos plus the <MFront>/<Marmot> external models
+# (verified: the full T1/T2/T2b/T6 suite passes inside it), so when it is
+# present it is used — every deck runs exactly as before, with the external
+# material models additionally available.
+GEOS_IMAGE_PREFERENCE = ("dfn-geos-mat:1.0", "dfn-geos:1.1", "dfn-geos:latest")
 _GEOS_IMAGE_TTL = 20.0          # seconds; probing docker on every page is slow
 _geos_image_cache: dict[str, tuple[float, str]] = {}
 
@@ -167,8 +172,11 @@ class Config:
                         image = want
                         break
                 else:
+                    # any other dfn-geos / dfn-geos-mat tag (a locally
+                    # re-tagged build)
                     image = next((t for t in tags
-                                  if t.startswith("dfn-geos:")), "")
+                                  if t.startswith("dfn-geos:")
+                                  or t.startswith("dfn-geos-mat:")), "")
             except (OSError, subprocess.SubprocessError):
                 image = ""
         _geos_image_cache["geos"] = (now, image)
