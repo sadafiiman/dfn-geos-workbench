@@ -7,6 +7,9 @@
 *.sh   text eol=lf
 *.py   text eol=lf
 *.ps1  text eol=lf
+# git apply inside the containers matches context lines byte-exactly:
+# a CRLF checkout of a .patch file breaks every hunk.
+*.patch text eol=lf
 # CRLF: the Windows cmd launchers REQUIRE CRLF.
 *.cmd  text eol=crlf
 *.bat  text eol=crlf
