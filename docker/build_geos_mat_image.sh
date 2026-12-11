@@ -60,9 +60,16 @@ say() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 command -v docker >/dev/null 2>&1 || { echo "docker is required"; exit 1; }
 [ -f "${PATCH}" ] || { echo "missing ${PATCH}"; exit 1; }
 
+# The patch lives on the host; existing checkouts (TFEL_SRC/MGIS_SRC/
+# GEOS_SRC) are optional read-only mounts that skip the in-container clones.
+MOUNTS=(-v "${ROOT}/geos-extension:/host-patch:ro")
+if [ -n "${TFEL_SRC:-}" ]; then MOUNTS+=(-v "${TFEL_SRC}:/host-tfel:ro"); fi
+if [ -n "${MGIS_SRC:-}" ]; then MOUNTS+=(-v "${MGIS_SRC}:/host-mgis:ro"); fi
+if [ -n "${GEOS_SRC:-}" ]; then MOUNTS+=(-v "${GEOS_SRC}:/host-geos:ro"); fi
+
 say "starting the build container (${BASE})"
 docker rm -f "${NAME}" >/dev/null 2>&1 || true
-docker run -d --name "${NAME}" "${BASE}" sleep infinity >/dev/null
+docker run -d --name "${NAME}" "${MOUNTS[@]}" "${BASE}" sleep infinity >/dev/null
 trap 'docker rm -f "${NAME}" >/dev/null 2>&1 || true' EXIT
 
 # ---------------------------------------------------------------------------
