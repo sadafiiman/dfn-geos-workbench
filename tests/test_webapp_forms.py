@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Edit-DFN form parsing tests (panel.webapp form helpers).
+"""Panel form-parsing tests (panel.webapp form helpers).
 
 Covers the whole Edit-DFN form surface: number/vector parsing and error
 reporting, per-distribution size keys, bounds, kappa, beta, row deletion,
 nPoly validation (blank = default 24, 0 rejected with stochastic families),
 boundary-faces parsing, import-leftover cleanup and the shared defaults.
+Also covers the Materials page's "GEOS deck section" form
+(:func:`_snippet_request`), for both the MFront and the Marmot generator.
 
 Run from the workbench root:  python3 tests/test_webapp_forms.py
 """
@@ -18,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 from panel.pipeline import DEFAULT_FAMILIES, write_driver_script  # noqa: E402
 from panel.webapp import (default_params, _family_from_form,  # noqa: E402
-                          _params_from_form, _uf_from_form)
+                          _params_from_form, _snippet_request, _uf_from_form)
 
 
 def _fam_form(i=0, **kw):
@@ -217,6 +219,88 @@ class DefaultParamsTests(unittest.TestCase):
                                        default_params()).read_text()
             compile(code, "dfn_driver.py", "exec")
             self.assertIn("nPoly']['value'] = 24", code)
+
+
+class SnippetRequestTests(unittest.TestCase):
+    """The Materials page's deck-section form: MFront and Marmot generators."""
+
+    def test_mfront_payload_carries_the_adapter_contract(self):
+        snip = _snippet_request({
+            "kind": "mfront", "behaviour": "HoekBrownC2",
+            "library": "/opt/materials/hoek_brown/libHoekBrownC2.so",
+            "material_name": "rock_hoek_brown",
+            "properties": '{"YoungModulus": 2.0e10, "PoissonRatio": 0.25}'})
+        self.assertNotIn("error", snip)
+        self.assertIn('<MFront name="rock_hoek_brown"', snip["xml"])
+        self.assertIn('behaviour="HoekBrownC2"', snip["xml"])
+        self.assertIn("YoungModulus:20000000000.0", snip["xml"])
+        self.assertEqual(snip["behaviour"], "HoekBrownC2")
+        self.assertTrue(snip["mtest"], "an MFront payload ships an MTest deck")
+
+    def test_mfront_defaults_the_material_name(self):
+        snip = _snippet_request({"behaviour": "B", "library": "libB.so"})
+        self.assertIn('<MFront name="mfront_B"', snip["xml"])
+        self.assertEqual(snip["mtest"], "", "no properties -> no MTest deck")
+
+    def test_mfront_requires_behaviour_and_library(self):
+        for form in ({"behaviour": "B"}, {"library": "libB.so"}, {}):
+            with self.subTest(form=form):
+                self.assertIn("error", _snippet_request(form))
+
+    def test_mfront_rejects_an_invalid_behaviour_name(self):
+        snip = _snippet_request({"behaviour": "2bad", "library": "libB.so"})
+        self.assertIn("not a valid MFront behaviour name", snip["error"])
+
+    def test_mfront_rejects_a_json_list(self):
+        snip = _snippet_request({"behaviour": "B", "library": "libB.so",
+                                 "properties": "[1, 2]"})
+        self.assertIn("JSON object of property names", snip["error"])
+
+    def test_mfront_rejects_broken_json(self):
+        snip = _snippet_request({"behaviour": "B", "library": "libB.so",
+                                 "properties": "{oops"})
+        self.assertIn("not valid JSON", snip["error"])
+
+    def test_marmot_payload_binds_the_model_and_flat_properties(self):
+        snip = _snippet_request({"kind": "marmot", "model": "LinearElastic",
+                                 "material_name": "marmot_rock",
+                                 "properties": "[2.0e10, 0.25]"})
+        self.assertNotIn("error", snip)
+        self.assertIn('<Marmot name="marmot_rock"', snip["xml"])
+        self.assertIn('model="LinearElastic"', snip["xml"])
+        self.assertIn('materialProperties="20000000000.0;0.25"', snip["xml"])
+        self.assertEqual(snip["behaviour"], "Marmot · LinearElastic")
+        self.assertEqual(snip["mtest"], "", "Marmot ships no MTest deck")
+
+    def test_marmot_defaults_the_material_name_and_omits_properties(self):
+        snip = _snippet_request({"kind": "marmot", "model": "LinearElastic"})
+        self.assertIn('<Marmot name="marmot_LinearElastic"', snip["xml"])
+        self.assertNotIn("materialProperties", snip["xml"])
+
+    def test_marmot_requires_a_model_name(self):
+        snip = _snippet_request({"kind": "marmot"})
+        self.assertIn("Marmot model name is required", snip["error"])
+
+    def test_marmot_rejects_an_invalid_model_name(self):
+        snip = _snippet_request({"kind": "marmot", "model": "no spaces"})
+        self.assertIn("not a valid Marmot model name", snip["error"])
+
+    def test_marmot_rejects_a_json_object(self):
+        snip = _snippet_request({"kind": "marmot", "model": "LinearElastic",
+                                 "properties": '{"YoungModulus": 2.0e10}'})
+        self.assertIn("flat JSON list of numbers", snip["error"])
+
+    def test_marmot_rejects_non_numeric_properties(self):
+        for raw in ('["stiff"]', "[1, true]", "[1, [2]]"):
+            with self.subTest(raw=raw):
+                snip = _snippet_request({"kind": "marmot",
+                                         "model": "LinearElastic",
+                                         "properties": raw})
+                self.assertIn("flat JSON list of numbers", snip["error"])
+
+    def test_kind_defaults_to_mfront(self):
+        snip = _snippet_request({"behaviour": "B", "library": "libB.so"})
+        self.assertIn("<MFront", snip["xml"])
 
 
 if __name__ == "__main__":

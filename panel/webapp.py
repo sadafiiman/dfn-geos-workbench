@@ -341,6 +341,71 @@ def _materials_backend(c: Config) -> "MAT.Backend":
                                c["mfront_exe"], c["mgis_python"])
 
 
+def _snippet_request(form: dict) -> dict:
+    """Validate the "GEOS deck section" form (MFront behaviour, or Marmot).
+
+    Returns the payload :meth:`page_materials` renders — ``{"xml": …,
+    "mtest": …, "behaviour": …}`` — or ``{"error": html}`` when the form is
+    incomplete or inconsistent.  ``kind`` selects the generator: MFront takes
+    a behaviour name, a shared-library path and a JSON *object* of properties
+    (plus an MTest deck to verify it); Marmot takes a model name and a flat
+    JSON *list* of numbers, in the order the model expects them.
+    """
+    kind = (form.get("kind") or "mfront").strip().lower()
+    material_name = (form.get("material_name") or "").strip()
+    raw = (form.get("properties") or "").strip()
+
+    if kind == "marmot":
+        model = (form.get("model") or "").strip()
+        if not model:
+            return {"error": "<b>Marmot model name is required.</b>"}
+        if not re.fullmatch(r"[A-Za-z_]\w*", model):
+            return {"error": f"<b>“{R.esc(model)}”</b> is not a valid Marmot "
+                             "model name (letters, digits, _, starting with a "
+                             "letter)."}
+        props = None
+        if raw:
+            try:
+                props = json.loads(raw)
+            except ValueError as exc:
+                return {"error": f"<b>Material properties:</b> not valid JSON "
+                                 f"({R.esc(exc)})."}
+            if not isinstance(props, list) or not all(
+                    isinstance(v, (int, float)) and not isinstance(v, bool)
+                    for v in props):
+                return {"error": "<b>Material properties:</b> a Marmot model "
+                                 "takes a flat JSON list of numbers, in the "
+                                 "order the model expects them, e.g. "
+                                 "<code>[2.0e10, 0.25]</code>."}
+        xml = MAT.marmot_solid_snippet(model, props,
+                                       material_name=material_name)
+        return {"xml": xml, "mtest": "", "behaviour": f"Marmot · {model}"}
+
+    behaviour = (form.get("behaviour") or "").strip()
+    library = (form.get("library") or "").strip()
+    if not behaviour or not library:
+        return {"error": "<b>Behaviour name and library path are required.</b>"}
+    if not re.fullmatch(r"[A-Za-z_]\w*", behaviour):
+        return {"error": f"<b>“{R.esc(behaviour)}”</b> is not a valid MFront "
+                         "behaviour name (letters, digits, _, starting with a "
+                         "letter)."}
+    props = None
+    if raw:
+        try:
+            props = {str(k): str(v) for k, v in json.loads(raw).items()}
+        except ValueError as exc:
+            return {"error": f"<b>Material properties:</b> not valid JSON "
+                             f"({R.esc(exc)})."}
+        except AttributeError:
+            return {"error": "<b>Material properties:</b> an MFront behaviour "
+                             "takes a JSON object of property names, e.g. "
+                             "<code>{\"YoungModulus\": 2.0e10}</code>."}
+    xml = MAT.geos_solid_snippet(behaviour, library, props,
+                                 material_name=material_name)
+    mtest = MAT.mtest_deck(behaviour, library, props or {}) if props else ""
+    return {"xml": xml, "mtest": mtest, "behaviour": behaviour}
+
+
 def _materials_status_html(c: Config) -> str:
     """One-line toolchain status for the Settings page."""
     backend = _materials_backend(c)
@@ -1534,11 +1599,14 @@ class Handler(BaseHTTPRequestHandler):
         {self._materials_introspect_card(introspect_result)}
         <div class="card"><h3>GEOS deck section for an external model</h3>
           <p class="muted">Generates the <code>&lt;Constitutive&gt;</code>
-          entry that binds a compiled behaviour library into a GEOS deck.
-          Requires a GEOS build with the external-material interface (Task-2
-          Stage 2 — see the report); the MTest deck verifies the behaviour
-          itself today.</p>
+          entry that binds an external model into a GEOS deck — an
+          <code>&lt;MFront&gt;</code> behaviour, or a
+          <code>&lt;Marmot&gt;</code> model. Requires a GEOS build with the
+          external-material interface (<code>dfn-geos-mat</code>, Task-2
+          Stage 2 — see the report); the MTest deck verifies the MFront
+          behaviour itself today.</p>
           <form method="post" action="/materials/snippet" class="stack">
+            <input type="hidden" name="kind" value="mfront">
             <label>Behaviour name
               <input name="behaviour" list="known_behaviours" required
                      placeholder="HoekBrownC2"></label>
@@ -1552,7 +1620,19 @@ class Handler(BaseHTTPRequestHandler):
             <label>Material properties (JSON, stress in Pa)
               <textarea name="properties" rows="6"
                 placeholder='{{"YoungModulus": 1.0e10, ...}}'></textarea></label>
-            <button class="btn primary">Generate section + MTest deck</button>
+            <button class="btn primary">Generate &lt;MFront&gt; section + MTest deck</button>
+          </form>
+          <form method="post" action="/materials/snippet" class="stack">
+            <input type="hidden" name="kind" value="marmot">
+            <label>Marmot model name
+              <input name="model" required placeholder="LinearElastic"></label>
+            <label>GEOS material name
+              <input name="material_name" placeholder="marmot_rock"></label>
+            <label>Material properties (JSON list, in the order the model
+              expects them)
+              <textarea name="properties" rows="3"
+                placeholder="[2.0e10, 0.25]"></textarea></label>
+            <button class="btn primary">Generate &lt;Marmot&gt; section</button>
           </form>
         </div>
         {snippet_html}
@@ -1792,34 +1872,10 @@ class Handler(BaseHTTPRequestHandler):
             backend, deck, cwd=hb_dir, root=panel.materials_root))
 
     def action_material_snippet(self):
-        panel = self.panel
-        form = self._form()
-        behaviour = (form.get("behaviour") or "").strip()
-        library = (form.get("library") or "").strip()
-        material_name = (form.get("material_name") or "").strip()
-        if not behaviour or not library:
-            return self.page_materials(
-                error="<b>Behaviour name and library path are required.</b>")
-        if not re.fullmatch(r"[A-Za-z_]\w*", behaviour):
-            return self.page_materials(
-                error=f"<b>“{R.esc(behaviour)}”</b> is not a valid MFront "
-                      "behaviour name (letters, digits, _, starting with a "
-                      "letter).")
-        props = None
-        raw = (form.get("properties") or "").strip()
-        if raw:
-            try:
-                props = {str(k): str(v) for k, v in json.loads(raw).items()}
-            except ValueError as exc:
-                return self.page_materials(
-                    error=f"<b>Material properties:</b> not valid JSON "
-                          f"({R.esc(exc)}).")
-        xml = MAT.geos_solid_snippet(behaviour, library, props,
-                                     material_name=material_name)
-        mtest = MAT.mtest_deck(behaviour, library, props or {}) if props \
-            else ""
-        return self.page_materials(
-            snippet={"xml": xml, "mtest": mtest, "behaviour": behaviour})
+        payload = _snippet_request(self._form())
+        if "error" in payload:
+            return self.page_materials(error=payload["error"])
+        return self.page_materials(snippet=payload)
 
     def action_material_introspect(self):
         """Load a behaviour library through MGIS and show its interface."""
