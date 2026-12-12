@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
 """Render a docs/*.md tutorial to PDF (markdown → styled HTML → Chrome print).
 
-No third-party Python packages; Chrome/Chromium must be on PATH.
+No third-party Python packages; Chrome/Chromium is autodetected on PATH (then
+in the Playwright browser cache) or given with ``--chrome``.  Markdown images
+are supported as ``![caption](path)``, optionally ``{width=NN%}``; the path is
+resolved relative to the Markdown file and missing files are an error.
 
     python docs/build_tutorial_pdf.py [--keep-html]
     python docs/build_tutorial_pdf.py --src docs/TUTORIAL_MATERIALS.md \\
         --out docs/TUTORIAL_MATERIALS.pdf \\
         --title "dfnWorks → GEOS — material models tutorial"
+    python docs/build_tutorial_pdf.py --src docs/PANEL_WALKTHROUGH.md \\
+        --out docs/PANEL_WALKTHROUGH.pdf \\
+        --title "dfnWorks → GEOS Workbench — panel walkthrough"
 """
 from __future__ import annotations
 
 import argparse
 import html
+import os
 import re
 import shutil
 import subprocess
@@ -56,6 +63,10 @@ blockquote { margin: 0 0 3mm 0; padding: 2mm 3mm; background: #eef7f2;
 hr { border: none; border-top: 1px solid #dbe3e8; margin: 4mm 0; }
 a { color: #0b6fa4; text-decoration: none; }
 .lead { color: #45596b; font-size: 10pt; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #dbe3e8; border-radius: 1.5mm;
+             display: block; }
+figcaption { font-size: 8.6pt; color: #45596b; margin-top: 1.2mm; }
 """
 
 CODE_HINT = {"bat": "PowerShell / cmd", "bash": "bash", "json": "JSON"}
@@ -90,7 +101,7 @@ def table_html(rows: list[str]) -> str:
     return "\n".join(out)
 
 
-def convert(md: str) -> str:
+def convert(md: str, base: Path | None = None) -> str:
     lines = md.splitlines()
     out: list[str] = []
     i, n = 0, len(lines)
@@ -105,6 +116,24 @@ def convert(md: str) -> str:
     while i < n:
         line = lines[i]
         stripped = line.strip()
+
+        m = re.match(r"^!\[(.*?)\]\(([^)]+)\)\s*(?:\{width=(\d+)%\})?\s*$",
+                     stripped)
+        if m:
+            close_list()
+            alt, href, width = m.group(1), m.group(2), m.group(3)
+            target = Path(href)
+            if base and not target.is_absolute():
+                target = (base / href).resolve()
+            if not target.is_file():
+                raise SystemExit(f"image not found: {target}")
+            style = (f' style="width:{width}%; margin-left:auto;'
+                     f' margin-right:auto"' if width else "")
+            out.append(f'<figure{style}><img src="{target.as_uri()}"'
+                       f' alt="{html.escape(alt)}"/>'
+                       f'<figcaption>{inline(alt)}</figcaption></figure>')
+            i += 1
+            continue
 
         if stripped.startswith("```"):
             close_list()
@@ -203,12 +232,26 @@ def convert(md: str) -> str:
     return "\n".join(out)
 
 
-def find_chrome() -> str:
+def find_chrome(explicit: str = "") -> str:
+    if explicit:
+        if Path(explicit).is_file():
+            return explicit
+        raise SystemExit(f"Chrome not found at {explicit}")
     for name in ("google-chrome", "google-chrome-stable", "chromium",
                  "chromium-browser", "microsoft-edge", "msedge"):
         path = shutil.which(name)
         if path:
             return path
+    # Browsers downloaded by Playwright (used by the walkthrough capture tool).
+    caches = [Path.home() / ".cache" / "ms-playwright"]
+    if os.environ.get("LOCALAPPDATA"):
+        caches.append(Path(os.environ["LOCALAPPDATA"]) / "ms-playwright")
+    for cache in caches:
+        for pattern in ("chromium*/chrome-linux*/chrome",
+                        "chromium*/chrome-win*/chrome.exe"):
+            hit = sorted(cache.glob(pattern))
+            if hit:
+                return str(hit[0])
     raise SystemExit("Chrome/Chromium not found on PATH")
 
 
@@ -221,10 +264,12 @@ def main() -> int:
                     help="PDF destination (default: TUTORIAL_windows.pdf)")
     ap.add_argument("--title",
                     default="dfnWorks → GEOS Workbench — Windows tutorial")
+    ap.add_argument("--chrome", default="",
+                    help="Chrome/Chromium executable (default: autodetect)")
     args = ap.parse_args()
 
     src, out = Path(args.src), Path(args.out)
-    body = convert(src.read_text(encoding="utf-8"))
+    body = convert(src.read_text(encoding="utf-8"), base=src.parent)
     page = (f"<!doctype html><html><head><meta charset='utf-8'>"
             f"<title>{html.escape(args.title)}</title>"
             f"<style>{CSS}</style></head><body>{body}</body></html>")
@@ -237,7 +282,7 @@ def main() -> int:
         keep.write_text(page, encoding="utf-8")
         print(f"html  {keep}")
 
-    chrome = find_chrome()
+    chrome = find_chrome(args.chrome)
     cmd = [chrome, "--headless=new", "--disable-gpu", "--no-sandbox",
            "--no-pdf-header-footer", "--virtual-time-budget=8000",
            f"--print-to-pdf={out}", html_path.as_uri()]
