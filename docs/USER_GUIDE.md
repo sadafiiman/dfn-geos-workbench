@@ -1,6 +1,6 @@
 # User Guide — working with the dfn–GEOS Workbench panel
 
-> **New to the panel?** Start with the 21-page
+> **New to the panel?** Start with
 > [`PANEL_WALKTHROUGH.pdf`](PANEL_WALKTHROUGH.pdf) — a click-by-click,
 > screenshot-by-screenshot guide that builds the shipped sample case from
 > scratch and covers every screen. This document is the full reference:

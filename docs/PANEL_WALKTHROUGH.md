@@ -170,7 +170,7 @@ happens from here.
 | **Pipeline** | the three stage buttons — the actual work (Steps 5–7) |
 | **Parameters** | the values the case was created with, so you can check them at a glance |
 | **Fracture network preview** | your network drawn in the XY, XZ and YZ planes |
-| **Upload input files** | send files into the case (Step 13) |
+| **Upload input files** | send files into the case (Step 14) |
 | **Jobs** | one row per run: stage, status, duration, **log**, **cancel** |
 | **Artifacts** | the notable outputs each successful stage registered, ready to preview or download |
 | **Files** | the complete folder tree of the case |
@@ -215,7 +215,7 @@ and the conforming `dfm_mesh/dfm_tet_mesh.inp`.
 
 ![The Artifacts table: every notable output of the finished stages, one click away](img/panel/artifacts.png)
 
-**Typical first-run problems** (all of them are in Step 14 with the fix):
+**Typical first-run problems** (all of them are in Step 15 with the fix):
 *no intersecting fractures*, *MO DOES NOT EXIST*, or an empty fracture family
 usually mean the network is too sparse or too small for the box.
 
@@ -373,7 +373,7 @@ compiled into shared libraries that GEOS loads at run time.
 | **Hoek–Brown model** | one click fetches the OpenGeoSys `HoekBrownC2` behaviour, compiles it and verifies it with MTest — no OpenGeoSys installation needed |
 | **Compile your own behaviour** | upload or paste any `.mfront` source; the panel compiles it through the MFront *generic* interface and shows the library, the compiler log and the MGIS interface (gradients, material properties, state variables) |
 | **Behaviours in the install prefix** | every behaviour library already installed — for example everything built from MFrontGallery — each with an **inspect** button that lists its interface |
-| **GEOS deck section** | generates the `<Constitutive>` XML block (and an MTest deck) that binds a compiled behaviour into a GEOS deck |
+| **GEOS deck section** | generates the `<Constitutive>` XML block that binds an external model into a GEOS deck — an **MFront** behaviour (plus an MTest deck to verify it) or a **Marmot** model |
 
 ![The Hoek–Brown area: fetch, compile and verify in three buttons](img/panel/materials-hoekbrown.png)
 
@@ -381,17 +381,104 @@ compiled into shared libraries that GEOS loads at run time.
 
 ![The behaviours found in the install prefix, each with an inspect button](img/panel/materials-behaviours.png)
 
-![The generated GEOS deck snippet that binds a behaviour into a deck](img/panel/materials-snippet.png)
+![The GEOS deck section: the MFront form (behaviour, library, properties) and the Marmot form (model, flat property list)](img/panel/materials-deck-section.png)
 
 On Windows the toolchain always comes from the **`dfn-materials:1.0`** Docker
 image (built by `docker\build_geos_mat_image.ps1`), so you do not install MFront
 by hand. The panel mounts its `materials/` folder into the container and runs
 every compile there. The dfnWorks → GEOS pipeline is unaffected: this page adds
-models *for* GEOS, it does not change the mesh or the decks.
+models *for* GEOS, it does not change the mesh or the decks — **Step 13** shows
+how to actually run GEOS with one of them.
 
 ---
 
-## Step 13 — Files: upload, preview, download, delete
+## Step 13 — Use these models inside a GEOS run
+
+Step 12 *prepares* models. This step is the other half: making GEOS load them.
+It needs one extra Docker image.
+
+### 13.1 The image that can load external models
+
+GEOS only understands `<MFront>` and `<Marmot>` if it was **built** with the
+external-material interface — that build is the **`dfn-geos-mat:1.0`** image:
+
+| | |
+|---|---|
+| Built by | `docker\build_geos_mat_image.ps1` (Windows) or `docker/build_geos_mat_image.sh` (Linux) |
+| Contains | TFEL/MFront 5.1.0 + MGIS 3.1, GEOS + the `<MFront>` patch, Marmot, the Hoek–Brown behaviour |
+| Build flags | `ENABLE_MFRONT=ON` with `MFRONT_PREFIX`, `ENABLE_MARMOT=ON` with `MARMOT_PREFIX` |
+| Costs | 45–60 minutes and ~8 GB of disk, once |
+
+You do **not** have to point the panel at it: when `dfn-geos-mat:1.0` exists the
+panel prefers it over `dfn-geos:1.1` automatically, so Stage 3 (Step 7) runs
+with the external models available. Rebuilding the case is not needed — the
+mesh and the decks are unchanged.
+
+### 13.2 Bind a model into a deck
+
+Use the two forms from Step 12. **Generate `<MFront>` section + MTest deck**
+gives you the `<Constitutive>` entry *and* the MTest deck that verifies the
+behaviour on its own:
+
+![The generated MFront section: the <Constitutive> entry plus the MTest deck that verifies it](img/panel/materials-mfront-generated.png)
+
+**Generate `<Marmot>` section** gives you the Marmot equivalent:
+
+![The generated Marmot section: a <Marmot> entry with the model and its flat property list](img/panel/materials-marmot-generated.png)
+
+Paste the block into your deck's `<Constitutive>` section and re-run Stage 3 —
+or run that deck directly in the image:
+
+```bash
+docker run --rm -v "$PWD":/app -w /app dfn-geos-mat:1.0 \
+    /opt/geos/bin/geosx -i /app/geos_case_edfm/geos_dfn_edfm.xml
+```
+
+Two contracts, both written for you by the panel:
+
+* **MFront** takes a behaviour *name*, a *library path*, and properties as
+  `Name:value;Name:value` — `materialProperties="YoungModulus:2e10;PoissonRatio:0.25"`.
+* **Marmot** takes a *model* name and a **flat list of numbers, in the order
+  that model expects them** — `materialProperties="2e10;0.25"`.
+
+> **Units matter.** The OpenGeoSys Hoek–Brown behaviour carries an absolute
+> solver tolerance, so it is only well behaved while the stresses are O(1): the
+> benchmark — and the MTest deck the panel generates — use **MPa**. The same
+> material set in Pa makes the return mapping fail to converge.
+
+### 13.3 The proof it works: the acceptance tests
+
+The repository ships the tests that verified this interface; they run inside the
+same image:
+
+| Test | What it proves | Pass criterion | Where |
+|---|---|---|---|
+| **T1** | the `<MFront>` adapter reproduces GEOS' built-in `ElasticIsotropic` | 1e-9 relative (machine precision) | `geos-tests/stage2` |
+| **T2** | Hoek–Brown through the adapter matches its own MTest result, hydrostatic path | 1e-4 relative of 0.139535 MPa | `geos-tests/stage2` |
+| **T2b** | the same on three confined stress paths, MTest run side by side | 1e-4 relative | `geos-tests/stage2` |
+| **T6** | `<Marmot>` + Marmot's `LinearElastic` inside GEOS | stress agreement; skipped cleanly when the build has no Marmot | `geos-tests/stage2` |
+| **T3** | Hoek–Brown in a **full simulation**: the OGS circular-hole geometry (T3a/T3b/T3c) | the hole relieves, the far field stays elastic | `geos-tests/stage3` |
+
+Run them yourself:
+
+```bash
+docker run --rm -v "$PWD/geos-tests/stage2":/tests \
+    dfn-geos-mat:1.0 bash /tests/run_stage2.sh
+
+docker run --rm -v "$PWD/geos-tests/stage3":/tests \
+    -e GEOSX=/opt/geos/bin/geosx \
+    -e HB_LIB=/opt/materials/hoek_brown/libHoekBrownC2.so \
+    dfn-geos-mat:1.0 bash /tests/run_t3.sh
+```
+
+The recorded output — T1/T2/T2b/T6, the T3 acceptance checks and the compiled
+Hoek–Brown library — is in `docs/STAGE2_VERIFICATION.md` and in
+`samples/flagship/marmot_tests/`, and `samples/flagship_report.py` re-runs the
+whole suite end to end.
+
+---
+
+## Step 14 — Files: upload, preview, download, delete
 
 The bottom of the case page is the case's folder tree.
 
@@ -409,7 +496,7 @@ when you want to paste a compiler error into a chat or an issue.
 
 ---
 
-## Step 14 — When something goes wrong
+## Step 15 — When something goes wrong
 
 | What you see | What it means / what to do |
 |---|---|
@@ -430,7 +517,7 @@ complete output of that run, even after it failed.
 
 ---
 
-## Step 15 — The same thing without the browser (optional)
+## Step 16 — The same thing without the browser (optional)
 
 Every panel action has a script equivalent, for when you want to automate it:
 
