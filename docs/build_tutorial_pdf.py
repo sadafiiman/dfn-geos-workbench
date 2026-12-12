@@ -106,9 +106,18 @@ def convert(md: str, base: Path | None = None) -> str:
     out: list[str] = []
     i, n = 0, len(lines)
     in_list = None
+    item: list[str] = []          # raw markdown of the list item being built
+
+    def flush_item():
+        # the item's lines are joined *before* inline(), so emphasis that
+        # wraps onto a continuation line still renders
+        if item:
+            out.append("<li>" + inline(" ".join(item)) + "</li>")
+            item.clear()
 
     def close_list():
         nonlocal in_list
+        flush_item()
         if in_list:
             out.append(f"</{in_list}>")
             in_list = None
@@ -191,7 +200,9 @@ def convert(md: str, base: Path | None = None) -> str:
                 attr = "" if start == "1" else f' start="{start}"'
                 out.append(f"<ol{attr}>")
                 in_list = "ol"
-            out.append(f"<li>{inline(m.group(2))}</li>")
+            else:
+                flush_item()
+            item.append(m.group(2))
             i += 1
             continue
 
@@ -201,7 +212,9 @@ def convert(md: str, base: Path | None = None) -> str:
                 close_list()
                 out.append("<ul>")
                 in_list = "ul"
-            out.append(f"<li>{inline(m.group(1))}</li>")
+            else:
+                flush_item()
+            item.append(m.group(1))
             i += 1
             continue
 
@@ -211,8 +224,8 @@ def convert(md: str, base: Path | None = None) -> str:
             continue
 
         # continuation line of the current list item
-        if in_list and out and out[-1].endswith("</li>"):
-            out[-1] = out[-1][:-5] + " " + inline(stripped) + "</li>"
+        if in_list and item:
+            item.append(stripped)
             i += 1
             continue
 
