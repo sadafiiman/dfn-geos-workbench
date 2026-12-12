@@ -1,9 +1,14 @@
 # User Guide — working with the dfn–GEOS Workbench panel
 
+> **New to the panel?** Start with the 21-page
+> [`PANEL_WALKTHROUGH.pdf`](PANEL_WALKTHROUGH.pdf) — a click-by-click,
+> screenshot-by-screenshot guide that builds the shipped sample case from
+> scratch and covers every screen. This document is the full reference:
+> every screen, every stage, and what to do with the files you get.
+>
 > **On Windows?** Read the 5-page
 > [`TUTORIAL_windows.pdf`](TUTORIAL_windows.pdf) first — it is the short
-> copy-and-run walkthrough. This guide is the full reference: every screen,
-> every stage, and what to do with the files you get.
+> copy-and-run walkthrough.
 
 The panel is a small web app that manages **cases** for the
 dfnWorks → GEOS integration. Each case owns its input parameters, input

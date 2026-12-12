@@ -83,6 +83,8 @@ dfn-geos-workbench/
 │   ├── flagship_report.py         ← run one dfnWorks example through every feature
 │   └── pdf_writer.py              ← stdlib-only PDF writer (vector network previews)
 └── docs/
+    ├── PANEL_WALKTHROUGH.pdf     ← beginner, click-by-click panel guide (screenshots)
+    ├── PANEL_WALKTHROUGH.md      ← its Markdown source + docs/img/panel/ screenshots
     ├── TUTORIAL_windows.pdf      ← illustrated input→output walkthrough
     ├── TUTORIAL_MATERIALS.md      ← beginner tutorial: install, verify, first model
     ├── INSTALL_ubuntu.md          ← development platform
