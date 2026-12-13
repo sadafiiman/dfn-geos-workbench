@@ -11,6 +11,7 @@ compilation command the panel builds.
 Run from the workbench root:  python3 tests/test_materials.py
 """
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -743,6 +744,43 @@ class ToolchainIntegrationTests(unittest.TestCase):
             res = MAT.run_mtest(env["mtest_exe"], deck, cwd=Path(tmp),
                                 timeout=300)
         self.assertTrue(res["ok"], res["log"][-2000:])
+
+
+class DockerProbeTests(unittest.TestCase):
+    """The toolchain probe the panel runs inside the materials image."""
+
+    def test_probe_accepts_marmot_in_either_prefix(self):
+        # dfn-materials installs Marmot into the TFEL prefix; dfn-geos-mat
+        # installs it into /opt/marmot.  Both must count, or the Materials
+        # page reports "not found" for an image that has Marmot.
+        self.assertEqual(MAT.MARMOT_PREFIXES,
+                         (MAT.CONTAINER_PREFIX, "/opt/marmot"))
+        for prefix in MAT.MARMOT_PREFIXES:
+            self.assertIn(prefix, MAT._DOCKER_PROBE)
+
+    def test_marmot_probe_logic(self):
+        """The probe expression, evaluated with the prefixes redirected."""
+        sh = shutil.which("sh")
+        if not sh:
+            self.skipTest("no POSIX sh to evaluate the probe with")
+        first, second = MAT.MARMOT_PREFIXES
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "a", Path(tmp) / "b"
+            expr = MAT._MARMOT_PROBE.replace(first, str(a)).replace(
+                second, str(b))
+            cmd = f"( {expr} ) && echo marmot=present || echo marmot=absent"
+
+            def probe() -> str:
+                return subprocess.run([sh, "-c", cmd], capture_output=True,
+                                      text=True).stdout.strip()
+
+            self.assertEqual(probe(), "marmot=absent")      # nothing installed
+            (a / "include" / "Marmot").mkdir(parents=True)
+            self.assertEqual(probe(), "marmot=present")     # headers, prefix A
+            shutil.rmtree(a)
+            (b / "lib").mkdir(parents=True)
+            (b / "lib" / "libMarmotCore.so").write_bytes(b"")
+            self.assertEqual(probe(), "marmot=present")     # library, prefix B
 
 
 if __name__ == "__main__":

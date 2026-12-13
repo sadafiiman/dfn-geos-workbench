@@ -848,6 +848,14 @@ def inject_solid_model(deck_text: str, snippet: str) -> str:
 # panel's materials/ directory mounted at /work (host and container see the
 # same files, so compile results are usable by both).
 
+# Marmot lives in the TFEL prefix in the dfn-materials image, but in its own
+# /opt/marmot prefix in the dfn-geos-mat image; either counts, by headers or by
+# the shared library.
+MARMOT_PREFIXES = (CONTAINER_PREFIX, "/opt/marmot")
+_MARMOT_PROBE = " || ".join(
+    f"test -d {p}/include/Marmot || test -e {p}/lib/libMarmotCore.so"
+    for p in MARMOT_PREFIXES)
+
 _DOCKER_PROBE = (
     "mfront --version 2>&1 | grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' | head -1 "
     "| sed 's/^/mfront_version=/' ; "
@@ -855,7 +863,7 @@ _DOCKER_PROBE = (
     "|| echo mgis=missing ; "
     f"test -f {CONTAINER_PREFIX}/hoek_brown/libHoekBrownC2.so "
     "&& echo hoekbrown=present || echo hoekbrown=missing ; "
-    f"test -d {CONTAINER_PREFIX}/include/Marmot "
+    f"( {_MARMOT_PROBE} ) "
     "&& echo marmot=present || echo marmot=absent"
 )
 
