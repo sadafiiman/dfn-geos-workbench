@@ -260,6 +260,17 @@ class ConstitutiveStageTests(unittest.TestCase):
             jobs.stage_geos_run(self.Config(), case, self.case_dir)
         self.assertIn("MFront", str(ctx.exception))
 
+    def test_a_deck_with_nothing_to_replace_says_why(self):
+        (self.case_dir / "deck.xml").write_text(
+            "<Problem><Mesh/></Problem>")
+        case = {"name": "c", "params": {"deck": "deck.xml",
+                                        "constitutive": "marmot"}}
+        with self.assertRaises(RuntimeError) as ctx:
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        message = str(ctx.exception)
+        self.assertIn("cannot be rewritten", message)
+        self.assertIn("no <Constitutive>", message)
+
     def test_mfront_library_is_copied_and_referenced_relative(self):
         lib = self.case_dir.parent / "libHoekBrownC2.so"
         lib.write_bytes(b"\x7fELF")

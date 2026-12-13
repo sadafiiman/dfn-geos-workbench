@@ -180,6 +180,34 @@ class RewriteDeckTests(unittest.TestCase):
         self.assertFalse(res.changed)
         self.assertIn("skipped", res.note)
 
+    def test_a_carman_kozeny_wrapper_blocks_the_rewrite(self):
+        # PorousMarmot is PorousSolid<MarmotSolidModel, ConstantPermeability>;
+        # a Carman-Kozeny wrapper has no equivalent, so the solid it wraps must
+        # be left alone rather than replaced (which would break the cast).
+        deck = """<Problem><Constitutive>
+        <PorousElasticIsotropicCarmanKozenyPermeability name="porousRock"
+          solidModelName="rock" porosityModelName="p"
+          permeabilityModelName="k"/>
+        <ElasticIsotropic name="rock" defaultYoungModulus="1.0e9"
+          defaultPoissonRatio="0.2"/>
+        </Constitutive></Problem>"""
+        res = C.rewrite_deck(deck, C.MARMOT)
+        self.assertFalse(res.changed)
+        self.assertIn("no external-model form", res.note)
+        self.assertIn("<ElasticIsotropic", res.text)
+
+    def test_constant_permeability_wrapper_is_rewritten(self):
+        deck = """<Problem><Constitutive>
+        <PorousElasticIsotropic name="porousRock" solidModelName="rock"
+          porosityModelName="p" permeabilityModelName="k"/>
+        <ElasticIsotropic name="rock" defaultYoungModulus="1.0e9"
+          defaultPoissonRatio="0.2"/>
+        </Constitutive></Problem>"""
+        res = C.rewrite_deck(deck, C.MARMOT)
+        self.assertTrue(res.changed)
+        self.assertIn("<PorousMarmot", res.text)
+        self.assertIn('solidModelName="rock"', res.text)
+
     def test_no_constitutive_block(self):
         res = C.rewrite_deck("<Problem><Mesh/></Problem>", C.MARMOT)
         self.assertFalse(res.changed)

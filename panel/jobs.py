@@ -416,11 +416,11 @@ def _prepare_external_deck(params: dict, case_dir: Path, xml: Path,
         for line in result.report:
             fh.write(f"  {line}\n")
     if not result.changed:
+        reason = "; ".join(result.report) or "no reason recorded"
         raise RuntimeError(
             f"The {backend_name} backend was selected, but the deck "
-            f"'{xml.relative_to(case_dir)}' has no solid model to replace — "
-            "see logs/constitutive.log. Upload a deck with a <Constitutive> "
-            "solid model, or choose 'Built-in GEOS'.")
+            f"'{xml.relative_to(case_dir)}' cannot be rewritten: {reason} "
+            "(see logs/constitutive.log).")
     return result.deck
 
 

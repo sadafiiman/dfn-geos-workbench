@@ -65,6 +65,12 @@ REPLACEABLE_SOLIDS = frozenset({
 # particular matters for anything gravity-driven (poromechanics).
 CARRIED_ATTRS = ("defaultDensity", "defaultThermalExpansionCoefficient")
 
+# The porous wrappers that have an external-model counterpart.  The registered
+# type is `PorousSolid<MODEL, ConstantPermeability>`, i.e. exactly the plain
+# `Porous<Solid>` form — a `Porous<Solid>CarmanKozenyPermeability` wrapper has
+# no equivalent and its solid must be left alone.
+SUPPORTED_WRAPPERS = frozenset(f"Porous{solid}" for solid in REPLACEABLE_SOLIDS)
+
 _INCLUDE_RE = re.compile(r'<File\b[^>]*\bname\s*=\s*"([^"]+)"')
 _PROLOG_RE = re.compile(r"(?s)\A(.*?)(<Problem\b)")
 
@@ -242,8 +248,26 @@ def rewrite_deck(deck_text: str, backend: str, *,
                     note="no replaceable solid model in <Constitutive>")
             notes.append("no replaceable solid model")
         else:
+            # A solid can be wrapped by a porosity/permeability model; the
+            # wrapper has to be replaced in step with it (its template type
+            # holds the solid), and only the plain `Porous<Solid>` form has an
+            # external-model counterpart.
+            wrapper_by_solid: dict[str, list[ET.Element]] = {}
+            for child in list(const):
+                if isinstance(child.tag, str) and child.tag.startswith("Porous"):
+                    ref = child.get("solidModelName")
+                    if ref:
+                        wrapper_by_solid.setdefault(ref, []).append(child)
             skipped: list[str] = []
             for leaf in leaves:
+                name = leaf.get("name") or "?"
+                blockers = [w for w in wrapper_by_solid.get(name, [])
+                            if w.tag not in SUPPORTED_WRAPPERS]
+                if blockers:
+                    skipped.append(
+                        f"{name} (wrapped by <{blockers[0].tag}>, which has no "
+                        "external-model form)")
+                    continue
                 element, why = _external_element(
                     leaf, backend, marmot_model=marmot_model,
                     marmot_properties=marmot_properties,
@@ -251,15 +275,16 @@ def rewrite_deck(deck_text: str, backend: str, *,
                     mfront_behaviour=mfront_behaviour,
                     mfront_properties=mfront_properties)
                 if element is None:
-                    skipped.append(f"{leaf.get('name') or '?'} ({why})")
+                    skipped.append(f"{name} ({why})")
                     continue
                 const[list(const).index(leaf)] = element
-                replaced.append(leaf.get("name") or "?")
+                replaced.append(name)
                 changed = True
             if skipped:
                 notes.append("skipped: " + "; ".join(skipped))
             for child in list(const):
-                if (isinstance(child.tag, str) and child.tag.startswith("Porous")
+                if (isinstance(child.tag, str)
+                        and child.tag in SUPPORTED_WRAPPERS
                         and child.get("solidModelName") in replaced):
                     child.tag = POROUS_TAG[backend]
                     wrappers.append(child.get("name") or "?")
