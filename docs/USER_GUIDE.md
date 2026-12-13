@@ -98,9 +98,25 @@ results (.zip)**, **delete**.
 
 One form: *name* (optional), a file drop area (a single XML deck, a ZIP, or
 several loose files), an *action* selector (*Auto-detect* is the default;
-*Convert only*, *Full pipeline*, *Run GEOS only* force a specific path) and a
-**Process** button. Submitting creates the case, extracts the upload and starts
-the chained jobs. You land directly on the new case page.
+*Convert only*, *Full pipeline*, *Run GEOS only* force a specific path), a
+**constitutive model** selector and a **Process** button. Submitting creates
+the case, extracts the upload and starts the chained jobs. You land directly
+on the new case page.
+
+The *constitutive model* selector chooses how the GEOS deck's
+`<Constitutive>` block is treated (§7E):
+
+| Choice | What happens |
+|---|---|
+| **Built-in GEOS** (default) | the deck runs exactly as uploaded |
+| **Marmot** | the deck's solid model is replaced by `<Marmot>` (name kept); give a Marmot model (`LinearElastic`) and properties, or leave the properties blank to map the deck's elastic moduli (`E;nu`) |
+| **MFront** | the solid model is replaced by `<MFront>` with a compiled behaviour library (Materials page) + behaviour name + properties; the *Fill the OGS Hoek–Brown properties* button fills the reference set |
+
+Marmot/MFront cases are rewritten as a `*__marmot.xml` / `*__mfront.xml`
+variant next to the original deck (which is never modified) and run in the
+GEOS build that has the external models (`dfn-geos-mat`, Settings). With no
+such image the panel refuses to start the run and says so, rather than
+failing mid-simulation.
 
 A single self-contained deck is a supported upload: drop `geos_dfn_edfm.xml`
 (or any deck that generates its own mesh) and the panel runs GEOS straight
@@ -408,6 +424,33 @@ Sub-directory field), then run stage 2 only.
 of `GEOS/inputFiles/<category>/`) through **Quick process**; the panel
 detects `*.xml` and runs stage 3 on the runnable deck. Decks that only
 `<Included>` other files are skipped automatically.
+
+**E. Run a GEOS sample with Marmot or MFront** — same upload, but set
+*Constitutive model* to **Marmot** (or **MFront**) before **Process**.
+
+* The deck's `<Constitutive>` solid model is replaced in place, keeping its
+  `name`, so every solver and `ElementRegions` reference keeps working; the
+  poromechanics wrapper is replaced too
+  (`PorousElasticIsotropic` → `PorousMarmot` / `PorousMFront`). Fluids,
+  porosity, permeability, contact and `NullModel` are left alone.
+* The `Constitutive` block is often in an `<Included>` fragment
+  (`*_base.xml`) rather than in the runnable deck: the panel rewrites that
+  file and repoints the include, so the runnable deck still leads to the
+  rewritten model. Originals are never modified — the variants are
+  `*__marmot.xml` / `*__mfront.xml`, listed in the case's *Files* table.
+* Properties: **Marmot** takes a flat `E;nu` array, mapped from the deck's
+  elastic moduli unless you type one. **MFront** needs a compiled behaviour
+  (Materials page) + behaviour name + `Name:value;…` properties; the
+  *Hoek–Brown* button fills the OGS reference set.
+* The run uses the GEOS build with the external models (`dfn-geos-mat`), not
+  the stock image. The rewrite report is appended to
+  `logs/constitutive.log`, and the case page shows the chosen model.
+
+Example: a `poromechanicsFractures` deck (e.g.
+`Contact/AugmentedLagrangianMultipliers/ALM_inclinedFault_ESG_smoke.xml`
+zipped with its `MESH/` folder) run with **Marmot** becomes
+`PorousMarmot` + `Marmot` with `materialProperties="1.495e10;0.15"` from the
+deck's `YoungModulus`/`PoissonRatio`.
 
 ## 8. Troubleshooting
 

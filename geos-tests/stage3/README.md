@@ -58,3 +58,40 @@ integration gaps that the TriaxialDriver never hit — see
 
 These are exactly the kinds of thing "external models selectable in a GEOS
 *simulation*" requires.
+
+## T7 — the external models as *porous* solids (poromechanics)
+
+T3 covers a plain solid.  The Stage-3 requirement also includes the
+poromechanics decks (`GEOS/inputFiles/poromechanicsFractures/`), where the
+solid is wrapped by a porosity/permeability model:
+
+```xml
+<PorousElasticIsotropic name="porousRock" solidModelName="rock" .../>   <!-- wrapper -->
+<ElasticIsotropic name="rock" defaultDensity="2700" .../>              <!-- solid -->
+```
+
+A poromechanics deck therefore needs **two** elements replaced —
+`PorousMarmot`/`PorousMFront` **and** the leaf solid — because the wrapper
+casts its `solidModelName` to its own template type.  The panel does this
+automatically (`panel/constitutive.py`); the acceptance test is:
+
+1. Quick process → upload
+   `GEOS/inputFiles/poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/`
+   `ALM_inclinedFault_ESG_smoke.xml` + `ALM_inclinedFault_base.xml` + the
+   `MESH/` folder (keep the relative paths) → *Constitutive model*:
+   **Marmot** → *Run GEOS only*.
+2. The variant `ALM_inclinedFault_ESG_smoke__marmot.xml` must contain
+   `<PorousMarmot …/>` + `<Marmot name="rock" … materialProperties="1.495e10;0.15"/>`
+   (mapped from the deck's `defaultYoungModulus`/`defaultPoissonRatio`).
+3. GEOS must get past input validation (a build without the porous
+   registrations fails with `The tag "PorousMarmot" is invalid within
+   Constitutive`) and reach `Converged` — the built-in baseline of the same
+   deck runs in ~80 s on 1 rank.
+
+The `ElasticStrain` gap noted in point 4 above is what T7 exposed next: Marmot's
+`LinearElastic` declares **no** state variables, so `getElasticStrainInc`
+aborted the run (`Unknown state variable: ElasticStrain`) after the first
+Newton step.  Both adapters now fall back to reconstructing the elastic strain
+from the stress (`eps = dev(sigma)/2G + tr(sigma)/9K I`) when the model has no
+such variable — see `geos-extension/README.md` and commit
+"tolerate a missing ElasticStrain state variable".

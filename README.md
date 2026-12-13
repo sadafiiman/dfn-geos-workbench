@@ -187,3 +187,15 @@ automatic-differentiation materials stay excluded (Eigen constraint). The
 WITH_MARMOT=1`) carries all of it and passes the full T1/T2/T2b/T6 suite
 inside the container. See `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` §10 for the
 milestone table.
+
+The patch also registers the models as **porous** solids
+(`PorousMarmot`/`PorousMFront`), so the `poromechanicsFractures` decks can run
+with an external model too, and both adapters now tolerate a material or
+behaviour that declares no `ElasticStrain` state variable (previously a
+full-FEM run aborted with *"Unknown state variable: ElasticStrain"*). The
+panel exposes the choice: **Quick process → Constitutive model**
+(Built-in GEOS / Marmot / MFront) rewrites the deck's `<Constitutive>` block
+(the solid model replaced in place, the porous wrapper retagged), writes a
+`*__marmot.xml` / `*__mfront.xml` variant and runs it in the
+materials-enabled image — see `docs/USER_GUIDE.md` §1.2 and §7E, and
+`geos-tests/stage3/README.md` (T7).

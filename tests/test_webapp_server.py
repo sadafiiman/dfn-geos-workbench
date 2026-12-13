@@ -207,6 +207,33 @@ class QuickProcessTests(unittest.TestCase):
         self.assertEqual(
             self.panel.db.list_cases()[0]["params"]["constitutive"], "builtin")
 
+    def _case_page(self, params):
+        cid = self.panel.db.create_case("m1", "", params)
+        handler = self._handler()
+        pages = []
+        handler._html = lambda code, title, body, active="": pages.append(body)
+        handler.page_case(cid)
+        return pages[0]
+
+    def test_case_page_shows_the_marmot_choice(self):
+        page = self._case_page({"constitutive": "marmot",
+                                "marmot_model": "LinearElastic"})
+        self.assertIn("Constitutive model", page)
+        self.assertIn("Marmot model", page)
+        self.assertIn("__marmot.xml", page)
+
+    def test_case_page_shows_the_mfront_choice(self):
+        page = self._case_page({"constitutive": "mfront",
+                                "mfront_behaviour": "HoekBrownC2",
+                                "mfront_library": "/opt/materials/hb/libHoekBrownC2.so"})
+        self.assertIn("HoekBrownC2", page)
+        self.assertIn("libHoekBrownC2.so", page)
+        self.assertIn("__mfront.xml", page)
+
+    def test_case_page_says_builtin_by_default(self):
+        page = self._case_page({})
+        self.assertIn("Built-in GEOS models", page)
+
 
 if __name__ == "__main__":
     unittest.main()

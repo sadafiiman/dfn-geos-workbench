@@ -915,6 +915,33 @@ class Handler(BaseHTTPRequestHandler):
             for stage, (label, sub) in _STAGE_LABELS.items())
 
         params = case["params"]
+        backend_name = (params.get("constitutive") or CONST.BUILTIN).strip().lower()
+        if backend_name == CONST.MARMOT:
+            detail = ("Marmot model <code>%s</code>" % R.esc(
+                params.get("marmot_model") or "LinearElastic"))
+            detail += (", properties <code>%s</code>" % R.esc(params["marmot_properties"])
+                       if params.get("marmot_properties")
+                       else ", properties mapped from the deck's elastic moduli")
+        elif backend_name == CONST.MFRONT:
+            lib = params.get("mfront_library") or ""
+            detail = ("MFront behaviour <code>%s</code>" % R.esc(
+                params.get("mfront_behaviour") or "(not set)"))
+            if lib:
+                detail += " from <code>%s</code>" % R.esc(Path(lib).name)
+        else:
+            detail = "Built-in GEOS models — the deck runs as uploaded."
+        if CONST.needs_rewrite(backend_name):
+            image = panel.config.geos_mat_image()
+            image_html = (f"<code>{R.esc(image)}</code>" if image else
+                          "<span class=\"warn\">no dfn-geos-mat image found</span>")
+            detail += (f"""<p class="muted">The deck's
+            <code>&lt;Constitutive&gt;</code> solid model is replaced (its name
+            kept) and the case runs in {image_html}. The variant deck(s) are
+            written next to the originals as
+            <code>*__{R.esc(backend_name)}.xml</code>; the rewrite report is in
+            <code>logs/constitutive.log</code>.</p>""")
+        constitutive_html = (f"<div class='card'><h3>Constitutive model</h3>"
+                             f"<p>{detail}</p></div>")
         net_html = PV.case_preview_html(cdir, params) or \
             PV.params_preview_html(params)
         body = f"""
@@ -934,6 +961,7 @@ class Handler(BaseHTTPRequestHandler):
           <div class="card"><h3>Pipeline</h3><div class="stages">{stage_buttons}</div></div>
           <div class="card"><h3>Parameters</h3>
             <pre>{R.esc(json.dumps(params, indent=2))}</pre></div>
+          {constitutive_html}
           <div class="card"><h3>Upload input files</h3>
             <form method="post" action="/case/{case_id}/upload"
                   enctype="multipart/form-data" class="stack">
