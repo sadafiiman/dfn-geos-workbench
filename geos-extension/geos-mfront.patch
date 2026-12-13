@@ -24,7 +24,7 @@ index 2804dce0c0..012727dea1 100644
  option( ENABLE_TRILINOS "Enables TRILINOS" ON )
  option( ENABLE_HYPRE "Enables HYPRE" ON )
 diff --git a/src/coreComponents/constitutive/CMakeLists.txt b/src/coreComponents/constitutive/CMakeLists.txt
-index 39ddb39771..a6fdd99a32 100644
+index 39ddb39771..f510d14c0e 100644
 --- a/src/coreComponents/constitutive/CMakeLists.txt
 +++ b/src/coreComponents/constitutive/CMakeLists.txt
 @@ -381,6 +381,16 @@ endif()
@@ -44,7 +44,7 @@ index 39ddb39771..a6fdd99a32 100644
  blt_add_library( NAME       constitutive
                   SOURCES    ${constitutive_sources}
                   HEADERS    ${constitutive_headers}
-@@ -393,9 +403,75 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
+@@ -393,9 +403,100 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
  
  install( TARGETS constitutive LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
  
@@ -81,6 +81,31 @@ index 39ddb39771..a6fdd99a32 100644
 +      BUILD_RPATH "${MFRONT_PREFIX}/lib"
 +      INSTALL_RPATH "${MFRONT_PREFIX}/lib" )
 +  message( STATUS "MFront/MGIS external model enabled (prefix: ${MFRONT_PREFIX})" )
++endif()
++
++if( ENABLE_MFRONT OR ENABLE_MARMOT )
++  set( _porous_external_defs "" )
++  set( _porous_external_includes "" )
++  if( ENABLE_MFRONT )
++    list( APPEND _porous_external_defs GEOS_ENABLE_MFRONT )
++    list( APPEND _porous_external_includes "${MFRONT_PREFIX}/include" )
++  endif()
++  if( ENABLE_MARMOT )
++    list( APPEND _porous_external_defs GEOS_ENABLE_MARMOT )
++    list( APPEND _porous_external_includes
++          "${MARMOT_PREFIX}/include" "${MARMOT_PREFIX}/include/eigen3" "${MARMOT_PREFIX}/include/Fastor" )
++  endif()
++  set( _porous_external_options "-Wno-error" )
++  foreach( _dir ${_porous_external_includes} )
++    list( APPEND _porous_external_options "-isystem" "${_dir}" )
++  endforeach()
++  # PorousSolid.cpp instantiates PorousSolid<MFrontSolidModel/MarmotSolidModel,
++  # ConstantPermeability>, so it needs *both* model headers when both options
++  # are on (the per-model blocks above cannot know about each other).
++  set_source_files_properties( solid/PorousSolid.cpp
++                               PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
++                                          COMPILE_OPTIONS "${_porous_external_options}"
++                                          COMPILE_DEFINITIONS "${_porous_external_defs}" )
 +endif()
 +
  if( GEOS_ENABLE_TESTS )
@@ -121,7 +146,7 @@ index 39ddb39771..a6fdd99a32 100644
 +  message( STATUS "Marmot external model enabled (prefix: ${MARMOT_PREFIX})" )
 +endif()
 diff --git a/src/coreComponents/constitutive/ConstitutivePassThru.hpp b/src/coreComponents/constitutive/ConstitutivePassThru.hpp
-index d78d7bb1bf..ea6359cff5 100644
+index d78d7bb1bf..deeb0874a7 100644
 --- a/src/coreComponents/constitutive/ConstitutivePassThru.hpp
 +++ b/src/coreComponents/constitutive/ConstitutivePassThru.hpp
 @@ -42,6 +42,12 @@
@@ -169,6 +194,19 @@ index d78d7bb1bf..ea6359cff5 100644
                                   DamageVolDev< ElasticIsotropic >,
                                   Damage< ElasticIsotropic >,
                                   DuvautLionsSolid< DruckerPrager >,
+@@ -327,6 +347,12 @@ struct ConstitutivePassThru< PorousSolidBase >
+                                  PorousSolid< DuvautLionsSolid< DruckerPrager >, ConstantPermeability >,
+                                  PorousSolid< DuvautLionsSolid< DruckerPragerExtended >, ConstantPermeability >,
+                                  PorousSolid< DuvautLionsSolid< ModifiedCamClay >, ConstantPermeability >,
++#ifdef GEOS_ENABLE_MFRONT
++                                 PorousSolid< MFrontSolidModel, ConstantPermeability >,
++#endif
++#ifdef GEOS_ENABLE_MARMOT
++                                 PorousSolid< MarmotSolidModel, ConstantPermeability >,
++#endif
+                                  PorousSolid< ElasticIsotropic, ConstantPermeability >,
+                                  PorousSolid< ElasticTransverseIsotropic, ConstantPermeability >,
+                                  PorousSolid< ElasticIsotropicPressureDependent, ConstantPermeability >,
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
 new file mode 100644
 index 0000000000..74a18c6052
@@ -1785,6 +1823,54 @@ index 0000000000..392aa83e27
 +
 +#endif /* GEOS_CONSTITUTIVE_SOLID_MARMOTSOLIDMODEL_HPP_ */
 \ No newline at end of file
+diff --git a/src/coreComponents/constitutive/solid/PorousSolid.cpp b/src/coreComponents/constitutive/solid/PorousSolid.cpp
+index 5b871f186e..7804b94112 100644
+--- a/src/coreComponents/constitutive/solid/PorousSolid.cpp
++++ b/src/coreComponents/constitutive/solid/PorousSolid.cpp
+@@ -27,6 +27,12 @@
+ #include "DruckerPragerExtended.hpp"
+ #include "ModifiedCamClay.hpp"
+ #include "DuvautLionsSolid.hpp"
++#ifdef GEOS_ENABLE_MFRONT
++#include "MFrontSolidModel.hpp"
++#endif
++#ifdef GEOS_ENABLE_MARMOT
++#include "MarmotSolidModel.hpp"
++#endif
+ #include "constitutive/permeability/ConstantPermeability.hpp"
+ #include "constitutive/permeability/CarmanKozenyPermeability.hpp"
+ 
+@@ -73,6 +79,17 @@ typedef PorousSolid< DuvautLionsSolid< DruckerPragerExtended >, CarmanKozenyPerm
+ typedef PorousSolid< DuvautLionsSolid< ModifiedCamClay >, CarmanKozenyPermeability > PorousViscoModifiedCamClayCK;
+ typedef PorousSolid< ModifiedCamClay, CarmanKozenyPermeability > PorousModifiedCamClayCK;
+ 
++// External material models (Stage 3): they are ordinary SolidBase models, so
++// the poromechanics wrapper can hold them exactly like ElasticIsotropic.  The
++// catalog name is built by PorousSolid::catalogName(), i.e. "PorousMarmot" and
++// "PorousMFront".
++#ifdef GEOS_ENABLE_MFRONT
++typedef PorousSolid< MFrontSolidModel, ConstantPermeability > PorousMFrontConstant;
++#endif
++#ifdef GEOS_ENABLE_MARMOT
++typedef PorousSolid< MarmotSolidModel, ConstantPermeability > PorousMarmotConstant;
++#endif
++
+ 
+ REGISTER_CATALOG_ENTRY( ConstitutiveBase, PorousElasticIsotropicConstant, string const &, Group * const )
+ REGISTER_CATALOG_ENTRY( ConstitutiveBase, PorousElasticTransverseIsotropicConstant, string const &, Group * const )
+@@ -94,6 +111,12 @@ REGISTER_CATALOG_ENTRY( ConstitutiveBase, PorousModifiedCamClayCK, string const
+ REGISTER_CATALOG_ENTRY( ConstitutiveBase, PorousViscoDruckerPragerCK, string const &, Group * const )
+ REGISTER_CATALOG_ENTRY( ConstitutiveBase, PorousViscoDruckerPragerExtendedCK, string const &, Group * const )
+ REGISTER_CATALOG_ENTRY( ConstitutiveBase, PorousViscoModifiedCamClayCK, string const &, Group * const )
++#ifdef GEOS_ENABLE_MFRONT
++REGISTER_CATALOG_ENTRY( ConstitutiveBase, PorousMFrontConstant, string const &, Group * const )
++#endif
++#ifdef GEOS_ENABLE_MARMOT
++REGISTER_CATALOG_ENTRY( ConstitutiveBase, PorousMarmotConstant, string const &, Group * const )
++#endif
+ 
+ 
+ }
 diff --git a/src/coreComponents/constitutiveDrivers/CMakeLists.txt b/src/coreComponents/constitutiveDrivers/CMakeLists.txt
 index 883a7c0014..af72eb1b97 100644
 --- a/src/coreComponents/constitutiveDrivers/CMakeLists.txt
@@ -1824,18 +1910,101 @@ index 883a7c0014..af72eb1b97 100644
 +                                          COMPILE_OPTIONS "${_geos_external_model_options}"
 +                                          COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
 +endif()
+diff --git a/src/coreComponents/physicsSolvers/KernelDispatchTypeList.hpp.template b/src/coreComponents/physicsSolvers/KernelDispatchTypeList.hpp.template
+index 8370b8790f..ba4147635f 100644
+--- a/src/coreComponents/physicsSolvers/KernelDispatchTypeList.hpp.template
++++ b/src/coreComponents/physicsSolvers/KernelDispatchTypeList.hpp.template
+@@ -21,6 +21,18 @@
+ 
+ #include "common/TypeDispatch.hpp"
+ 
++// The lists below name the external solid models when the build enables them
++// (see the kernelSpecs.json injection in solidMechanics/CMakeLists.txt and
++// multiphysics/CMakeLists.txt).  Every translation unit that includes a
++// generated list needs the declarations, so they are pulled in here instead of
++// in each solver.
++#ifdef GEOS_ENABLE_MFRONT
++#include "constitutive/solid/MFrontSolidModel.hpp"
++#endif
++#ifdef GEOS_ENABLE_MARMOT
++#include "constitutive/solid/MarmotSolidModel.hpp"
++#endif
++
+ namespace geos
+ {
+ 
 diff --git a/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt b/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt
-index 36e8a23c9c..6812f705ac 100644
+index 36e8a23c9c..a9d364dbcc 100644
 --- a/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt
 +++ b/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt
-@@ -129,3 +129,34 @@ install( TARGETS multiPhysicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}
+@@ -93,6 +93,58 @@ geos_decorate_link_dependencies( LIST decoratedDependencies DEPENDENCIES ${depen
+ 
+ 
+ file( READ "${CMAKE_CURRENT_LIST_DIR}/kernelSpecs.json" kernelSpecs )
++
++# External constitutive models (MFront/MGIS, Marmot) as porous solids.
++#
++# PorousSolid<MODEL, ConstantPermeability> wraps an external model exactly like
++# PorousSolid<ElasticIsotropic, ConstantPermeability> (see PorousSolid.cpp), so
++# the poromechanics kernels can be instantiated for it.  The types only exist
++# when the build enables the matching option, so they are injected into the two
++# isothermal combinatorial lists here instead of being listed in the JSON.
++set( _poro_types "" )
++if( ENABLE_MFRONT )
++  list( APPEND _poro_types "PorousSolid<MFrontSolidModel, ConstantPermeability>" )
++endif()
++if( ENABLE_MARMOT )
++  list( APPEND _poro_types "PorousSolid<MarmotSolidModel, ConstantPermeability>" )
++endif()
++if( _poro_types )
++  list( JOIN _poro_types "\",\n        \"" _poro_types_joined )
++  set( _poro_extra_mid "\n        \"${_poro_types_joined}\"," )
++  set( _poro_extra_end "\n        \"${_poro_types_joined}\"" )
++
++  # PoromechanicsKernels: insert before the Constant->CarmanKozeny transition
++  # (a two-line anchor that only exists in that list).
++  set( _poro_anchor
++       "\"PorousSolid<DuvautLionsSolid<ModifiedCamClay>, ConstantPermeability>\",\n        \"PorousSolid<DruckerPragerExtended, CarmanKozenyPermeability>\"," )
++  string( FIND "${kernelSpecs}" "${_poro_anchor}" _poro_pos )
++  if( _poro_pos EQUAL -1 )
++    message( FATAL_ERROR "kernelSpecs.json: poromechanics constitutive anchor not found" )
++  endif()
++  string( REPLACE "${_poro_anchor}"
++          "\"PorousSolid<DuvautLionsSolid<ModifiedCamClay>, ConstantPermeability>\",${_poro_extra_mid}\n        \"PorousSolid<DruckerPragerExtended, CarmanKozenyPermeability>\","
++          kernelSpecs "${kernelSpecs}" )
++
++  # PoromechanicsEFEMKernels: the embedded-fracture list ends with the
++  # ElasticIsotropic/CarmanKozeny entry, so append there.
++  set( _efem_anchor
++       "\"PorousSolid<ElasticIsotropic, CarmanKozenyPermeability>\"\n      ]" )
++  string( FIND "${kernelSpecs}" "${_efem_anchor}" _efem_pos )
++  if( _efem_pos EQUAL -1 )
++    message( FATAL_ERROR "kernelSpecs.json: EFEM constitutive anchor not found" )
++  endif()
++  string( REPLACE "${_efem_anchor}"
++          "\"PorousSolid<ElasticIsotropic, CarmanKozenyPermeability>\",${_poro_extra_end}\n      ]"
++          kernelSpecs "${kernelSpecs}" )
++
++  # Fail at configure time (not as a crash in generateKernels) if the text
++  # surgery ever breaks.
++  string( JSON _poro_check ERROR_VARIABLE _poro_json_error GET "${kernelSpecs}" "PoromechanicsKernels" )
++  if( _poro_json_error )
++    message( FATAL_ERROR "kernelSpecs.json is invalid after the external-model injection: ${_poro_json_error}" )
++  endif()
++endif()
++
+ set( kernelTemplateFileList "" )
+ 
+   list( APPEND kernelTemplateFileList 
+@@ -129,3 +181,50 @@ install( TARGETS multiPhysicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}
  if( externalComponentDeps )
    target_include_directories( multiPhysicsSolvers PUBLIC ${CMAKE_SOURCE_DIR}/externalComponents )
  endif()
 +
-+# External constitutive models (MFront/MGIS, Marmot): both poromechanics files
-+# include the solid-mechanics kernel dispatch list, which now names the
-+# external models, so they need the same C++20 + includes + macros.
++# External constitutive models (MFront/MGIS, Marmot): the poromechanics solvers
++# include the solid-mechanics and poromechanics kernel dispatch lists, which name
++# the external models, so those translation units need the same C++20 + includes
++# + macros as the solid-mechanics ones.
 +if( ENABLE_MFRONT OR ENABLE_MARMOT )
 +  set( _geos_external_model_defs "" )
 +  if( ENABLE_MFRONT )
@@ -1856,13 +2025,64 @@ index 36e8a23c9c..6812f705ac 100644
 +  foreach( _dir ${_geos_external_model_includes} )
 +    list( APPEND _geos_external_model_options "-isystem" "${_dir}" )
 +  endforeach()
-+  foreach( _src MultiphasePoromechanics.cpp SinglePhasePoromechanics.cpp )
-+    set_source_files_properties( ${_src}
-+                                 PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
-+                                            COMPILE_OPTIONS "${_geos_external_model_options}"
-+                                            COMPILE_DEFINITIONS "${_geos_external_model_defs}" )
++  # The generated poromechanics kernels are typed on the porous solid model, and
++  # the solvers include the dispatch lists that name it; all of them must see the
++  # external-model headers and C++20.
++  set( _poro_external_sources
++       MultiphasePoromechanics.cpp
++       SinglePhasePoromechanics.cpp
++       SinglePhasePoromechanicsEmbeddedFractures.cpp
++       PoromechanicsInitialization.cpp )
++  foreach( _src ${multiPhysicsSolvers_sources} )
++    if( _src MATCHES "(MFrontSolidModel|MarmotSolidModel)" )
++      list( APPEND _poro_external_sources ${_src} )
++    endif()
 +  endforeach()
++  set_property( SOURCE ${_poro_external_sources}
++                PROPERTY CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON )
++  # Append, do not overwrite: the generated solid/poro kernels may already carry
++  # COMPILE_OPTIONS (the HIP -fno-inline workaround in generateKernels).
++  set_property( SOURCE ${_poro_external_sources}
++                APPEND PROPERTY COMPILE_OPTIONS ${_geos_external_model_options} )
++  set_property( SOURCE ${_poro_external_sources}
++                APPEND PROPERTY COMPILE_DEFINITIONS ${_geos_external_model_defs} )
 +endif()
+diff --git a/src/coreComponents/physicsSolvers/multiphysics/poromechanicsKernels/PoromechanicsEFEMKernels.cpp.template b/src/coreComponents/physicsSolvers/multiphysics/poromechanicsKernels/PoromechanicsEFEMKernels.cpp.template
+index 762ec297a7..b07bca2b39 100644
+--- a/src/coreComponents/physicsSolvers/multiphysics/poromechanicsKernels/PoromechanicsEFEMKernels.cpp.template
++++ b/src/coreComponents/physicsSolvers/multiphysics/poromechanicsKernels/PoromechanicsEFEMKernels.cpp.template
+@@ -16,6 +16,13 @@
+ 
+ #include "physicsSolvers/multiphysics/poromechanicsKernels/SinglePhasePoromechanicsEFEM_impl.hpp"
+ 
++
++#ifdef GEOS_ENABLE_MFRONT
++#include "constitutive/solid/MFrontSolidModel.hpp"
++#endif
++#ifdef GEOS_ENABLE_MARMOT
++#include "constitutive/solid/MarmotSolidModel.hpp"
++#endif
+ using SinglePhasePoromechanicsEFEMPolicy = @SinglePhasePoromechanicsEFEMPolicy@;
+ 
+ #define INSTANTIATION( NAME )\
+diff --git a/src/coreComponents/physicsSolvers/multiphysics/poromechanicsKernels/PoromechanicsKernels.cpp.template b/src/coreComponents/physicsSolvers/multiphysics/poromechanicsKernels/PoromechanicsKernels.cpp.template
+index f21f470601..5d087fd31b 100644
+--- a/src/coreComponents/physicsSolvers/multiphysics/poromechanicsKernels/PoromechanicsKernels.cpp.template
++++ b/src/coreComponents/physicsSolvers/multiphysics/poromechanicsKernels/PoromechanicsKernels.cpp.template
+@@ -17,6 +17,13 @@
+ #include "physicsSolvers/multiphysics/poromechanicsKernels/MultiphasePoromechanics_impl.hpp"
+ #include "physicsSolvers/multiphysics/poromechanicsKernels/SinglePhasePoromechanics_impl.hpp"
+ 
++#ifdef GEOS_ENABLE_MFRONT
++#include "constitutive/solid/MFrontSolidModel.hpp"
++#endif
++#ifdef GEOS_ENABLE_MARMOT
++#include "constitutive/solid/MarmotSolidModel.hpp"
++#endif
++
+ using SinglePhasePoromechanicsPolicy = @SinglePhasePoromechanicsPolicy@;
+ using MultiphasePoromechanicsPolicy = @MultiphasePoromechanicsPolicy@;
+ 
 diff --git a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
 index c6f9a5b003..4aa0e2d39d 100644
 --- a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
