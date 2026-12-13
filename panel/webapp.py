@@ -1563,8 +1563,17 @@ class Handler(BaseHTTPRequestHandler):
               <input type="hidden" name="preset" value="hoek_brown">
               <button class="btn">▶ Verify with MTest (OGS benchmark load)</button>
             </form>{extra}"""
-        hb_status = (f"<code>{R.esc(hb_src.relative_to(panel.materials_root))}</code>"
-                     if hb_src else "<span class='warn'>source not fetched yet</span>")
+        if hb_src:
+            hb_status = (f"<code>{R.esc(hb_src.relative_to(panel.materials_root))}"
+                         "</code>")
+        elif hb_lib_ok and backend.is_docker:
+            # The image ships the compiled behaviour; the host copy is only
+            # needed to show/recompile it, so this is a state, not a problem.
+            hb_status = ("<span class='muted'>not fetched on this host — "
+                         "verification uses the library baked into "
+                         f"<code>{R.esc(backend.image)}</code></span>")
+        else:
+            hb_status = "<span class='warn'>source not fetched yet</span>"
 
         body = f"""
         <div class="card-head"><h2>Material libraries</h2>
