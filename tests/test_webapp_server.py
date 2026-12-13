@@ -110,5 +110,103 @@ class RoundTripTests(unittest.TestCase):
         self.assertNotIn("Traceback", err.getvalue())
 
 
+class QuickProcessTests(unittest.TestCase):
+    """The Quick-process upload: the constitutive choice reaches the case."""
+
+    DECK = (b'<?xml version="1.0" ?>\n<Problem><Constitutive>'
+            b'<ElasticIsotropic name="rock" defaultDensity="2700" '
+            b'defaultYoungModulus="1.0e9" defaultPoissonRatio="0.2"/>'
+            b'</Constitutive></Problem>\n')
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.panel = Panel(home=Path(tmp.name))
+        self.submitted = []
+        self.panel.runner.submit = (
+            lambda *a, **k: self.submitted.append((a, k)) or 0)
+
+    @staticmethod
+    def _multipart(fields, files, boundary="----panelTEST"):
+        out = []
+        for key, value in fields.items():
+            out.append(f"--{boundary}\r\nContent-Disposition: form-data; "
+                       f'name="{key}"\r\n\r\n{value}\r\n'.encode())
+        for field, (filename, data) in files.items():
+            out.append(f"--{boundary}\r\nContent-Disposition: form-data; "
+                       f'name="{field}"; filename="{filename}"\r\n'
+                       "Content-Type: application/octet-stream\r\n\r\n"
+                       .encode())
+            out.append(data)
+            out.append(b"\r\n")
+        out.append(f"--{boundary}--\r\n".encode())
+        return b"".join(out), f"multipart/form-data; boundary={boundary}"
+
+    def _handler(self):
+        handler = Handler.__new__(Handler)
+        handler.server = type("S", (), {"panel": self.panel})()
+        return handler
+
+    def _post(self, fields, files):
+        body, ctype = self._multipart(fields, files)
+        handler = self._handler()
+        handler.headers = {"Content-Type": ctype}
+        handler._body = lambda: body
+        redirects = []
+        handler._redirect = lambda path: redirects.append(path)
+        handler.action_quick()
+        return redirects
+
+    def _quick(self, **fields):
+        fields.setdefault("name", "c")
+        fields.setdefault("action", "geos")
+        return self._post(fields, {"files": ("deck.xml", self.DECK)})
+
+    def _get_quick(self):
+        handler = self._handler()
+        pages = []
+        handler._html = lambda code, title, body, active="": pages.append(body)
+        handler.page_quick()
+        return pages[0]
+
+    def test_quick_page_offers_the_three_backends(self):
+        page = self._get_quick()
+        self.assertIn('name="constitutive"', page)
+        self.assertIn("Marmot", page)
+        self.assertIn("MFront", page)
+
+    def test_marmot_choice_is_stored_on_the_case(self):
+        self._quick(constitutive="marmot", marmot_model="LinearElastic",
+                    marmot_properties="")
+        case = self.panel.db.list_cases()[0]
+        self.assertEqual(case["params"]["constitutive"], "marmot")
+        self.assertEqual(case["params"]["marmot_model"], "LinearElastic")
+        self.assertTrue(self.submitted, "the GEOS stage is queued")
+
+    def test_mfront_fields_are_stored(self):
+        self._quick(constitutive="mfront", mfront_library="/opt/x/libHB.so",
+                    mfront_behaviour="HB", mfront_properties="YoungModulus:1.0")
+        params = self.panel.db.list_cases()[0]["params"]
+        self.assertEqual(params["constitutive"], "mfront")
+        self.assertEqual(params["mfront_behaviour"], "HB")
+        self.assertEqual(params["mfront_properties"], "YoungModulus:1.0")
+
+    def test_builtin_is_the_default(self):
+        self._quick()
+        self.assertEqual(
+            self.panel.db.list_cases()[0]["params"]["constitutive"], "builtin")
+
+    def test_marmot_without_a_mat_image_falls_back_to_builtin(self):
+        self.panel.config.geos_mat_ready = lambda: False
+        self._quick(constitutive="marmot")
+        self.assertEqual(
+            self.panel.db.list_cases()[0]["params"]["constitutive"], "builtin")
+
+    def test_an_unknown_backend_is_ignored(self):
+        self._quick(constitutive="not-a-backend")
+        self.assertEqual(
+            self.panel.db.list_cases()[0]["params"]["constitutive"], "builtin")
+
+
 if __name__ == "__main__":
     unittest.main()

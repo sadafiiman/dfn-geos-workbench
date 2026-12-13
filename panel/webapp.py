@@ -31,6 +31,7 @@ from . import render as R
 from . import dfn_input
 from . import ingest
 from . import materials as MAT
+from . import constitutive as CONST
 from . import preview as PV
 from .jobs import (STAGE_CONVERT, STAGE_DFN_MESH, STAGE_GEOS_RUN, JobRunner)
 from .pipeline import DEFAULT_FAMILIES
@@ -997,6 +998,22 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 geos_note = ("yes (native binary <code>%s</code>)"
                              % R.esc(panel.config["geos_exe"]))
+        # external constitutive models: the compiled behaviour libraries the
+        # Materials page produced, and the OGS Hoek-Brown preset.
+        libs = _list_compiled_libraries(panel.materials_root)
+        lib_options = "".join(
+            f'<option value="{R.esc(path)}">{R.esc(name)} — '
+            f'{R.esc(Path(path).name)}</option>'
+            for name, path in libs)
+        mat_ready = panel.config.geos_mat_ready()
+        mat_image = panel.config.geos_mat_image()
+        if mat_ready:
+            mat_note = f"docker image <code>{R.esc(mat_image)}</code>"
+        else:
+            mat_note = ("<span class=\"warn\">no dfn-geos-mat image found — "
+                        "Marmot/MFront cases cannot run until one is built "
+                        "(setup_materials_windows.ps1 -WithGeosMat)</span>")
+        hb_props = ";".join(f"{k}:{v}" for k, v in MAT.HOEK_BROWN["properties"].items())
         body = f"""
         <div class="card narrow">
         <h2>Quick process</h2>
@@ -1016,6 +1033,42 @@ class Handler(BaseHTTPRequestHandler):
               <option value="convert">Convert only (dfnWorks outputs → GEOS case)</option>
               <option value="geos">Run GEOS only (one XML deck, + mesh if it needs one)</option>
             </select></label>
+          <label>Constitutive model
+            <select name="constitutive" id="constitutive">
+              <option value="builtin" selected>Built-in GEOS (run the deck as uploaded)</option>
+              <option value="marmot">Marmot — external C++ material library</option>
+              <option value="mfront">MFront — external behaviour library</option>
+            </select></label>
+          <p class="muted">Marmot/MFront rewrite the deck's
+             <code>&lt;Constitutive&gt;</code> block in place (the solid model
+             is replaced, its name kept) and run it in the GEOS build with the
+             external models — {mat_note}. The uploaded deck is never
+             modified: a <code>__marmot</code>/<code>__mfront</code> variant is
+             written next to it.</p>
+          <fieldset id="marmot-fields" hidden class="stack sub">
+            <label>Marmot model
+              <input name="marmot_model" value="LinearElastic"></label>
+            <label>Material properties (blank = map the deck's elastic moduli,
+              <code>E;nu</code>)
+              <input name="marmot_properties"
+                     placeholder="e.g. 1.495e10;0.15 — blank = auto"></label>
+          </fieldset>
+          <fieldset id="mfront-fields" hidden class="stack sub">
+            <label>Behaviour library (compiled in
+              <a href="/materials">Materials</a>)
+              <select name="mfront_library">
+                <option value="">— pick a compiled behaviour —</option>
+                {lib_options}
+              </select></label>
+            <label>Behaviour name
+              <input name="mfront_behaviour" placeholder="HoekBrownC2"></label>
+            <label>Material properties
+              <code>Name:value;…</code> (blank = the deck's moduli only)
+              <input name="mfront_properties"
+                     placeholder="YoungModulus:1e4;PoissonRatio:0.2;…"></label>
+            <button class="btn" type="button" id="hb-preset">Fill the OGS
+              Hoek–Brown properties</button>
+          </fieldset>
           <p class="muted">A single XML is enough when the deck is
              self-contained — the EDFM deck (<code>geos_dfn_edfm.xml</code>)
              builds its own matrix mesh, so it needs no other files. Decks that
@@ -1030,7 +1083,32 @@ class Handler(BaseHTTPRequestHandler):
         </form>
         <p class="muted">Prefer manual control? Use <a href="/case/new">New case</a>
         and run the three stages yourself.</p>
-        </div>"""
+        </div>
+        <script>
+        (function () {{
+          var sel = document.getElementById('constitutive');
+          var groups = {{ marmot: document.getElementById('marmot-fields'),
+                         mfront: document.getElementById('mfront-fields') }};
+          function sync() {{
+            for (var k in groups) groups[k].hidden = (sel.value !== k);
+          }}
+          sel.addEventListener('change', sync); sync();
+          var hb = document.getElementById('hb-preset');
+          if (hb) hb.addEventListener('click', function () {{
+            sel.value = 'mfront'; sync();
+            document.querySelector('[name=mfront_behaviour]').value =
+              {json.dumps(MAT.HOEK_BROWN["behaviour"])};
+            document.querySelector('[name=mfront_properties]').value =
+              {json.dumps(hb_props)};
+            var lib = document.querySelector('[name=mfront_library]');
+            for (var i = 0; i < lib.options.length; i++) {{
+              if (lib.options[i].text.toLowerCase().indexOf('hoekbrownc2') >= 0) {{
+                lib.selectedIndex = i; break;
+              }}
+            }}
+          }});
+        }})();
+        </script>"""
         self._html(200, "Quick process", body, active="quick")
 
     def action_quick(self):
@@ -1049,7 +1127,11 @@ class Handler(BaseHTTPRequestHandler):
         body = self._body()
 
         # split parts
-        files, name_field, action_field = [], "", "auto"
+        files = []
+        text_fields = {"name": "", "action": "auto", "constitutive": "builtin",
+                       "marmot_model": "LinearElastic", "marmot_properties": "",
+                       "mfront_library": "", "mfront_behaviour": "",
+                       "mfront_properties": ""}
         for part in body.split(b"--" + boundary):
             part = part.strip(b"\r\n")
             if not part or part == b"--" or b"\r\n\r\n" not in part:
@@ -1060,10 +1142,18 @@ class Handler(BaseHTTPRequestHandler):
             if fn and fn.group(1):
                 files.append((os.path.basename(
                     fn.group(1).replace("\\", "/")), data))
-            elif 'name="name"' in headers:
-                name_field = data.decode("utf-8", "replace").strip()
-            elif 'name="action"' in headers:
-                action_field = data.decode("utf-8", "replace").strip() or "auto"
+                continue
+            for key in text_fields:
+                if f'name="{key}"' in headers:
+                    value = data.decode("utf-8", "replace").strip()
+                    if value or key in ("marmot_properties", "mfront_properties"):
+                        text_fields[key] = value
+                    break
+        name_field = text_fields["name"]
+        action_field = text_fields["action"] or "auto"
+        constitutive_field = text_fields["constitutive"] or "builtin"
+        if constitutive_field not in CONST.BACKENDS:
+            constitutive_field = "builtin"
         if not files:
             return self._redirect("/quick")
 
@@ -1107,6 +1197,12 @@ class Handler(BaseHTTPRequestHandler):
         geos_ok = panel.config.geos_ready()
         info = ingest.detect_action(written, geos_ok, case_dir)
         action = action_field if action_field != "auto" else info["action"]
+        # an external constitutive model needs a solver that has it built in
+        if CONST.needs_rewrite(constitutive_field):
+            if panel.config.geos_mat_ready():
+                geos_ok = True
+            else:
+                constitutive_field = "builtin"     # never start a doomed run
         chain_map = {
             "full": ["dfn_mesh", "convert_to_geos"]
                     + (["run_geos"] if geos_ok else []),
@@ -1115,7 +1211,12 @@ class Handler(BaseHTTPRequestHandler):
         }
         chain = chain_map.get(action, info["chain"])
         params = {"source": "quick", "action": action, "detected": info,
-                  "files": written[:50]}
+                  "files": written[:50],
+                  "constitutive": constitutive_field}
+        for key in ("marmot_model", "marmot_properties", "mfront_library",
+                    "mfront_behaviour", "mfront_properties"):
+            if text_fields.get(key):
+                params[key] = text_fields[key]
         if info.get("deck"):
             params["deck"] = info["deck"]
         # persist first: the job thread reads the case row as soon as it starts

@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import threading
@@ -14,6 +15,7 @@ from pathlib import Path, PureWindowsPath
 
 from .config import Config
 from .db import Database
+from . import constitutive as CONST
 from .ingest import included_deck_names, is_runnable_deck
 
 # stage names
@@ -60,6 +62,11 @@ class JobRunner:
             backend, _img = self.config.resolve_backend("dfnworks")
         elif stage == STAGE_GEOS_RUN:
             backend, _img = self.config.resolve_backend("geos")
+            case = self.db.get_case(case_id)
+            params = (case or {}).get("params") or {}
+            if CONST.needs_rewrite(params.get("constitutive")) \
+                    and self.config.geos_mat_ready():
+                backend = "docker"       # the external models live in that image
         else:
             backend = "native"  # conversion runs natively (numpy only)
         details = dict(details or {})
@@ -107,7 +114,7 @@ class JobRunner:
                 for cmd in commands:
                     if backend == "docker":
                         cmd, env = self._dockerize(list(cmd), env, case_dir,
-                                                   job["stage"])
+                                                   job["stage"], case)
                     logf.write(f"$ {' '.join(cmd)}\n"
                                f"  (backend={backend}, cwd={cwd})\n\n")
                     logf.flush()
@@ -185,14 +192,19 @@ class JobRunner:
             print(f"warning: chown step failed: {exc}", flush=True)
 
     def _dockerize(self, argv: list[str], env: dict, case_dir: Path,
-                   stage: str) -> tuple[list[str], dict]:
+                   stage: str, case: dict | None = None) -> tuple[list[str], dict]:
         """Wrap a native command into a docker run invocation."""
         if stage in (STAGE_DFN_MESH, STAGE_CONVERT):
             image = self.config["dfnworks_docker_image"]
         else:
-            # use the resolved image so a locally built dfn-geos image works
-            # even when Settings leaves the image name blank
-            _backend, image = self.config.resolve_backend("geos")
+            params = (case or {}).get("params") or {}
+            if CONST.needs_rewrite(params.get("constitutive")):
+                # Marmot/MFront only exist in the materials-enabled build
+                image = self.config.geos_mat_image()
+            else:
+                # use the resolved image so a locally built dfn-geos image works
+                # even when Settings leaves the image name blank
+                _backend, image = self.config.resolve_backend("geos")
         workdir = "/app"
         inner = argv[:]
         # container python for dfnWorks stages: a host interpreter (e.g.
@@ -351,10 +363,90 @@ def _missing_input_files(xml: Path, case_dir: Path) -> list[str]:
     return sorted(set(missing))
 
 
+def _mfront_library(params: dict, case_dir: Path, docker: bool) -> str:
+    """Make the compiled behaviour available and return the deck's path to it.
+
+    MGIS ``dlopen()``s ``library`` relative to the process working directory:
+    the case root inside the container (``/app``), the deck's folder for a
+    native run.  The ``.so`` is copied into the case root and referenced with a
+    ``./`` prefix for docker (CWD = case root) or an absolute host path for a
+    native run, which is independent of the working directory.
+    """
+    raw = (params.get("mfront_library") or "").strip()
+    if not raw:
+        return ""
+    src = Path(raw)
+    if not src.is_file():
+        return raw                  # e.g. a path baked into the image
+    dest = Path(case_dir) / src.name
+    try:
+        if src.resolve() != dest.resolve():
+            shutil.copy2(src, dest)
+    except OSError:
+        return raw
+    return f"./{src.name}" if docker else str(dest)
+
+
+def _prepare_external_deck(params: dict, case_dir: Path, xml: Path,
+                           backend_name: str, *, docker: bool) -> Path:
+    """Rewrite the deck for *backend_name* and return the deck to run."""
+    opts: dict = {}
+    if backend_name == CONST.MARMOT:
+        opts["marmot_model"] = params.get("marmot_model") or "LinearElastic"
+        opts["marmot_properties"] = params.get("marmot_properties") or ""
+    else:
+        library = _mfront_library(params, case_dir, docker)
+        behaviour = (params.get("mfront_behaviour") or "").strip()
+        if not (library and behaviour):
+            raise RuntimeError(
+                "This case selects the MFront backend but no behaviour "
+                "library/name was given. Compile a behaviour on the Materials "
+                "page, then pick it in Quick process (or set params "
+                "'mfront_library' and 'mfront_behaviour').")
+        opts.update(mfront_library=library, mfront_behaviour=behaviour,
+                    mfront_properties=params.get("mfront_properties") or "")
+
+    result = CONST.prepare_case(case_dir, xml, backend_name, **opts)
+    logs = Path(case_dir) / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    with open(logs / "constitutive.log", "a", encoding="utf-8") as fh:
+        fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {backend_name} "
+                 f"from {xml.relative_to(case_dir)} -> "
+                 f"{result.deck.relative_to(case_dir)}\n")
+        for line in result.report:
+            fh.write(f"  {line}\n")
+    if not result.changed:
+        raise RuntimeError(
+            f"The {backend_name} backend was selected, but the deck "
+            f"'{xml.relative_to(case_dir)}' has no solid model to replace — "
+            "see logs/constitutive.log. Upload a deck with a <Constitutive> "
+            "solid model, or choose 'Built-in GEOS'.")
+    return result.deck
+
+
 def stage_geos_run(config: Config, case: dict, case_dir: Path):
-    """Run GEOS on the generated or uploaded input deck."""
+    """Run GEOS on the generated or uploaded input deck.
+
+    When the case selects an external constitutive backend (Marmot/MFront) the
+    deck is rewritten first (:mod:`panel.constitutive`) and the run is forced
+    into the materials-enabled GEOS image, which is the only one that knows the
+    ``<Marmot>``/``<MFront>`` models.
+    """
+    params = case.get("params") or {}
+    backend_name = (params.get("constitutive") or CONST.BUILTIN).strip().lower()
+    external = CONST.needs_rewrite(backend_name)
+
     geos = (config["geos_exe"] or "").strip()
     backend, image = config.resolve_backend("geos")
+    if external:
+        if not config.geos_mat_ready():
+            raise RuntimeError(
+                f"This case selects the {backend_name} constitutive backend, "
+                "but no GEOS build with the external models was found. Build "
+                "the dfn-geos-mat image (setup_windows.ps1/setup_materials_"
+                "windows.ps1 -WithGeosMat) and, if it carries a different tag, "
+                "set Settings -> 'GEOS image for Marmot/MFront cases'.")
+        backend, image = "docker", config.geos_mat_image()
     if backend == "docker":
         if not image:
             raise RuntimeError(
@@ -378,6 +470,9 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
     if xml is None:
         raise RuntimeError("No GEOS input deck found; run the conversion "
                            "stage first (or upload an XML deck)")
+    if external:
+        xml = _prepare_external_deck(params, case_dir, xml, backend_name,
+                                     docker=(backend == "docker"))
     missing = _missing_input_files(xml, case_dir)
     if missing:
         raise RuntimeError(

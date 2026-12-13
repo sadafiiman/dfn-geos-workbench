@@ -179,5 +179,134 @@ class ResolveDeckTests(unittest.TestCase):
                          self.case_dir / "kirsch.xml")
 
 
+class ConstitutiveStageTests(unittest.TestCase):
+    """The Marmot/MFront run stage: deck rewrite, image and library routing."""
+
+    DECK = """<?xml version="1.0" ?>
+<Problem>
+  <Constitutive>
+    <PorousElasticIsotropic name="porousRock" solidModelName="rock"
+      porosityModelName="rockPorosity" permeabilityModelName="rockPerm"/>
+    <ElasticIsotropic name="rock" defaultDensity="2700"
+      defaultYoungModulus="14.95e9" defaultPoissonRatio="0.15"/>
+  </Constitutive>
+</Problem>
+"""
+
+    class Config:
+        STOCK = "dfn-geos:1.1"
+        MAT = "dfn-geos-mat:1.0"
+
+        def __init__(self, mat=True, backend="docker"):
+            self._mat, self._backend = mat, backend
+
+        def __getitem__(self, key):
+            return {"geos_exe": "" if self._backend == "docker" else "/x/geosx",
+                    "dfnworks_docker_image": "ees16/dfnworks:latest"}.get(key, "")
+
+        def resolve_backend(self, _name):
+            return self._backend, (self.STOCK if self._backend == "docker"
+                                   else "")
+
+        def geos_mat_image(self):
+            return self.MAT if self._mat else ""
+
+        def geos_mat_ready(self):
+            return bool(self._mat)
+
+        def pythonpath_entries(self):
+            return []
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.case_dir = Path(tmp.name)
+        (self.case_dir / "deck.xml").write_text(self.DECK)
+
+    def test_marmot_case_runs_the_rewritten_deck(self):
+        case = {"name": "c", "params": {"deck": "deck.xml",
+                                        "constitutive": "marmot"}}
+        argv, _env, _cwd, _shell = jobs.stage_geos_run(
+            self.Config(), case, self.case_dir)
+        self.assertIn("deck__marmot.xml", argv[-1])      # the variant deck
+        self.assertTrue((self.case_dir / "deck__marmot.xml").is_file())
+        self.assertIn("<PorousMarmot",
+                      (self.case_dir / "deck__marmot.xml").read_text())
+        # the report is kept for the user
+        log = (self.case_dir / "logs" / "constitutive.log").read_text()
+        self.assertIn("marmot", log)
+        self.assertIn("replaced rock", log)
+
+    def test_missing_mat_image_is_a_clear_error(self):
+        case = {"name": "c", "params": {"deck": "deck.xml",
+                                        "constitutive": "marmot"}}
+        with self.assertRaises(RuntimeError) as ctx:
+            jobs.stage_geos_run(self.Config(mat=False), case, self.case_dir)
+        self.assertIn("dfn-geos-mat", str(ctx.exception))
+
+    def test_builtin_case_is_untouched(self):
+        case = {"name": "c", "params": {"deck": "deck.xml",
+                                        "constitutive": "builtin"}}
+        argv, _env, _cwd, _shell = jobs.stage_geos_run(
+            self.Config(), case, self.case_dir)
+        self.assertIn("deck.xml", argv[-1])
+        self.assertNotIn("__marmot", " ".join(argv))
+        self.assertFalse((self.case_dir / "deck__marmot.xml").exists())
+
+    def test_mfront_without_a_behaviour_is_a_clear_error(self):
+        case = {"name": "c", "params": {"deck": "deck.xml",
+                                        "constitutive": "mfront"}}
+        with self.assertRaises(RuntimeError) as ctx:
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertIn("MFront", str(ctx.exception))
+
+    def test_mfront_library_is_copied_and_referenced_relative(self):
+        lib = self.case_dir.parent / "libHoekBrownC2.so"
+        lib.write_bytes(b"\x7fELF")
+        case = {"name": "c", "params": {
+            "deck": "deck.xml", "constitutive": "mfront",
+            "mfront_library": str(lib), "mfront_behaviour": "HoekBrownC2",
+            "mfront_properties": "UniaxialCompressiveStrengthF:30.0"}}
+        _argv, _env, _cwd, _shell = jobs.stage_geos_run(
+            self.Config(), case, self.case_dir)
+        self.assertTrue((self.case_dir / "libHoekBrownC2.so").is_file())
+        variant = (self.case_dir / "deck__mfront.xml").read_text()
+        self.assertIn('library="./libHoekBrownC2.so"', variant)
+        self.assertIn("<PorousMFront", variant)
+
+    def test_mfront_library_reference_depends_on_the_run_mode(self):
+        lib = self.case_dir.parent / "libHB.so"
+        lib.write_bytes(b"\x7fELF")
+        params = {"mfront_library": str(lib)}
+        # docker: CWD is the case root (/app), so a relative './name'
+        self.assertEqual(jobs._mfront_library(params, self.case_dir, True),
+                         "./libHB.so")
+        # native: absolute, independent of the working directory
+        self.assertEqual(jobs._mfront_library(params, self.case_dir, False),
+                         str(self.case_dir / "libHB.so"))
+        self.assertTrue((self.case_dir / "libHB.so").is_file())
+        # a path that is not on the host is passed through (baked into the image)
+        self.assertEqual(jobs._mfront_library({"mfront_library": "/opt/x.so"},
+                                              self.case_dir, True),
+                         "/opt/x.so")
+
+    def test_dockerize_uses_the_mat_image_for_an_external_case(self):
+        runner = jobs.JobRunner(self.Config(), _FakeDB(), self.case_dir)
+        case = {"params": {"constitutive": "marmot"}}
+        cmd, _env = runner._dockerize(
+            ["/opt/geos/bin/geosx", "-i", str(self.case_dir / "d.xml")],
+            {}, self.case_dir, jobs.STAGE_GEOS_RUN, case)
+        self.assertIn(self.Config.MAT, cmd)
+
+    def test_dockerize_keeps_the_stock_image_for_a_builtin_case(self):
+        runner = jobs.JobRunner(self.Config(), _FakeDB(), self.case_dir)
+        case = {"params": {"constitutive": "builtin"}}
+        cmd, _env = runner._dockerize(
+            ["/opt/geos/bin/geosx", "-i", str(self.case_dir / "d.xml")],
+            {}, self.case_dir, jobs.STAGE_GEOS_RUN, case)
+        self.assertIn(self.Config.STOCK, cmd)
+        self.assertNotIn(self.Config.MAT, cmd)
+
+
 if __name__ == "__main__":
     unittest.main()
