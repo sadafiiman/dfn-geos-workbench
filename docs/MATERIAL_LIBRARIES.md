@@ -167,7 +167,15 @@ docker run --rm dfn-materials:1.0 mfront --version     # → Version : 5.1.0
 
 The image contains TFEL/MFront 5.1.0, MGIS 3.1 (python bindings),
 MFrontGallery and the compiled Hoek–Brown behaviour. Build it with
-`--build-arg WITH_MARMOT=1` to add Marmot.
+`--build-arg WITH_MARMOT=1` to add Marmot (on Windows,
+`setup_materials_windows.ps1 -WithMaterials -WithMarmot` passes it for you).
+
+Marmot is the only opt-in part, so it is fine to leave it out — and the panel
+looks for it under *either* prefix, which means the **`dfn-geos-mat:1.0`** image
+(GEOS with `<MFront>`/`<Marmot>`, which ships Marmot at `/opt/marmot`) can serve
+as the materials backend too: set *image* = `dfn-geos-mat:1.0` and skip building
+`dfn-materials` at all. The two images are drop-in compatible for the toolchain
+(the panel only needs `mfront`, `mtest` and the MGIS bindings).
 
 Then start the panel — **natively on Windows is fine**, it talks to the
 image:
