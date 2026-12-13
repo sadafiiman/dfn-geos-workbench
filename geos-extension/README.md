@@ -131,6 +131,16 @@ porous solids.)
 * The model is **host-only** (MGIS/MFront are host code): it runs in CPU
   simulations and in hybrid runs where constitutive updates stay on the host.
   It is not compiled for device execution.
+* **Elastic strain for the average-strain output.**  GEOS asks every solid
+  model for its elastic strain at the end of each implicit step
+  (`SolidMechanicsLagrangianFEM::implicitStepComplete`).  When the behaviour
+  declares an `ElasticStrain` internal state variable (the OGS Hoek–Brown model
+  does) it is read from the state; otherwise (several MFrontGallery behaviours,
+  and Marmot's `LinearElastic`, declare none) it is reconstructed from the
+  stress through the isotropic elastic moduli,
+  `eps = dev(sigma)/(2G) + tr(sigma)/(9K) * I` — exact for linear elasticity.
+  Before this, a model without that variable aborted the run with *“Unknown
+  state variable: ElasticStrain”*.
 * Voigt conventions: GEOS and MFront both store symmetric tensors as
   `{xx, yy, zz, xy, yz, xz}` with tensorial shear; the adapter has one explicit
   mapping function, verified by test **T1** (`geos-tests/stage2`).
@@ -163,6 +173,13 @@ end-to-end checks are `samples/external-models/kirsch/` (solid) and a
 `poromechanicsFractures` deck (fracture flow).  Note the **image must be rebuilt
 from this patch** — the earlier `dfn-geos-mat:1.0` predates the poromechanics
 support and rejects `PorousMarmot` at input validation.
+
+**Full-FEM regression (this patch).**  Before the `ElasticStrain` fallback,
+every full-FEM run with a model that declares no `ElasticStrain` state variable
+(Marmot `LinearElastic`, and MFront behaviours without it) aborted in
+`implicitStepComplete` with *“Unknown state variable: ElasticStrain”*.  The
+acceptance check is `samples/external-models/kirsch/marmot/` running to
+`Converged` and reproducing the built-in `kirsch/builtin/` stress range.
 
 ## Upstream
 

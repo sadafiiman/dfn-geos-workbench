@@ -209,10 +209,10 @@ index d78d7bb1bf..deeb0874a7 100644
                                   PorousSolid< ElasticIsotropicPressureDependent, ConstantPermeability >,
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
 new file mode 100644
-index 0000000000..74a18c6052
+index 0000000000..fb642ccfa5
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
-@@ -0,0 +1,629 @@
+@@ -0,0 +1,679 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -551,13 +551,47 @@ index 0000000000..74a18c6052
 +}
 +
 +
++void MFrontSolidModelUpdates::elasticStrainFromStress( localIndex const k,
++                                                       localIndex const q,
++                                                       arrayView3d< real64, solid::STRESS_USD > const & stress,
++                                                       real64 ( & elasticStrain )[6] ) const
++{
++  // epsilon = dev(sigma)/(2G) + tr(sigma)/(9K) I  (Voigt {xx,yy,zz,xy,yz,xz},
++  // tensorial shear).  Falls back to zero when the moduli are unusable, so a
++  // run never aborts over an output-only field.
++  for( integer i = 0; i < 6; ++i )
++  {
++    elasticStrain[i] = 0.0;
++  }
++  if( m_bulkModulus <= 0.0 || m_shearModulus <= 0.0 )
++  {
++    return;
++  }
++  real64 const trace = stress[k][q][0] + stress[k][q][1] + stress[k][q][2];
++  real64 const devFactor = 1.0 / ( 2.0 * m_shearModulus );
++  real64 const volFactor = 1.0 / ( 9.0 * m_bulkModulus );
++  for( integer i = 0; i < 3; ++i )
++  {
++    elasticStrain[i] = devFactor * ( stress[k][q][i] - trace / 3.0 )
++                       + volFactor * trace;
++  }
++  for( integer i = 3; i < 6; ++i )
++  {
++    elasticStrain[i] = devFactor * stress[k][q][i];
++  }
++}
++
++
 +void MFrontSolidModelUpdates::getElasticStrain( localIndex const k,
 +                                                localIndex const q,
 +                                                real64 ( & elasticStrain )[6] ) const
 +{
-+  GEOS_ERROR_IF( m_elasticStrainOffset < 0,
-+                 GEOS_FMT( "MFront behaviour '{}' has no 'ElasticStrain' "
-+                           "internal state variable", m_behaviour->behaviour ) );
++  if( m_elasticStrainOffset < 0 )
++  {
++    // The behaviour tracks no `ElasticStrain`: recover it from the stress.
++    elasticStrainFromStress( k, q, m_newStress, elasticStrain );
++    return;
++  }
 +  for( integer i = 0; i < 6; ++i )
 +  {
 +    elasticStrain[i] = m_stateNew[k][q][m_elasticStrainOffset + i];
@@ -569,9 +603,18 @@ index 0000000000..74a18c6052
 +                                                    localIndex const q,
 +                                                    real64 ( & elasticStrainInc )[6] ) const
 +{
-+  GEOS_ERROR_IF( m_elasticStrainOffset < 0,
-+                 GEOS_FMT( "MFront behaviour '{}' has no 'ElasticStrain' "
-+                           "internal state variable", m_behaviour->behaviour ) );
++  if( m_elasticStrainOffset < 0 )
++  {
++    real64 newStrain[6];
++    real64 oldStrain[6];
++    elasticStrainFromStress( k, q, m_newStress, newStrain );
++    elasticStrainFromStress( k, q, m_oldStress, oldStrain );
++    for( integer i = 0; i < 6; ++i )
++    {
++      elasticStrainInc[i] = newStrain[i] - oldStrain[i];
++    }
++    return;
++  }
 +  for( integer i = 0; i < 6; ++i )
 +  {
 +    elasticStrainInc[i] = m_stateNew[k][q][m_elasticStrainOffset + i]
@@ -694,6 +737,13 @@ index 0000000000..74a18c6052
 +                           m_behaviourName, m_stateSize,
 +                           MFrontSolidModelUpdates::maxStateSize ),
 +                 getDataContext() );
++  if( m_elasticStrainOffset < 0 )
++  {
++    GEOS_LOG_RANK_0( GEOS_FMT( "MFront behaviour '{}': no 'ElasticStrain' "
++                               "internal state variable; the elastic strain is "
++                               "reconstructed from the stress for the "
++                               "average-strain output.", m_behaviourName ) );
++  }
 +
 +  // 4. material properties ------------------------------------------------
 +  std::map< string, std::vector< real64 > > parsed;
@@ -845,10 +895,10 @@ index 0000000000..74a18c6052
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp
 new file mode 100644
-index 0000000000..ee52f72b10
+index 0000000000..f3f7f05f1c
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp
-@@ -0,0 +1,335 @@
+@@ -0,0 +1,353 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1046,6 +1096,24 @@ index 0000000000..ee52f72b10
 +                       localIndex const k,
 +                       localIndex const q ) const;
 +
++  /**
++   * @brief Elastic strain reconstructed from the current stress.
++   *
++   * GEOS asks every solid model for its elastic strain (average-strain output,
++   * `SolidMechanicsLagrangianFEM::implicitStepComplete`).  Not every MFront
++   * behaviour declares an `ElasticStrain` internal state variable (the OGS
++   * Hoek–Brown model does; several MFrontGallery behaviours do not), so when it
++   * is missing the strain is recovered from the stress through the isotropic
++   * elastic moduli: @f$ \varepsilon = \frac{1}{9K}\operatorname{tr}(\sigma)I +
++   * \frac{1}{2G}\operatorname{dev}(\sigma) @f$.  Exact for linear elasticity;
++   * the elastic part otherwise.
++   */
++  GEOS_HOST_DEVICE
++  void elasticStrainFromStress( localIndex const k,
++                                localIndex const q,
++                                arrayView3d< real64, solid::STRESS_USD > const & stress,
++                                real64 ( & elasticStrain )[6] ) const;
++
 +  /// MGIS behaviour description (shared with all kernel copies).
 +  std::shared_ptr< mgis::behaviour::Behaviour const > m_behaviour;
 +  /// Material-property values, in the order declared by the behaviour.
@@ -1187,10 +1255,10 @@ index 0000000000..ee52f72b10
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
 new file mode 100644
-index 0000000000..ad11e149aa
+index 0000000000..ac6dcd9133
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
-@@ -0,0 +1,401 @@
+@@ -0,0 +1,459 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1253,6 +1321,7 @@ index 0000000000..ad11e149aa
 +MarmotSolidModelUpdates::MarmotSolidModelUpdates(
 +  std::shared_ptr< Marmot::Materials::MaterialHypoElastic > const & material,
 +  integer const stateSize,
++  integer const elasticStrainOffset,
 +  real64 const characteristicLength,
 +  real64 const bulkModulus,
 +  real64 const shearModulus,
@@ -1265,6 +1334,7 @@ index 0000000000..ad11e149aa
 +  SolidBaseUpdates( newStress, oldStress, thermalExpansionCoefficient, disableInelasticity ),
 +  m_material( material ),
 +  m_stateSize( stateSize ),
++  m_elasticStrainOffset( elasticStrainOffset ),
 +  m_characteristicLength( characteristicLength ),
 +  m_bulkModulus( bulkModulus ),
 +  m_shearModulus( shearModulus ),
@@ -1376,33 +1446,74 @@ index 0000000000..ad11e149aa
 +}
 +
 +
++void MarmotSolidModelUpdates::elasticStrainFromStress( localIndex const k,
++                                                       localIndex const q,
++                                                       arrayView3d< real64, solid::STRESS_USD > const & stress,
++                                                       real64 ( & elasticStrain )[6] ) const
++{
++  // epsilon = dev(sigma)/(2G) + tr(sigma)/(9K) I  (Voigt {xx,yy,zz,xy,yz,xz},
++  // tensorial shear).  Falls back to zero when the moduli are unusable, so a
++  // run never aborts over an output-only field.
++  for( integer i = 0; i < 6; ++i )
++  {
++    elasticStrain[i] = 0.0;
++  }
++  if( m_bulkModulus <= 0.0 || m_shearModulus <= 0.0 )
++  {
++    return;
++  }
++  real64 const trace = stress[k][q][0] + stress[k][q][1] + stress[k][q][2];
++  real64 const devFactor = 1.0 / ( 2.0 * m_shearModulus );
++  real64 const volFactor = 1.0 / ( 9.0 * m_bulkModulus );
++  for( integer i = 0; i < 3; ++i )
++  {
++    elasticStrain[i] = devFactor * ( stress[k][q][i] - trace / 3.0 )
++                       + volFactor * trace;
++  }
++  for( integer i = 3; i < 6; ++i )
++  {
++    elasticStrain[i] = devFactor * stress[k][q][i];
++  }
++}
++
++
 +void MarmotSolidModelUpdates::getElasticStrain( localIndex const k,
 +                                                localIndex const q,
 +                                                real64 ( & elasticStrain )[6] ) const
 +{
-+  auto const span = m_material->stateLayout.getSpan( &m_stateNew[k][q][0], "ElasticStrain" );
-+  GEOS_ERROR_IF( span.size() != 6,
-+                 GEOS_FMT( "Marmot material: ElasticStrain has {} component(s), "
-+                           "6 expected", span.size() ) );
++  if( m_elasticStrainOffset < 0 )
++  {
++    // The material tracks no `ElasticStrain` state: recover it from the stress.
++    elasticStrainFromStress( k, q, m_newStress, elasticStrain );
++    return;
++  }
 +  for( integer i = 0; i < 6; ++i )
 +  {
-+    elasticStrain[i] = span[i];
++    elasticStrain[i] = m_stateNew[k][q][m_elasticStrainOffset + i];
 +  }
 +}
 +
 +
 +void MarmotSolidModelUpdates::getElasticStrainInc( localIndex const k,
-+                                                    localIndex const q,
-+                                                    real64 ( & elasticStrainInc )[6] ) const
++                                                   localIndex const q,
++                                                   real64 ( & elasticStrainInc )[6] ) const
 +{
-+  auto const spanNew = m_material->stateLayout.getSpan( &m_stateNew[k][q][0], "ElasticStrain" );
-+  auto const spanOld = m_material->stateLayout.getSpan( &m_stateOld[k][q][0], "ElasticStrain" );
-+  GEOS_ERROR_IF( spanNew.size() != 6 || spanOld.size() != 6,
-+                 GEOS_FMT( "Marmot material: ElasticStrain has {} component(s), "
-+                           "6 expected", spanNew.size() ) );
++  if( m_elasticStrainOffset < 0 )
++  {
++    real64 newStrain[6];
++    real64 oldStrain[6];
++    elasticStrainFromStress( k, q, m_newStress, newStrain );
++    elasticStrainFromStress( k, q, m_oldStress, oldStrain );
++    for( integer i = 0; i < 6; ++i )
++    {
++      elasticStrainInc[i] = newStrain[i] - oldStrain[i];
++    }
++    return;
++  }
 +  for( integer i = 0; i < 6; ++i )
 +  {
-+    elasticStrainInc[i] = spanNew[i] - spanOld[i];
++    elasticStrainInc[i] = m_stateNew[k][q][m_elasticStrainOffset + i]
++                          - m_stateOld[k][q][m_elasticStrainOffset + i];
 +  }
 +}
 +
@@ -1497,6 +1608,20 @@ index 0000000000..ad11e149aa
 +                           MarmotSolidModelUpdates::maxStateSize ),
 +                 getDataContext() );
 +
++  // Not every Marmot material tracks an elastic strain.  GEOS asks every solid
++  // model for one (average-strain output in implicitStepComplete), so remember
++  // whether it exists and reconstruct it from the stress when it does not.
++  m_elasticStrainOffset = m_material->stateLayout.contains( "ElasticStrain" )
++    ? static_cast< integer >( m_material->stateLayout.getInfo( "ElasticStrain" ).offset )
++    : -1;
++  if( m_elasticStrainOffset < 0 )
++  {
++    GEOS_LOG_RANK_0( GEOS_FMT( "Marmot material '{}': no 'ElasticStrain' state "
++                               "variable; the elastic strain is reconstructed "
++                               "from the stress for the average-strain output.",
++                               m_model ) );
++  }
++
 +  GEOS_LOG_RANK_0( GEOS_FMT( "Marmot model '{}': material '{}' created "
 +                             "({} properties, {} state scalars)",
 +                             getName(), m_model, m_materialProperties.size(),
@@ -1577,6 +1702,7 @@ index 0000000000..ad11e149aa
 +{
 +  return KernelWrapper( m_material,
 +                        m_stateSize,
++                        m_elasticStrainOffset,
 +                        m_characteristicLength,
 +                        m_bulkModulus,
 +                        m_shearModulus,
@@ -1595,10 +1721,10 @@ index 0000000000..ad11e149aa
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp
 new file mode 100644
-index 0000000000..392aa83e27
+index 0000000000..4d6302524e
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp
-@@ -0,0 +1,223 @@
+@@ -0,0 +1,248 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1667,6 +1793,7 @@ index 0000000000..392aa83e27
 +
 +  MarmotSolidModelUpdates( std::shared_ptr< Marmot::Materials::MaterialHypoElastic > const & material,
 +                           integer const stateSize,
++                           integer const elasticStrainOffset,
 +                           real64 const characteristicLength,
 +                           real64 const bulkModulus,
 +                           real64 const shearModulus,
@@ -1747,8 +1874,29 @@ index 0000000000..392aa83e27
 +                     localIndex const k,
 +                     localIndex const q ) const;
 +
++  /**
++   * @brief Elastic strain reconstructed from the current stress.
++   *
++   * GEOS asks every solid model for its elastic strain (average-strain output,
++   * `SolidMechanicsLagrangianFEM::implicitStepComplete`).  Marmot materials do
++   * not all declare an `ElasticStrain` state variable (e.g. `LinearElastic`
++   * has no state at all), so when the material does not track one the strain is
++   * recovered from the stress through the isotropic elastic moduli:
++   * @f$ \varepsilon = \frac{1}{9K}\operatorname{tr}(\sigma)I +
++   * \frac{1}{2G}\operatorname{dev}(\sigma) @f$.
++   * Exact for linear elasticity; the elastic part otherwise.
++   */
++  GEOS_HOST_DEVICE
++  void elasticStrainFromStress( localIndex const k,
++                                localIndex const q,
++                                arrayView3d< real64, solid::STRESS_USD > const & stress,
++                                real64 ( & elasticStrain )[6] ) const;
++
 +  std::shared_ptr< Marmot::Materials::MaterialHypoElastic > m_material;
 +  integer m_stateSize;
++  /// Offset of the `ElasticStrain` state variable, or -1 when the material
++  /// does not declare one (the strain is then reconstructed from the stress).
++  integer m_elasticStrainOffset;
 +  real64 m_characteristicLength;
 +  real64 m_bulkModulus;
 +  real64 m_shearModulus;
@@ -1807,6 +1955,9 @@ index 0000000000..392aa83e27
 +  std::vector< real64 > m_materialProperties;
 +  /// Number of state scalars.
 +  integer m_stateSize = 0;
++  /// Offset of the `ElasticStrain` state variable, or -1 when the material
++  /// does not declare one (the strain is then reconstructed from the stress).
++  integer m_elasticStrainOffset = -1;
 +  /// Whether the material has been created (false for clones until first use).
 +  bool m_materialLoaded = false;
 +  /// Elastic bulk modulus of the material (for the solid-mechanics kernels).
