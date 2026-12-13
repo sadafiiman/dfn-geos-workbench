@@ -493,11 +493,21 @@ def _env_rows_html(env: dict) -> str:
             mgis += (f" <span class='warn'>⚠ expected MGIS "
                      f"{R.esc(env['expected_mgis'])} for this TFEL "
                      "version</span>")
+    elif not docker:
+        mgis = warn("not importable") + (
+            " — build MGIS with <code>-Denable-python-bindings=ON</code>")
+    elif "geos" in image.lower() and "materials" not in image.lower():
+        # dfn-geos-mat builds TFEL and MGIS with -Denable-python-bindings=OFF
+        # (GEOS only needs the C++ library), so it never has this row — telling
+        # the user to "rebuild it" would send them in a circle.
+        mgis = warn("not importable") + (
+            f" — <code>{R.esc(image)}</code> is the GEOS solver image: it is "
+            "built without the MGIS python bindings (GEOS needs only the C++ "
+            "library). Set <em>Material docker image</em> to "
+            "<code>dfn-materials:1.0</code> for this page")
     else:
         mgis = warn("not importable") + (
-            " — the image should provide it; rebuild it"
-            if docker else
-            " — build MGIS with <code>-Denable-python-bindings=ON</code>")
+            f" — rebuild the image: <code>{R.esc(build_cmd)}</code>")
 
     if env["marmot_dir"]:
         marmot = f"{ok('found')} <code>{R.esc(env['marmot_dir'])}</code>"
