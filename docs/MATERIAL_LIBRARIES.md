@@ -170,12 +170,14 @@ MFrontGallery and the compiled Hoek–Brown behaviour. Build it with
 `--build-arg WITH_MARMOT=1` to add Marmot (on Windows,
 `setup_materials_windows.ps1 -WithMaterials -WithMarmot` passes it for you).
 
-Marmot is the only opt-in part, so it is fine to leave it out — and the panel
-looks for it under *either* prefix, which means the **`dfn-geos-mat:1.0`** image
-(GEOS with `<MFront>`/`<Marmot>`, which ships Marmot at `/opt/marmot`) can serve
-as the materials backend too: set *image* = `dfn-geos-mat:1.0` and skip building
-`dfn-materials` at all. The two images are drop-in compatible for the toolchain
-(the panel only needs `mfront`, `mtest` and the MGIS bindings).
+Marmot is the only opt-in part, so it is fine to leave it out. The panel does
+look for Marmot under *either* prefix (the GEOS image ships it at `/opt/marmot`),
+but **`dfn-geos-mat:1.0` is not a substitute for this image**: it builds TFEL and
+MGIS with `-Denable-python-bindings=OFF` (GEOS needs only the C++ library), so
+the Materials page loses the *MGIS (python bindings)* row — and with it the
+*inspect* feature — as well as the MFrontGallery behaviour list. Use
+`dfn-materials:1.0` for the Materials page and `dfn-geos-mat:1.0` for the GEOS
+stages; each image is built for its role.
 
 Then start the panel — **natively on Windows is fine**, it talks to the
 image:
