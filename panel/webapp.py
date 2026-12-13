@@ -607,9 +607,21 @@ class Handler(BaseHTTPRequestHandler):
         return out
 
     # -------------------------------------------------------------- routing --
+    def handle_one_request(self):
+        # A browser that reloads, closes the tab or is interrupted by a local
+        # proxy/firewall aborts the connection mid-request or mid-response
+        # (Windows: WinError 10053/10054).  That is the client's business, not
+        # a panel error, so it must not print a traceback.
+        try:
+            super().handle_one_request()
+        except ConnectionError:
+            self.close_connection = True
+
     def do_GET(self):
         try:
             self._route_get()
+        except ConnectionError:      # client gone: no point writing an error
+            self.close_connection = True
         except Exception as exc:  # noqa: BLE001
             self._html(500, "Error", f"<div class='card error'><h2>Error</h2>"
                                      f"<pre>{R.esc(exc)}</pre></div>")
@@ -617,6 +629,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             self._route_post()
+        except ConnectionError:      # client gone: no point writing an error
+            self.close_connection = True
         except Exception as exc:  # noqa: BLE001
             self._html(500, "Error", f"<div class='card error'><h2>Error</h2>"
                                      f"<pre>{R.esc(exc)}</pre></div>")
