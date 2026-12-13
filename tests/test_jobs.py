@@ -130,5 +130,54 @@ class DockerizeTests(unittest.TestCase):
         self.assertEqual(env.get("PATH"), "/usr/bin")
 
 
+class ResolveDeckTests(unittest.TestCase):
+    """Which XML the run stage executes in an uploaded GEOS case."""
+
+    DECK = """<?xml version="1.0" ?>
+<Problem>
+  <Included><File name="./base.xml"/></Included>
+  <Mesh>
+    <InternalWellbore name="mesh1" elementTypes="{ C3D8 }"
+                      radius="{ 0.1, 5.0 }" theta="{ 0, 180 }"
+                      zCoords="{ -1, 1 }" nr="{ 4 }" nt="{ 4 }" nz="{ 2 }"
+                      trajectory="{ { 0.0, 0.0, -1.0 }, { 0.0, 0.0, 1.0 } }"
+                      cellBlockNames="{ cb1 }"/>
+  </Mesh>
+</Problem>
+"""
+
+    FRAGMENT = """<?xml version="1.0" ?>
+<Problem>
+  <Constitutive>
+    <Marmot name="rock" model="LinearElastic"
+            materialProperties="7.5e8;0.25" />
+  </Constitutive>
+</Problem>
+"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.case_dir = Path(tmp.name)
+
+    def test_a_stored_fragment_falls_back_to_the_real_deck(self):
+        # An older case stored "base.xml" as its deck; it must not keep
+        # exercising that fragment ("No MeshBodies found in this problem").
+        (self.case_dir / "base.xml").write_text(self.FRAGMENT)
+        (self.case_dir / "kirsch.xml").write_text(self.DECK)
+        case = {"params": {"deck": "base.xml"}}
+        self.assertEqual(jobs._resolve_deck(case, self.case_dir).name,
+                         "kirsch.xml")
+
+    def test_a_stored_runnable_deck_still_wins_over_generated_ones(self):
+        (self.case_dir / "kirsch.xml").write_text(self.DECK)
+        (self.case_dir / "geos_case_edfm").mkdir()
+        (self.case_dir / "geos_case_edfm" / "geos_dfn_edfm.xml").write_text(
+            self.DECK)
+        case = {"params": {"deck": "kirsch.xml"}}
+        self.assertEqual(jobs._resolve_deck(case, self.case_dir),
+                         self.case_dir / "kirsch.xml")
+
+
 if __name__ == "__main__":
     unittest.main()

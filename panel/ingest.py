@@ -47,10 +47,55 @@ def is_runnable_deck(path: Path) -> bool:
     return re.search(r"<Problem[\s>]", head) is not None
 
 
+_INCLUDE_FILE_RE = re.compile(r'<File\b[^>]*\bname\s*=\s*"([^"]+)"')
+
+
+def included_deck_names(root: Path) -> set[Path]:
+    """Resolved paths of the XML decks that another deck ``<Included>``.
+
+    A GEOS example is often ``something.xml`` + ``base.xml``; the include has no
+    naming convention to go by, so the only reliable test for "this file is a
+    fragment" is that some other deck points at it.  Used to keep
+    :func:`pick_deck` (upload) and the run stage from executing the fragment.
+    """
+    found: set[Path] = set()
+    root = Path(root)
+    if not root.is_dir():
+        return found
+    for xml in root.rglob("*.xml"):
+        try:
+            text = xml.read_text(errors="ignore")
+        except OSError:
+            continue
+        for ref in _INCLUDE_FILE_RE.findall(text):
+            ref = ref.strip()
+            if not ref.lower().endswith(".xml"):
+                continue
+            target = (xml.parent / ref)
+            if target.is_file():
+                found.add(target.resolve())
+    return found
+
+
+def runnable_decks(files: list[str], root: Path) -> list[str]:
+    """Relative paths of standalone GEOS decks, ``<Included>`` fragments out.
+
+    A GEOS example is routinely a main deck plus a fragment (``kirsch.xml`` +
+    ``base.xml``), and the fragment's name need not announce itself: GEOS' own
+    examples call it ``base.xml``, which no ``*_base`` suffix rule catches.  The
+    only reliable exclusion is "another deck includes it".
+    """
+    root = Path(root)
+    fragments = included_deck_names(root)
+    return [rel for rel in files
+            if rel.lower().endswith(".xml")
+            and is_runnable_deck(root / rel)
+            and (root / rel).resolve() not in fragments]
+
+
 def pick_deck(files: list[str], root: Path) -> str:
     """Choose the most likely runnable GEOS deck among relative paths."""
-    xmls = [f for f in files if f.lower().endswith(".xml")]
-    if not xmls:
+    if not any(f.lower().endswith(".xml") for f in files):
         return ""
 
     def rank(rel: str) -> tuple:
@@ -59,10 +104,12 @@ def pick_deck(files: list[str], root: Path) -> str:
                 0 if name.endswith("_edfm.xml") else 1,
                 len(Path(rel).parts), rel)
 
-    for rel in sorted(xmls, key=rank):
-        if is_runnable_deck(root / rel):
-            return rel
-    return sorted(xmls, key=rank)[0]
+    for rel in sorted(runnable_decks(files, root), key=rank):
+        return rel
+    # Only fragments were uploaded (``*_base.xml`` or decks included by one):
+    # better to store no deck and let the run stage explain it than to execute
+    # a ``base.xml`` that has no <Mesh>.
+    return ""
 
 
 def safe_extract_zip(zip_bytes: bytes, dest: Path) -> list[str]:
@@ -118,8 +165,7 @@ def detect_action(files: list[str], geos_configured: bool,
     has_dfn_out = any(Path(f).name in DFN_OUTPUT_HINTS for f in low)
     has_driver = any(Path(f).name in DFN_DRIVER_HINTS for f in low)
     has_deck = any(f.endswith(".xml") for f in low) and (
-        case_dir is None or any(is_runnable_deck(Path(case_dir) / f)
-                                for f in files if f.lower().endswith(".xml")))
+        case_dir is None or bool(runnable_decks(files, Path(case_dir))))
     has_mesh = any(f.endswith(MESH_SUFFIXES) for f in low)
 
     if has_dfm or has_dfn_out:
@@ -133,7 +179,8 @@ def detect_action(files: list[str], geos_configured: bool,
     elif has_driver:
         action, why = "full", "found dfnWorks input/driver files"
     elif any(f.endswith(".xml") for f in low):
-        action, why = "geos", "found a GEOS XML file"
+        action, why = "geos", ("found GEOS XML but no runnable deck "
+                               "(only <Included> fragments?)")
     else:
         action, why = "full", "no recognisable inputs (running the full pipeline)"
 

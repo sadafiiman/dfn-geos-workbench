@@ -14,7 +14,7 @@ from pathlib import Path, PureWindowsPath
 
 from .config import Config
 from .db import Database
-from .ingest import is_runnable_deck
+from .ingest import included_deck_names, is_runnable_deck
 
 # stage names
 STAGE_DFN_MESH = "dfn_mesh"
@@ -298,23 +298,29 @@ def stage_convert(config: Config, case: dict, case_dir: Path):
 def _resolve_deck(case: dict, case_dir: Path) -> Path | None:
     """The deck this case should run: uploaded one first, then generated."""
     params = case.get("params") or {}
+    fragments = included_deck_names(case_dir)
+
+    def runnable(p: Path) -> bool:
+        return (p.exists() and is_runnable_deck(p)
+                and p.resolve() not in fragments)
+
     deck = str(params.get("deck") or "").strip()
     if deck:
         p = case_dir / deck
-        if p.is_file():
+        if runnable(p):
             return p
     candidates = [case_dir / "geos_case_edfm" / "geos_dfn_edfm.xml",
                   case_dir / "geos_case" / "geos_dfn_fractures.xml"]
     # EDFM first: it is the path proven end-to-end (the conformal deck needs a
     # fracture-split matrix, see report §6.3).  Anything the user uploaded is
     # considered after the generated decks, shallow files first, and XML
-    # fragments (`*_base.xml`, files that only <Included> others) are skipped.
+    # fragments (`*_base.xml`, or any deck another deck <Included>) are
+    # skipped — running a fragment fails with "No MeshBodies found".
     candidates += sorted(case_dir.rglob("geos_dfn_*.xml"))
     candidates += sorted(
         (p for p in case_dir.rglob("*.xml") if is_runnable_deck(p)),
         key=lambda p: (len(p.relative_to(case_dir).parts), str(p)))
-    return next((p for p in candidates
-                 if p.exists() and is_runnable_deck(p)), None)
+    return next((p for p in candidates if runnable(p)), None)
 
 
 def _split_refs(value: str) -> list[str]:

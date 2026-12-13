@@ -31,6 +31,24 @@ FRAGMENT = """<?xml version="1.0" ?>
 </Problem>
 """
 
+# GEOS' own solidMechanics example: the deck includes a fragment named
+# "base.xml" — an ordinary name, so the *_base suffix rule does not apply.
+KIRSCH_DECK = """<?xml version="1.0" ?>
+<Problem>
+  <Included>
+    <File name="./base.xml"/>
+  </Included>
+  <Mesh>
+    <InternalWellbore name="mesh1" elementTypes="{ C3D8 }"
+                      radius="{ 0.1, 5.0 }" theta="{ 0, 180 }"
+                      zCoords="{ -1, 1 }" nr="{ 40 }" nt="{ 40 }" nz="{ 2 }"
+                      trajectory="{ { 0.0, 0.0, -1.0 }, { 0.0, 0.0, 1.0 } }"
+                      useCartesianOuterBoundary="0"
+                      cellBlockNames="{ cb1 }"/>
+  </Mesh>
+</Problem>
+"""
+
 
 class DeckFixtures(unittest.TestCase):
     def setUp(self):
@@ -66,6 +84,31 @@ class TestSingleDeck(DeckFixtures):
         (self.root / "good.xml").write_text(EDFM_DECK)
         deck = ingest.pick_deck(["elastic_base.xml", "good.xml"], self.root)
         self.assertEqual(deck, "good.xml")
+
+    def test_an_included_deck_is_not_chosen_even_without_a_base_suffix(self):
+        # The regression the panel hit with GEOS' Kirsch example: it picked
+        # base.xml (alphabetically first, and not named *_base), and GEOS
+        # aborted with "No MeshBodies found in this problem".
+        (self.root / "base.xml").write_text(FRAGMENT)
+        (self.root / "kirsch.xml").write_text(KIRSCH_DECK)
+        self.assertEqual(
+            ingest.pick_deck(["base.xml", "kirsch.xml"], self.root),
+            "kirsch.xml")
+
+    def test_nested_include_is_resolved_relative_to_its_deck(self):
+        (self.root / "decks").mkdir()
+        (self.root / "decks" / "base.xml").write_text(FRAGMENT)
+        (self.root / "decks" / "main.xml").write_text(KIRSCH_DECK)
+        self.assertEqual(
+            ingest.pick_deck(["decks/base.xml", "decks/main.xml"], self.root),
+            "decks/main.xml")
+
+    def test_only_fragments_means_no_deck_is_stored(self):
+        (self.root / "elastic_base.xml").write_text(FRAGMENT)
+        self.assertEqual(ingest.pick_deck(["elastic_base.xml"], self.root), "")
+        info = ingest.detect_action(["elastic_base.xml"], True, self.root)
+        self.assertEqual(info["deck"], "")
+        self.assertIn("fragment", info["reason"])
 
     def test_generated_edfm_deck_preferred(self):
         (self.root / "other.xml").write_text(EDFM_DECK)
