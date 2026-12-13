@@ -11,7 +11,10 @@ from the panel, plus their link to the acceptance decks:
 * they are copies of ``geos-tests/stage2/decks`` (so the numbers quoted in
   ``samples/external-models/README.md`` stay the verified ones).
 
-Run from the workbench root:  python3 tests/test_samples_materials.py
+The ``kirsch/`` decks are one real GEOS example (mesh, BCs, solver) in three
+constitutive versions; the tests pin that only ``<Constitutive>`` differs.
+
+Run from the workbench root:  python3 tests/test_samples_external_models.py
 """
 import sys
 import unittest
@@ -77,6 +80,71 @@ class MfrontDeckTests(unittest.TestCase):
         expected = canonical.replace('library="./libHoekBrownC2.so"',
                                      f'library="{HB_LIBRARY}"')
         self.assertEqual(MFRONT_DECK.read_text(), expected)
+
+
+KIRSCH = SAMPLES / "kirsch"
+
+
+def _field_spec_names(base: Path) -> list[str]:
+    root = ET.parse(base).getroot()
+    return [e.get("name") for e in root.iter("FieldSpecification")]
+
+
+class KirschDeckTests(unittest.TestCase):
+    """The GEOS Kirsch benchmark in three constitutive versions.
+
+    One real GEOS example deck (mesh + BCs + solver), so the only thing that
+    differs between the variants is the model in ``<Constitutive>``.
+    """
+
+    VARIANTS = ("builtin", "marmot", "mfront")
+
+    def test_every_variant_has_a_runnable_deck_and_its_include(self):
+        for v in self.VARIANTS:
+            deck = KIRSCH / v / "kirsch.xml"
+            self.assertTrue(deck.is_file(), v)
+            self.assertTrue((KIRSCH / v / "base.xml").is_file(), v)
+            self.assertTrue(is_runnable_deck(deck), v)
+            self.assertEqual(_missing_input_files(deck, deck.parent), [], v)
+
+    def test_the_three_decks_are_the_same_problem(self):
+        texts = [(KIRSCH / v / "kirsch.xml").read_text() for v in self.VARIANTS]
+        for text in texts[1:]:
+            self.assertEqual(text, texts[0])
+
+    def test_the_bcs_are_identical_across_variants(self):
+        expected = _field_spec_names(KIRSCH / "builtin" / "base.xml")
+        self.assertIn("WellLoad", (KIRSCH / "builtin" / "base.xml").read_text())
+        for v in self.VARIANTS[1:]:
+            self.assertEqual(_field_spec_names(KIRSCH / v / "base.xml"), expected, v)
+
+    def test_builtin_keeps_the_geos_elastic_model(self):
+        model = _constitutive(KIRSCH / "builtin" / "base.xml",
+                              "ElasticIsotropic")
+        self.assertEqual(model.get("defaultBulkModulus"), "5.0e8")
+        self.assertEqual(model.get("defaultShearModulus"), "3.0e8")
+
+    def test_marmot_variant_only_swaps_the_model(self):
+        model = _constitutive(KIRSCH / "marmot" / "base.xml", "Marmot")
+        self.assertEqual(model.get("model"), "LinearElastic")
+        # K = 5e8 Pa, G = 3e8 Pa  ->  E = 7.5e8 Pa, nu = 0.25
+        self.assertEqual([float(v) for v in
+                          model.get("materialProperties").split(";")],
+                         [7.5e8, 0.25])
+
+    def test_mfront_variant_uses_the_baked_in_library_in_mpa(self):
+        base = KIRSCH / "mfront" / "base.xml"
+        model = _constitutive(base, "MFront")
+        self.assertEqual(model.get("behaviour"), "HoekBrownC2")
+        self.assertEqual(model.get("library"), HB_LIBRARY)
+        self.assertIn("YoungModulus:1.0e4", model.get("materialProperties"))
+        # MPa deck: the in-situ stresses and the hole traction are O(10), not
+        # O(1e7).  Pa here would silently break convergence.
+        text = base.read_text()
+        self.assertIn('scale="-11.25"', text)
+        self.assertIn('scale="-2.0"', text)
+        for pa in ("-11.25e6", "-9.0e6", "-15.0e6", "-2.0e6"):
+            self.assertNotIn(pa, text)
 
 
 if __name__ == "__main__":

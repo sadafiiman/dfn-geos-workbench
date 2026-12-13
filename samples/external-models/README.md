@@ -5,14 +5,19 @@ solves with **Marmot**, one with an **MFront** behaviour. No mesh, no extra
 files: each drives a single material point (`TriaxialDriver`), so it finishes in
 seconds and writes a plain-text stress/strain table.
 
+For a **full simulation** (mesh, boundary conditions, VTK for ParaView), use the
+`kirsch/` folder: the GEOS Kirsch benchmark in three versions that differ only
+in the constitutive model — built-in elasticity, Marmot, MFront — see
+`kirsch/README.md`.
+
 | File | Constitutive model | Writes |
 |---|---|---|
 | `marmot_linear_elastic.xml` | `<Marmot model="LinearElastic">` (E = 1e10 Pa, ν = 0.2) | `t6_marmot.txt` |
 | `hoek_brown_triaxial.xml` | `<MFront behaviour="HoekBrownC2">` (OGS benchmark set, MPa) | `t2_hoekbrown.txt` |
 
 Both are copies of the Stage-2 acceptance decks (`geos-tests/stage2/decks/`),
-checked by `tests/test_samples_materials.py` so they cannot drift. The MFront
-copy differs in one line only: `library` is the absolute path
+checked by `tests/test_samples_external_models.py` so they cannot drift. The
+MFront copy differs in one line only: `library` is the absolute path
 `/opt/materials/hoek_brown/libHoekBrownC2.so`, which exists inside
 `dfn-geos-mat:1.0`. That is what makes it upload-and-run: the panel would
 otherwise have to carry a relative `./libHoekBrownC2.so` next to the deck.
