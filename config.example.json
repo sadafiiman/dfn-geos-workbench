@@ -8,6 +8,7 @@
     "dfnworks_backend": "auto",
     "geos_backend": "native",
     "geos_docker_image": "",
+    "geos_mat_docker_image": "",
     "materials_backend": "auto",
     "materials_docker_image": "",
     "mfront_exe": "",

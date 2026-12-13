@@ -27,6 +27,11 @@ DEFAULT_HOME = Path(os.environ.get("DFN_GEOS_PANEL_HOME",
 # present it is used — every deck runs exactly as before, with the external
 # material models additionally available.
 GEOS_IMAGE_PREFERENCE = ("dfn-geos-mat:1.0", "dfn-geos:1.1", "dfn-geos:latest")
+# Solver image with the external <MFront>/<Marmot> models compiled in.  A case
+# whose constitutive backend is Marmot or MFront must run in this image (a
+# stock GEOS rejects those <Constitutive> blocks); plain dfn-geos decks keep
+# using GEOS_IMAGE_PREFERENCE above.
+GEOS_MAT_IMAGE_PREFERENCE = ("dfn-geos-mat:1.0",)
 _GEOS_IMAGE_TTL = 20.0          # seconds; probing docker on every page is slow
 _geos_image_cache: dict[str, tuple[float, str]] = {}
 
@@ -44,6 +49,10 @@ DEFAULTS = {
     "dfnworks_backend": "auto",   # auto | native | docker
     "geos_backend": "auto",       # auto | native | docker (image name below)
     "geos_docker_image": "",
+    # GEOS image used when a case selects the Marmot or MFront constitutive
+    # backend (blank = auto-detect a local dfn-geos-mat:* image).  Plain
+    # "Built-in GEOS" cases ignore it and use geos_docker_image as before.
+    "geos_mat_docker_image": "",
     # external constitutive material libraries (Task-2 extension; see
     # report/constitutive_libraries_report.md and docs/MATERIAL_LIBRARIES.md)
     #   backend: auto | native | docker (the dfn-materials image; Windows
@@ -55,6 +64,23 @@ DEFAULTS = {
     "marmot_dir": "",             # Marmot install prefix (blank = autodetect)
     "panel_port": 8765,
 }
+
+
+def _docker_geos_tags() -> list[str]:
+    """``Repository:Tag`` of every local docker image, or ``[]`` without docker.
+
+    Shared by the GEOS image probes so the (slow) ``docker image ls`` runs at
+    most once per cache window per image kind.
+    """
+    if not shutil.which("docker"):
+        return []
+    try:
+        proc = subprocess.run(
+            ["docker", "image", "ls", "--format", "{{.Repository}}:{{.Tag}}"],
+            capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
 
 
 class Config:
@@ -158,29 +184,49 @@ class Config:
         hit = _geos_image_cache.get("geos")
         if hit and now - hit[0] < _GEOS_IMAGE_TTL:
             return hit[1]
+        tags = _docker_geos_tags()
         image = ""
-        if shutil.which("docker"):
-            try:
-                proc = subprocess.run(
-                    ["docker", "image", "ls", "--format",
-                     "{{.Repository}}:{{.Tag}}"],
-                    capture_output=True, text=True, timeout=5)
-                tags = [ln.strip() for ln in proc.stdout.splitlines()
-                        if ln.strip()]
-                for want in GEOS_IMAGE_PREFERENCE:
-                    if want in tags:
-                        image = want
-                        break
-                else:
-                    # any other dfn-geos / dfn-geos-mat tag (a locally
-                    # re-tagged build)
-                    image = next((t for t in tags
-                                  if t.startswith("dfn-geos:")
-                                  or t.startswith("dfn-geos-mat:")), "")
-            except (OSError, subprocess.SubprocessError):
-                image = ""
+        for want in GEOS_IMAGE_PREFERENCE:
+            if want in tags:
+                image = want
+                break
+        else:
+            # any other dfn-geos / dfn-geos-mat tag (a locally re-tagged build)
+            image = next((t for t in tags
+                          if t.startswith("dfn-geos:")
+                          or t.startswith("dfn-geos-mat:")), "")
         _geos_image_cache["geos"] = (now, image)
         return image
+
+    def detect_geos_mat_image(self) -> str:
+        """Name of a locally available Marmot/MFront-enabled GEOS image.
+
+        Unlike :meth:`detect_geos_image`, only ``dfn-geos-mat:*`` tags match:
+        the external models must be compiled into the solver.
+        """
+        now = time.monotonic()
+        hit = _geos_image_cache.get("geos_mat")
+        if hit and now - hit[0] < _GEOS_IMAGE_TTL:
+            return hit[1]
+        tags = _docker_geos_tags()
+        image = ""
+        for want in GEOS_MAT_IMAGE_PREFERENCE:
+            if want in tags:
+                image = want
+                break
+        else:
+            image = next((t for t in tags if t.startswith("dfn-geos-mat:")), "")
+        _geos_image_cache["geos_mat"] = (now, image)
+        return image
+
+    def geos_mat_image(self) -> str:
+        """Image that runs Marmot/MFront cases: configured, else detected."""
+        return ((self["geos_mat_docker_image"] or "").strip()
+                or self.detect_geos_mat_image())
+
+    def geos_mat_ready(self) -> bool:
+        """True when a Marmot/MFront case has a solver that can run it."""
+        return bool(self.geos_mat_image())
 
     def geos_ready(self) -> bool:
         """True when the Run-GEOS stage has a solver it can actually start."""

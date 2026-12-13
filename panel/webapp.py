@@ -753,6 +753,7 @@ class Handler(BaseHTTPRequestHandler):
             for key in ("dfnworks_path", "lagrit_exe", "geos_exe",
                         "python_exe", "dfnworks_backend", "dfnworks_docker_image",
                         "geos_backend", "geos_docker_image",
+                        "geos_mat_docker_image",
                         "materials_backend", "materials_docker_image",
                         "mfront_exe", "mgis_python", "marmot_dir"):
                 panel.config[key] = form.get(key, "").strip()
@@ -1398,6 +1399,10 @@ class Handler(BaseHTTPRequestHandler):
             ("geos_docker_image",
              "GEOS docker image (blank = auto-detect dfn-geos:1.1)",
              c["geos_docker_image"]),
+            ("geos_mat_docker_image",
+             "GEOS image for Marmot/MFront cases (blank = auto-detect "
+             "dfn-geos-mat:1.0)",
+             c["geos_mat_docker_image"]),
             ("materials_backend",
              "Material libraries backend (auto|native|docker)",
              c["materials_backend"]),
@@ -1434,6 +1439,17 @@ class Handler(BaseHTTPRequestHandler):
             if detected:
                 solver += (f" A GEOS image (<code>{R.esc(detected)}</code>) "
                            "exists; set 'GEOS backend' to docker to use it.")
+        mat_image = c.geos_mat_image()
+        if mat_image:
+            mat_solver = (f"✅ docker image <code>{R.esc(mat_image)}</code> "
+                          "(used for Marmot/MFront cases)")
+        else:
+            mat_solver = ("<span class=\"warn\">⚠ no <code>dfn-geos-mat</code> "
+                          "image found — cases that select the Marmot or MFront "
+                          "constitutive backend will refuse to run. Build it "
+                          "with <code>setup_materials_windows.ps1 -WithGeosMat"
+                          "</code> (or <code>docker/build_geos_mat_image.sh"
+                          "</code>).</span>")
         body = f"""
         <div class="card narrow"><h2>Settings</h2>
         <form method="post" action="/settings" class="stack">
@@ -1446,6 +1462,7 @@ class Handler(BaseHTTPRequestHandler):
           <button class="btn primary">Save</button>
         </form>
         <p class="muted"><strong>GEOS solver:</strong> {solver}</p>
+        <p class="muted"><strong>Marmot/MFront solver:</strong> {mat_solver}</p>
         <p class="muted"><strong>Material libraries:</strong> {_materials_status_html(c)}</p>
         <p class="muted">Settings are stored in <code>{R.esc(c.path)}</code>.</p></div>
         """
