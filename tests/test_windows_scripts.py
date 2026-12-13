@@ -49,5 +49,33 @@ class WindowsScriptEncodingTests(unittest.TestCase):
         self.assertTrue((ROOT / "README.md").exists())
 
 
+class MaterialsSetupScriptTests(unittest.TestCase):
+    """setup_materials_windows.ps1 must honour -WithMarmot on the docker route.
+
+    Marmot is opt-in in docker/materials.Dockerfile (``ARG WITH_MARMOT=0``), so
+    a build that forgets the flag produces an image the panel reports as
+    "Marmot not found" — even though the user asked for Marmot.
+    """
+
+    PS1 = ROOT / "setup_materials_windows.ps1"
+
+    def test_with_marmot_reaches_the_docker_build(self):
+        text = self.PS1.read_text(encoding="utf-8")
+        self.assertIn("--build-arg", text)
+        self.assertIn("WITH_MARMOT=1", text)
+        self.assertIn("$WithMarmot", text)
+
+    def test_every_docker_build_passes_the_flag(self):
+        # only real invocations (& docker build ...), not the Warn/Info text
+        builds = [ln.strip() for ln in
+                  self.PS1.read_text(encoding="utf-8").splitlines()
+                  if ln.strip().startswith("& docker build")
+                  and "dfn-materials:1.0" in ln]
+        self.assertTrue(builds, "no dfn-materials:1.0 build found")
+        for line in builds:
+            self.assertIn("@marmotArgs", line,
+                          f"build without the Marmot flag: {line}")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

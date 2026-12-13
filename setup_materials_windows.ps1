@@ -65,6 +65,13 @@ function Test-Image($img) {
     Invoke-Silent { docker image inspect $img *> $null }
     return ($LASTEXITCODE -eq 0)
 }
+function Test-ImageMarmot($img) {
+    # Marmot lands in the TFEL prefix in dfn-materials, but under /opt/marmot
+    # in the dfn-geos-mat image - accept either.
+    Invoke-Silent { docker run --rm --entrypoint sh $img -c `
+        "test -d /opt/materials/include/Marmot -o -d /opt/marmot/include/Marmot" *> $null }
+    return ($LASTEXITCODE -eq 0)
+}
 
 # --- locate the workbench -----------------------------------------------------
 $repo = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -76,8 +83,19 @@ if ($WithGeosMat) { $WithMaterials = $true }
 # Docker Desktop with Linux containers: no WSL distro, no C++ toolchain on
 # the host.  The panel detects the image automatically.
 if ($WithMaterials) {
+    # -WithMarmot has to reach the docker build too: Marmot is opt-in in
+    # docker/materials.Dockerfile (ARG WITH_MARMOT=0), so without this the
+    # image builds happily and the panel then reports "Marmot not found".
+    $marmotArgs = @()
+    if ($WithMarmot) { $marmotArgs = @("--build-arg", "WITH_MARMOT=1") }
+
     if (Test-Image "dfn-materials:1.0") {
-        Ok "dfn-materials:1.0 already exists - skipping the build"
+        if ($WithMarmot -and -not (Test-ImageMarmot "dfn-materials:1.0")) {
+            Warn "dfn-materials:1.0 exists but was built without Marmot - rebuild it with:"
+            Warn "    docker build -f docker\materials.Dockerfile -t dfn-materials:1.0 --build-arg WITH_MARMOT=1 ."
+        } else {
+            Ok "dfn-materials:1.0 already exists - skipping the build"
+        }
     } else {
         Info "building the dfn-materials:1.0 image (Docker Desktop)"
         $repoPath = (Resolve-Path $repo).Path
@@ -86,11 +104,11 @@ if ($WithMaterials) {
 
         Push-Location $repoPath
         try {
-            & docker build -f $dockerfile -t dfn-materials:1.0 .
+            & docker build -f $dockerfile -t dfn-materials:1.0 @marmotArgs .
             if ($LASTEXITCODE -ne 0) {
                 Warn "docker build failed - retrying with the legacy builder (BuildKit disabled)"
                 $env:DOCKER_BUILDKIT = "0"
-                & docker build -f $dockerfile -t dfn-materials:1.0 .
+                & docker build -f $dockerfile -t dfn-materials:1.0 @marmotArgs .
             }
             if ($LASTEXITCODE -ne 0) {
                 Warn "if your environment cannot run 'docker build' (restricted/sandboxed Docker),"
