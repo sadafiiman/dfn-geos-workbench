@@ -146,7 +146,7 @@ index 39ddb39771..f510d14c0e 100644
 +  message( STATUS "Marmot external model enabled (prefix: ${MARMOT_PREFIX})" )
 +endif()
 diff --git a/src/coreComponents/constitutive/ConstitutivePassThru.hpp b/src/coreComponents/constitutive/ConstitutivePassThru.hpp
-index d78d7bb1bf..deeb0874a7 100644
+index d78d7bb1bf..730cc8e4e5 100644
 --- a/src/coreComponents/constitutive/ConstitutivePassThru.hpp
 +++ b/src/coreComponents/constitutive/ConstitutivePassThru.hpp
 @@ -42,6 +42,12 @@
@@ -195,6 +195,32 @@ index d78d7bb1bf..deeb0874a7 100644
                                   Damage< ElasticIsotropic >,
                                   DuvautLionsSolid< DruckerPrager >,
 @@ -327,6 +347,12 @@ struct ConstitutivePassThru< PorousSolidBase >
+                                  PorousSolid< DuvautLionsSolid< DruckerPrager >, ConstantPermeability >,
+                                  PorousSolid< DuvautLionsSolid< DruckerPragerExtended >, ConstantPermeability >,
+                                  PorousSolid< DuvautLionsSolid< ModifiedCamClay >, ConstantPermeability >,
++#ifdef GEOS_ENABLE_MFRONT
++                                 PorousSolid< MFrontSolidModel, ConstantPermeability >,
++#endif
++#ifdef GEOS_ENABLE_MARMOT
++                                 PorousSolid< MarmotSolidModel, ConstantPermeability >,
++#endif
+                                  PorousSolid< ElasticIsotropic, ConstantPermeability >,
+                                  PorousSolid< ElasticTransverseIsotropic, ConstantPermeability >,
+                                  PorousSolid< ElasticIsotropicPressureDependent, ConstantPermeability >,
+@@ -472,6 +498,12 @@ struct ConstitutivePassThru< CoupledSolidBase >
+                                  PorousSolid< DuvautLionsSolid< DruckerPrager >, ConstantPermeability >,
+                                  PorousSolid< DuvautLionsSolid< DruckerPragerExtended >, ConstantPermeability >,
+                                  PorousSolid< DuvautLionsSolid< ModifiedCamClay >, ConstantPermeability >,
++#ifdef GEOS_ENABLE_MFRONT
++                                 PorousSolid< MFrontSolidModel, ConstantPermeability >,
++#endif
++#ifdef GEOS_ENABLE_MARMOT
++                                 PorousSolid< MarmotSolidModel, ConstantPermeability >,
++#endif
+                                  PorousSolid< ElasticIsotropic, ConstantPermeability >,
+                                  PorousSolid< ElasticTransverseIsotropic, ConstantPermeability >,
+                                  PorousSolid< ElasticIsotropicPressureDependent, ConstantPermeability >,
+@@ -513,6 +545,12 @@ struct ConstitutivePassThru< CoupledSolidBase >
                                   PorousSolid< DuvautLionsSolid< DruckerPrager >, ConstantPermeability >,
                                   PorousSolid< DuvautLionsSolid< DruckerPragerExtended >, ConstantPermeability >,
                                   PorousSolid< DuvautLionsSolid< ModifiedCamClay >, ConstantPermeability >,
