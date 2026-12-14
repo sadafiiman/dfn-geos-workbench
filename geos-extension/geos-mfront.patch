@@ -2085,10 +2085,10 @@ index 8370b8790f..ba4147635f 100644
  {
  
 diff --git a/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt b/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt
-index 36e8a23c9c..a9d364dbcc 100644
+index 36e8a23c9c..4b41bc1a1e 100644
 --- a/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt
 +++ b/src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt
-@@ -93,6 +93,58 @@ geos_decorate_link_dependencies( LIST decoratedDependencies DEPENDENCIES ${depen
+@@ -93,6 +93,79 @@ geos_decorate_link_dependencies( LIST decoratedDependencies DEPENDENCIES ${depen
  
  
  file( READ "${CMAKE_CURRENT_LIST_DIR}/kernelSpecs.json" kernelSpecs )
@@ -2098,8 +2098,8 @@ index 36e8a23c9c..a9d364dbcc 100644
 +# PorousSolid<MODEL, ConstantPermeability> wraps an external model exactly like
 +# PorousSolid<ElasticIsotropic, ConstantPermeability> (see PorousSolid.cpp), so
 +# the poromechanics kernels can be instantiated for it.  The types only exist
-+# when the build enables the matching option, so they are injected into the two
-+# isothermal combinatorial lists here instead of being listed in the JSON.
++# when the build enables the matching option, so they are injected into the
++# combinatorial lists here instead of being listed in the JSON.
 +set( _poro_types "" )
 +if( ENABLE_MFRONT )
 +  list( APPEND _poro_types "PorousSolid<MFrontSolidModel, ConstantPermeability>" )
@@ -2136,18 +2136,39 @@ index 36e8a23c9c..a9d364dbcc 100644
 +          "\"PorousSolid<ElasticIsotropic, CarmanKozenyPermeability>\",${_poro_extra_end}\n      ]"
 +          kernelSpecs "${kernelSpecs}" )
 +
++  # ThermoPoromechanicsKernels: SinglePhasePoromechanicsEmbeddedFractures
++  # dispatches the *thermal* kernel factories over the isothermal EFEM list, so
++  # the thermal kernels have to exist for the same types -- without this the
++  # build fails with undefined references to
++  # ThermalSinglePhasePoromechanics<..., PorousSolid<MFrontSolidModel, ...>>.
++  # The anchor spans the (unique) thermal EFEM policy line into the start of the
++  # CONSTITUTIVE_TYPE array.
++  set( _thermal_anchor
++       "      [ \"ThermalSinglePhasePoromechanicsEFEMPolicy\", \"geos::parallelDevicePolicy< GEOS_BLOCK_SIZE >\" ]\n    ],\n    \"combinations\": {\n      \"SUBREGION_TYPE\": [\n        \"CellElementSubRegion\"\n      ],\n      \"CONSTITUTIVE_TYPE\": [" )
++  string( FIND "${kernelSpecs}" "${_thermal_anchor}" _thermal_pos )
++  if( _thermal_pos EQUAL -1 )
++    message( FATAL_ERROR "kernelSpecs.json: thermal poromechanics anchor not found" )
++  endif()
++  string( REPLACE "${_thermal_anchor}"
++          "${_thermal_anchor}${_poro_extra_mid}"
++          kernelSpecs "${kernelSpecs}" )
++
 +  # Fail at configure time (not as a crash in generateKernels) if the text
 +  # surgery ever breaks.
 +  string( JSON _poro_check ERROR_VARIABLE _poro_json_error GET "${kernelSpecs}" "PoromechanicsKernels" )
 +  if( _poro_json_error )
 +    message( FATAL_ERROR "kernelSpecs.json is invalid after the external-model injection: ${_poro_json_error}" )
 +  endif()
++  string( JSON _thermal_check ERROR_VARIABLE _thermal_json_error GET "${kernelSpecs}" "ThermoPoromechanicsKernels" )
++  if( _thermal_json_error )
++    message( FATAL_ERROR "kernelSpecs.json is invalid after the thermal injection: ${_thermal_json_error}" )
++  endif()
 +endif()
 +
  set( kernelTemplateFileList "" )
  
    list( APPEND kernelTemplateFileList 
-@@ -129,3 +181,50 @@ install( TARGETS multiPhysicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}
+@@ -129,3 +202,50 @@ install( TARGETS multiPhysicsSolvers LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}
  if( externalComponentDeps )
    target_include_directories( multiPhysicsSolvers PUBLIC ${CMAKE_SOURCE_DIR}/externalComponents )
  endif()
