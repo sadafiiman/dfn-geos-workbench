@@ -40,5 +40,8 @@ tools/*.exe
 Thumbs.db
 *.swp
 
+# --- scratch directories written by the Windows setup script ---
+.tmp/
+
 # --- amd64 toolchain/GEOS build trees (container builds, verification) ---
 external-amd64/

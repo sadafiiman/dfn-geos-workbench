@@ -147,8 +147,13 @@ if ($WithGeosMat) {
 
     # --- Stage-2 acceptance suite (T1/T2/T2b/T6) inside the new image ---------
     Info "running the Stage-2 acceptance suite (T1/T2/T2b/T6) inside dfn-geos-mat:1.0"
-    $work = Join-Path $env:TEMP "dfn-geos-mat-verify"
-    if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+    # A fresh directory per run, under the repo.  Deliberately NOT derived from
+    # $env:TEMP: on some machines that variable carries an 8.3 short name
+    # (C:\Users\BEHNAM~1\...) and `Remove-Item -Recurse -Force` then aborts with
+    # "An object at the specified path C:\Users\BEHNAM~1 does not exist" before
+    # the suite even starts.  A unique name means nothing has to be removed.
+    $work = Join-Path $repo (".tmp\geos-mat-verify-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    [System.IO.Directory]::CreateDirectory($work) | Out-Null
     Copy-Item -Recurse (Join-Path $repo "geos-tests\stage2") $work
     New-Item -ItemType Directory -Force (Join-Path $work "hb") | Out-Null
     # the Hoek-Brown source: freshly built images carry it (the builder
@@ -183,6 +188,8 @@ if ($WithGeosMat) {
         Fail "the Stage-2 acceptance suite failed inside the image (see the output above)"
     }
     Ok "all Stage-2 acceptance checks passed (T1 adapter, T2/T2b Hoek-Brown, T6 Marmot)"
+    # tidy up on success; on failure the directory is kept for inspection
+    try { [System.IO.Directory]::Delete($work, $true) } catch { }
 
     # --- point the panel at the extension-enabled solver ------------------------
     $configPath = Join-Path $repo "config.json"
