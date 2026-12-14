@@ -20,12 +20,13 @@ and `ENABLE_MARMOT=OFF` (the defaults) the build is untouched.
 | `src/coreComponents/constitutive/solid/MarmotSolidModel.{hpp,cpp}` | new — Marmot adapter (small-strain family) |
 | `src/coreComponents/constitutive/solid/PorousSolid.cpp` | registers `PorousMFront` / `PorousMarmot` (`PorousSolid<MODEL, ConstantPermeability>`) |
 | `src/cmake/GeosOptions.cmake` | `ENABLE_MFRONT`/`MFRONT_PREFIX`, `ENABLE_MARMOT`/`MARMOT_PREFIX` |
-| `src/coreComponents/constitutive/CMakeLists.txt` | registers the files; `ENABLE_MFRONT`/`ENABLE_MARMOT` blocks (C++20 for the adapters, links MGIS/TFEL/Marmot) |
-| `src/coreComponents/constitutive/ConstitutivePassThru.hpp` | adds both models to the `SolidBase` and `TriaxialDriver` dispatch lists |
+| `src/coreComponents/constitutive/CMakeLists.txt` | registers the files; `ENABLE_MFRONT`/`ENABLE_MARMOT` blocks (links MGIS/TFEL/Marmot) and the `GEOS_ENABLE_*` macro + include paths as **PUBLIC** on the `constitutive` target |
+| `src/coreComponents/constitutive/ConstitutivePassThru.hpp` | adds both models to the `SolidBase`, `TriaxialDriver`, `PorousSolidBase` and `CoupledSolidBase` dispatch lists |
 | `src/coreComponents/constitutiveDrivers/CMakeLists.txt` | `TriaxialDriver.cpp` compiled as C++20 with the macros |
-| `src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt` | injects the models into the solid-mechanics kernel dispatch list |
+| `src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt` | injects the models into the solid-mechanics kernel dispatch list **and** the porous external types into the three porous lists (fixed-stress thermo-poromechanics, thermo-poroelastic, ALM contact) |
+| `src/coreComponents/physicsSolvers/solidMechanics/contact/*.cpp` | the contact solvers read `bulkModulus`/`shearModulus` through a generic `SolidBase` material view instead of a hard-coded `ElasticIsotropic` one |
 | `src/coreComponents/physicsSolvers/KernelDispatchTypeList.hpp.template` | includes the adapters so the generated list can name them |
-| `src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt` | injects `PorousSolid<MODEL, ConstantPermeability>` into the poromechanics kernel lists (with configure-time anchors + validation) |
+| `src/coreComponents/physicsSolvers/multiphysics/CMakeLists.txt` | injects `PorousSolid<MODEL, ConstantPermeability>` into the poromechanics kernel lists (isothermal + thermal, with configure-time anchors + validation) |
 | `src/coreComponents/physicsSolvers/multiphysics/poromechanicsKernels/PoromechanicsKernels.cpp.template` | compiles the external models' poromechanics kernels |
 | `src/coreComponents/physicsSolvers/multiphysics/poromechanicsKernels/PoromechanicsEFEMKernels.cpp.template` | same for the embedded-fracture (EFEM) kernels |
 
@@ -173,6 +174,55 @@ end-to-end checks are `samples/external-models/kirsch/` (solid) and a
 `poromechanicsFractures` deck (fracture flow).  Note the **image must be rebuilt
 from this patch** — the earlier `dfn-geos-mat:1.0` predates the poromechanics
 support and rejects `PorousMarmot` at input validation.
+
+Three lists need the types, not two: `PoromechanicsKernels` and
+`PoromechanicsEFEMKernels` (isothermal) **and** `ThermoPoromechanicsKernels` —
+`SinglePhasePoromechanicsEmbeddedFractures::assemblyLaunch` dispatches the
+*thermal* kernel factories over the isothermal EFEM type list, so a missing
+thermal entry is an `undefined reference to ThermalSinglePhasePoromechanics<
+…, PorousSolid<MarmotSolidModel, …>>` at link time (found by building the patch
+on aarch64; see the commit "instantiate the thermal poromechanics kernels").
+
+The dynamic-dispatch lists are a second trap: a poromechanics deck reaches the
+flow solver, which dispatches the *porous* model through
+`ConstitutivePassThru< CoupledSolidBase >` — a hand-written list separate from
+`ConstitutivePassThru< PorousSolidBase >`.  Both (and every `execute` overload
+of the former) must name the external porous types, or the run dies at
+initialisation with *"The constitutive model was not dispatched"*.
+
+A third trap, and the one that is easy to miss: those lists are **header-based**,
+so `GEOS_ENABLE_MFRONT`/`GEOS_ENABLE_MARMOT` must be defined for *every*
+translation unit that includes `ConstitutivePassThru.hpp` — not just the adapter
+files.  With the macro defined per source file only, `FlowSolverBase.cpp` (and
+every other solver TU) compiled a *shorter* list, so a `PorousMarmot` model
+still failed to dispatch at runtime even though the header named it.  The macro
+and the third-party include paths are therefore `PUBLIC` on the `constitutive`
+target; the includes are `SYSTEM`, so `-Werror` stays quiet.  (Cost: a full
+rebuild when either option is enabled — that is the price of a consistent
+dispatch list.)
+
+A fourth: the **solid-mechanics** `kernelSpecs.json` has its own porous lists —
+`SolidMechanicsALMContactPorousKernels` (the fracture-contact solver),
+`SolidMechanicsFixedStressThermoPoromechanicsKernels` and
+`SolidMechanicsFixedStressThermoPoroElasticKernels`.  `SinglePhasePoromechanics`
+with conforming fractures dispatches the porous solid through the ALM list, so
+without those entries `SolidMechanicsAugmentedLagrangianContact` dereferences a
+null kernel wrapper and the run **segfaults** (no error message) instead of
+failing cleanly.  All three get the porous external types now.
+
+A fifth, and the one that produced a bare **segfault** with no message at all
+(the hardest to diagnose): the fracture-contact solvers assume the elastic
+moduli live on an `ElasticIsotropic` model.
+`SolidMechanicsAugmentedLagrangianContact::computeTolerances` (and
+`SolidMechanicsLagrangeContact`) build a material view accessor
+`< ElasticIsotropic, … >( "bulkModulus" )`, which is **empty** for a deck whose
+solid is a `Marmot`/`MFront` model — and `SolidMechanicsAugmentedLagrangianContact::computeTolerances`
+then dereferences the null view.  Two changes fix it: the adapters now register
+`bulkModulus`/`shearModulus` per element under the same field names as
+`ElasticIsotropic`, and the six accessors ask for `SolidBase` (any solid model
+that publishes the fields) instead of `ElasticIsotropic`.  Diagnosed with
+`OMP_NUM_THREADS=1` (which prints a symbolised stack trace) plus an `LD_PRELOAD`
+crash shim.
 
 **Full-FEM regression (this patch).**  Before the `ElasticStrain` fallback,
 every full-FEM run with a model that declares no `ElasticStrain` state variable
