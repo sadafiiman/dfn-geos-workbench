@@ -24,7 +24,7 @@ index 2804dce0c0..012727dea1 100644
  option( ENABLE_TRILINOS "Enables TRILINOS" ON )
  option( ENABLE_HYPRE "Enables HYPRE" ON )
 diff --git a/src/coreComponents/constitutive/CMakeLists.txt b/src/coreComponents/constitutive/CMakeLists.txt
-index 39ddb39771..f510d14c0e 100644
+index 39ddb39771..2910bd5a6d 100644
 --- a/src/coreComponents/constitutive/CMakeLists.txt
 +++ b/src/coreComponents/constitutive/CMakeLists.txt
 @@ -381,6 +381,16 @@ endif()
@@ -44,7 +44,7 @@ index 39ddb39771..f510d14c0e 100644
  blt_add_library( NAME       constitutive
                   SOURCES    ${constitutive_sources}
                   HEADERS    ${constitutive_headers}
-@@ -393,9 +403,100 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
+@@ -393,9 +403,110 @@ target_include_directories( constitutive PUBLIC ${CMAKE_SOURCE_DIR}/coreComponen
  
  install( TARGETS constitutive LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
  
@@ -99,6 +99,16 @@ index 39ddb39771..f510d14c0e 100644
 +  foreach( _dir ${_porous_external_includes} )
 +    list( APPEND _porous_external_options "-isystem" "${_dir}" )
 +  endforeach()
++  # The macro and the includes must reach *every* translation unit that
++  # includes ConstitutivePassThru.hpp: the dispatch lists are header-based, so
++  # a TU compiled without the macro would offer a shorter list and a
++  # PorousSolid<MarmotSolidModel, ...> model would fail to dispatch at runtime
++  # ("The constitutive model was not dispatched", e.g. in
++  # FlowSolverBase::updatePorosityAndPermeability).  PUBLIC so the dependents
++  # inherit both; the third-party headers are SYSTEM includes, so their
++  # warnings stay suppressed under -Werror.
++  target_compile_definitions( constitutive PUBLIC ${_porous_external_defs} )
++  target_include_directories( constitutive SYSTEM PUBLIC ${_porous_external_includes} )
 +  # PorousSolid.cpp instantiates PorousSolid<MFrontSolidModel/MarmotSolidModel,
 +  # ConstantPermeability>, so it needs *both* model headers when both options
 +  # are on (the per-model blocks above cannot know about each other).
