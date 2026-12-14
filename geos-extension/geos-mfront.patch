@@ -2292,10 +2292,10 @@ index f21f470601..5d087fd31b 100644
  using MultiphasePoromechanicsPolicy = @MultiphasePoromechanicsPolicy@;
  
 diff --git a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-index c6f9a5b003..4aa0e2d39d 100644
+index c6f9a5b003..c537045f98 100644
 --- a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
 +++ b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-@@ -79,7 +79,54 @@ set( dependencyList ${parallelDeps} physicsSolversBase )
+@@ -79,7 +79,88 @@ set( dependencyList ${parallelDeps} physicsSolversBase )
  geos_decorate_link_dependencies( LIST decoratedDependencies DEPENDENCIES ${dependencyList} )
  
  
@@ -2345,12 +2345,46 @@ index c6f9a5b003..4aa0e2d39d 100644
 +          "\"CellElementSubRegion#ElasticIsotropic#H1_Prism11_VEM_Gauss1\" ]"
 +          "\"CellElementSubRegion#ElasticIsotropic#H1_Prism11_VEM_Gauss1\"${_extra_explicit} ]"
 +          kernelSpecs "${kernelSpecs}" )
++
++  # The *porous* lists (fixed-stress thermo-poromechanics, thermo-poroelastic
++  # and the ALM contact solver) dispatch the porous solid itself, so the porous
++  # external types have to be listed there as well -- without them
++  # SolidMechanicsAugmentedLagrangianContact dereferences a null kernel wrapper
++  # and the run segfaults.  The anchor entry appears exactly once in each of
++  # the three lists, so a single REPLACE covers them all.
++  set( _poro_types "" )
++  if( ENABLE_MFRONT )
++    list( APPEND _poro_types "PorousSolid<MFrontSolidModel, ConstantPermeability>" )
++  endif()
++  if( ENABLE_MARMOT )
++    list( APPEND _poro_types "PorousSolid<MarmotSolidModel, ConstantPermeability>" )
++  endif()
++  if( _poro_types )
++    list( JOIN _poro_types "\",\n        \"" _poro_types_joined )
++    set( _porous_anchor "\"PorousSolid<ElasticIsotropic, ConstantPermeability>\"," )
++    string( FIND "${kernelSpecs}" "${_porous_anchor}" _porous_pos )
++    if( _porous_pos EQUAL -1 )
++      message( FATAL_ERROR "solidMechanics/kernelSpecs.json: porous constitutive anchor not found" )
++    endif()
++    string( REPLACE "${_porous_anchor}"
++            "${_porous_anchor}\n        \"${_poro_types_joined}\","
++            kernelSpecs "${kernelSpecs}" )
++    foreach( _porous_key SolidMechanicsFixedStressThermoPoromechanicsKernels
++                          SolidMechanicsFixedStressThermoPoroElasticKernels
++                          SolidMechanicsALMContactPorousKernels )
++      string( JSON _porous_check ERROR_VARIABLE _porous_json_error
++              GET "${kernelSpecs}" "${_porous_key}" )
++      if( _porous_json_error )
++        message( FATAL_ERROR "solidMechanics/kernelSpecs.json is invalid for ${_porous_key} after the porous injection: ${_porous_json_error}" )
++      endif()
++    endforeach()
++  endif()
 +endif()
 +
  set( kernelTemplateFileList "" )
  
    list( APPEND kernelTemplateFileList
-@@ -100,6 +147,21 @@ list(APPEND solidMechanicsSolvers_headers ${headerFiles})
+@@ -100,6 +181,21 @@ list(APPEND solidMechanicsSolvers_headers ${headerFiles})
  list(APPEND solidMechanicsSolvers_sources ${sourceFiles})
  endforeach()
  
