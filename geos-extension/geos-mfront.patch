@@ -245,10 +245,10 @@ index d78d7bb1bf..730cc8e4e5 100644
                                   PorousSolid< ElasticIsotropicPressureDependent, ConstantPermeability >,
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
 new file mode 100644
-index 0000000000..fb642ccfa5
+index 0000000000..a4d5f02824
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
-@@ -0,0 +1,679 @@
+@@ -0,0 +1,695 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -709,6 +709,13 @@ index 0000000000..fb642ccfa5
 +    setDescription( "Internal state variables of the MFront behaviour (MGIS order)" );
 +  registerWrapper( "mfrontInternalStateOld", &m_stateOld ).
 +    setDescription( "Converged internal state of the MFront behaviour" );
++
++  // Expose the elastic moduli per element under the same field names as
++  // ElasticIsotropic: the contact solvers build a material view accessor for
++  // `bulkModulus`/`shearModulus` and would otherwise get a null view and
++  // segfault (see SolidMechanicsAugmentedLagrangianContact::computeTolerances).
++  registerField< fields::solid::bulkModulus >( &m_bulkModulusField );
++  registerField< fields::solid::shearModulus >( &m_shearModulusField );
 +}
 +
 +
@@ -885,6 +892,15 @@ index 0000000000..fb642ccfa5
 +    m_bulkModulus  = ( stiffness[0][0] + stiffness[0][1] + stiffness[0][2] ) / 3.0;
 +    m_shearModulus = 0.5 * ( stiffness[0][0] - stiffness[0][1] );
 +  }
++
++  // same values, published as the per-element fields the contact solvers read
++  m_bulkModulusField.resize( numPts );
++  m_shearModulusField.resize( numPts );
++  for( localIndex k = 0; k < numPts; ++k )
++  {
++    m_bulkModulusField[k]  = m_bulkModulus;
++    m_shearModulusField[k] = m_shearModulus;
++  }
 +}
 +
 +
@@ -931,10 +947,10 @@ index 0000000000..fb642ccfa5
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp b/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp
 new file mode 100644
-index 0000000000..f3f7f05f1c
+index 0000000000..ea2f09a41b
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.hpp
-@@ -0,0 +1,353 @@
+@@ -0,0 +1,359 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1265,6 +1281,12 @@ index 0000000000..f3f7f05f1c
 +  real64 m_bulkModulus = 0;
 +  /// Elastic shear modulus of the behaviour (for the solid-mechanics kernels).
 +  real64 m_shearModulus = 0;
++  /// Per-element elastic moduli exposed under the ElasticIsotropic field names
++  /// (`bulkModulus` / `shearModulus`): the contact solvers read them through a
++  /// material view accessor, which is empty for a model that does not register
++  /// them (see SolidMechanicsAugmentedLagrangianContact::computeTolerances).
++  array1d< real64 > m_bulkModulusField;
++  array1d< real64 > m_shearModulusField;
 +
 +  /// The behaviour loaded from the library.
 +  mgis::behaviour::Behaviour m_behaviour;
@@ -1291,10 +1313,10 @@ index 0000000000..f3f7f05f1c
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
 new file mode 100644
-index 0000000000..ac6dcd9133
+index 0000000000..997bc8248f
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
-@@ -0,0 +1,459 @@
+@@ -0,0 +1,475 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1591,6 +1613,13 @@ index 0000000000..ac6dcd9133
 +    setDescription( "Internal state variables of the Marmot material" );
 +  registerWrapper( "marmotInternalStateOld", &m_stateOld ).
 +    setDescription( "Converged internal state of the Marmot material" );
++
++  // Expose the elastic moduli per element under the same field names as
++  // ElasticIsotropic: the contact solvers build a material view accessor for
++  // `bulkModulus`/`shearModulus` and would otherwise get a null view and
++  // segfault (see SolidMechanicsAugmentedLagrangianContact::computeTolerances).
++  registerField< fields::solid::bulkModulus >( &m_bulkModulusField );
++  registerField< fields::solid::shearModulus >( &m_shearModulusField );
 +}
 +
 +
@@ -1715,6 +1744,15 @@ index 0000000000..ac6dcd9133
 +    m_bulkModulus  = ( stiffness[0][0] + stiffness[0][1] + stiffness[0][2] ) / 3.0;
 +    m_shearModulus = 0.5 * ( stiffness[0][0] - stiffness[0][1] );
 +  }
++
++  // same values, published as the per-element fields the contact solvers read
++  m_bulkModulusField.resize( numPts );
++  m_shearModulusField.resize( numPts );
++  for( localIndex k = 0; k < numPts; ++k )
++  {
++    m_bulkModulusField[k]  = m_bulkModulus;
++    m_shearModulusField[k] = m_shearModulus;
++  }
 +}
 +
 +
@@ -1757,10 +1795,10 @@ index 0000000000..ac6dcd9133
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp
 new file mode 100644
-index 0000000000..4d6302524e
+index 0000000000..6877182d01
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.hpp
-@@ -0,0 +1,248 @@
+@@ -0,0 +1,254 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -2000,6 +2038,12 @@ index 0000000000..4d6302524e
 +  real64 m_bulkModulus = 0;
 +  /// Elastic shear modulus of the material (for the solid-mechanics kernels).
 +  real64 m_shearModulus = 0;
++  /// Per-element elastic moduli exposed under the ElasticIsotropic field names
++  /// (`bulkModulus` / `shearModulus`): the contact solvers read them through a
++  /// material view accessor, which is empty for a model that does not register
++  /// them (see SolidMechanicsAugmentedLagrangianContact::computeTolerances).
++  array1d< real64 > m_bulkModulusField;
++  array1d< real64 > m_shearModulusField;
 +  /// Internal state, previous / current.
 +  array3d< real64 > m_stateOld;
 +  array3d< real64 > m_stateNew;
@@ -2406,3 +2450,50 @@ index c6f9a5b003..c537045f98 100644
  
  blt_add_library( NAME       solidMechanicsSolvers
                   SOURCES    ${solidMechanicsSolvers_sources}
+diff --git a/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsAugmentedLagrangianContact.cpp b/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsAugmentedLagrangianContact.cpp
+index f5ec003c05..f763d2ced7 100644
+--- a/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsAugmentedLagrangianContact.cpp
++++ b/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsAugmentedLagrangianContact.cpp
+@@ -1950,10 +1950,10 @@ void SolidMechanicsAugmentedLagrangianContact::computeTolerances( DomainPartitio
+ 
+     // Bulk modulus accessor
+     ElementRegionManager::ElementViewAccessor< arrayView1d< real64 const > > const bulkModulus =
+-      elemManager.constructMaterialViewAccessor< ElasticIsotropic, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::bulkModulus::key() );
++      elemManager.constructMaterialViewAccessor< SolidBase, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::bulkModulus::key() );
+     // Shear modulus accessor
+     ElementRegionManager::ElementViewAccessor< arrayView1d< real64 const > > const shearModulus =
+-      elemManager.constructMaterialViewAccessor< ElasticIsotropic, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::shearModulus::key() );
++      elemManager.constructMaterialViewAccessor< SolidBase, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::shearModulus::key() );
+ 
+     using NodeMapViewType = arrayView2d< localIndex const, cells::NODE_MAP_USD >;
+     ElementRegionManager::ElementViewAccessor< NodeMapViewType > const elemToNode =
+diff --git a/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsLagrangeContact.cpp b/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsLagrangeContact.cpp
+index 984e783fa4..5fcda359e4 100644
+--- a/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsLagrangeContact.cpp
++++ b/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsLagrangeContact.cpp
+@@ -313,10 +313,10 @@ void SolidMechanicsLagrangeContact::computeTolerances( DomainPartition & domain
+ 
+     // Bulk modulus accessor
+     ElementRegionManager::ElementViewAccessor< arrayView1d< real64 const > > const bulkModulus =
+-      elemManager.constructMaterialViewAccessor< ElasticIsotropic, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::bulkModulus::key() );
++      elemManager.constructMaterialViewAccessor< SolidBase, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::bulkModulus::key() );
+     // Shear modulus accessor
+     ElementRegionManager::ElementViewAccessor< arrayView1d< real64 const > > const shearModulus =
+-      elemManager.constructMaterialViewAccessor< ElasticIsotropic, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::shearModulus::key() );
++      elemManager.constructMaterialViewAccessor< SolidBase, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::shearModulus::key() );
+ 
+     using NodeMapViewType = arrayView2d< localIndex const, cells::NODE_MAP_USD >;
+     ElementRegionManager::ElementViewAccessor< NodeMapViewType > const elemToNode =
+@@ -1768,10 +1768,10 @@ void SolidMechanicsLagrangeContact::assembleStabilization( MeshLevel const & mes
+ 
+   // Bulk modulus accessor
+   ElementRegionManager::ElementViewAccessor< arrayView1d< real64 const > > const bulkModulus =
+-    elemManager.constructMaterialViewAccessor< ElasticIsotropic, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::bulkModulus::key() );
++    elemManager.constructMaterialViewAccessor< SolidBase, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::bulkModulus::key() );
+   // Shear modulus accessor
+   ElementRegionManager::ElementViewAccessor< arrayView1d< real64 const > > const shearModulus =
+-    elemManager.constructMaterialViewAccessor< ElasticIsotropic, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::shearModulus::key() );
++    elemManager.constructMaterialViewAccessor< SolidBase, array1d< real64 >, arrayView1d< real64 const > >( fields::solid::shearModulus::key() );
+ 
+   using NodeMapViewType = arrayView2d< localIndex const, cells::NODE_MAP_USD >;
+   ElementRegionManager::ElementViewAccessor< NodeMapViewType > const elemToNode =
