@@ -224,6 +224,28 @@ that publishes the fields) instead of `ElasticIsotropic`.  Diagnosed with
 `OMP_NUM_THREADS=1` (which prints a symbolised stack trace) plus an `LD_PRELOAD`
 crash shim.
 
+A sixth, one step further along the same run: with the moduli fixed, the
+fracture-contact solver reached `assembleContact` and failed there with a
+*clean* dispatch error.  Its bubble-element loop hard-codes
+`regionBasedKernelApplication< …, ElasticIsotropic, CellElementSubRegion >`,
+which dispatches through `ConstitutivePassThru< ElasticIsotropic >` — a list
+containing only `ElasticIsotropic`.  Widening it to `SolidBase` is the fix,
+but it exposes a second requirement: that overload iterates
+`BASE_FE_TYPES` at compile time and instantiates the kernel **and its
+base-class constructor** for every (model × element) pair, so the external
+models must be instantiated for every element type the solver dispatches over
+— not just the hexahedron (which is what the "explicit combinations" entries
+did, and why the link failed with `undefined reference to
+ImplicitSmallStrainQuasiStatic< …, MarmotSolidModel, H1_Wedge… >`).  The models
+are therefore injected into `SolidMechanicsKernels.combinations` now.
+
+Note for anyone tempted by the type-list overload instead: it uses
+`types::dispatch` with **no filtering**, so a list that names VEM element types
+fails to compile because the bubble kernel has no `calcGradFaceBubbleN` there.
+The single-type overload iterates `BASE_FE_TYPES`, which excludes VEM unless
+`GEOS_DISPATCH_VEM` is defined.  That is why the original `ElasticIsotropic`
+version built and why the list variant did not.
+
 **Full-FEM regression (this patch).**  Before the `ElasticStrain` fallback,
 every full-FEM run with a model that declares no `ElasticStrain` state variable
 (Marmot `LinearElastic`, and MFront behaviours without it) aborted in
