@@ -253,6 +253,18 @@ every full-FEM run with a model that declares no `ElasticStrain` state variable
 acceptance check is `samples/external-models/kirsch/marmot/` running to
 `Converged` and reproducing the built-in `kirsch/builtin/` stress range.
 
+## Known limitations
+
+* **Material-point (MPM) solver**: `SolidMechanicsMPM.cpp` reads its solid
+  through `getConstitutiveModel< ElasticIsotropic >`, so it does not accept an
+  external model.  Off the FEM/poromechanics path this patch targets.
+* **Marmot materials**: only the small-strain hypoelastic family is wired into
+  the adapter, and only `LinearElastic` is registered in the Marmot factory
+  (`ensureMarmotMaterialsRegistered`); other Marmot materials need a one-line
+  registration each, and the AD family is excluded (Eigen constraint).
+* **Device execution**: both adapters are host code (MGIS/Marmot), so they run
+  in CPU and hybrid simulations, not in device kernels.
+
 ## Upstream
 
 The change is deliberately additive: a new model file, an option, and the
