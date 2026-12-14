@@ -2336,10 +2336,10 @@ index f21f470601..5d087fd31b 100644
  using MultiphasePoromechanicsPolicy = @MultiphasePoromechanicsPolicy@;
  
 diff --git a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-index c6f9a5b003..c537045f98 100644
+index c6f9a5b003..e28aee5cb1 100644
 --- a/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
 +++ b/src/coreComponents/physicsSolvers/solidMechanics/CMakeLists.txt
-@@ -79,7 +79,88 @@ set( dependencyList ${parallelDeps} physicsSolversBase )
+@@ -79,7 +79,109 @@ set( dependencyList ${parallelDeps} physicsSolversBase )
  geos_decorate_link_dependencies( LIST decoratedDependencies DEPENDENCIES ${dependencyList} )
  
  
@@ -2372,23 +2372,44 @@ index c6f9a5b003..c537045f98 100644
 +
  file( READ "${CMAKE_CURRENT_LIST_DIR}/kernelSpecs.json" kernelSpecs )
 +
-+# Make the external solid models dispatchable by the FEM solver kernels through
-+# explicit combinations (the hexahedron is enough for the circular-hole model;
-+# add more FE_TYPE entries here if needed).
++# Make the external solid models dispatchable by the FEM solver kernels.
++#
++# They are added to the *combinations* of SolidMechanicsKernels, so the kernels
++# (and their base-class constructors) are instantiated for every element type
++# the solver dispatches over -- `regionBasedKernelApplication<..., SolidBase,
++# CellElementSubRegion>` iterates BASE_FE_TYPES at compile time and the contact
++# solvers reach the same kernels, so a hexahedron-only instantiation is not
++# enough (it leaves undefined references to the wedge/tet/pyramid constructors).
 +if( ENABLE_MFRONT OR ENABLE_MARMOT )
-+  set( _extra_explicit "" )
++  set( _extra_models "" )
 +  if( ENABLE_MFRONT )
-+    string( APPEND _extra_explicit
-+            ", \"CellElementSubRegion#MFrontSolidModel#H1_Hexahedron_Lagrange1_GaussLegendre2\"" )
++    list( APPEND _extra_models "MFrontSolidModel" )
 +  endif()
 +  if( ENABLE_MARMOT )
-+    string( APPEND _extra_explicit
-+            ", \"CellElementSubRegion#MarmotSolidModel#H1_Hexahedron_Lagrange1_GaussLegendre2\"" )
++    list( APPEND _extra_models "MarmotSolidModel" )
 +  endif()
-+  string( REPLACE
-+          "\"CellElementSubRegion#ElasticIsotropic#H1_Prism11_VEM_Gauss1\" ]"
-+          "\"CellElementSubRegion#ElasticIsotropic#H1_Prism11_VEM_Gauss1\"${_extra_explicit} ]"
++  list( JOIN _extra_models "\",\n        \"" _extra_models_joined )
++  # last entry of SolidMechanicsKernels:combinations:CONSTITUTIVE_TYPE
++  set( _sm_anchor
++       "        \"ElasticOrthotropic\"\n      ],\n      \"FE_TYPE\": [" )
++  string( FIND "${kernelSpecs}" "${_sm_anchor}" _sm_pos )
++  if( _sm_pos EQUAL -1 )
++    message( FATAL_ERROR "solidMechanics/kernelSpecs.json: SolidMechanicsKernels constitutive anchor not found" )
++  endif()
++  string( REPLACE "${_sm_anchor}"
++          "        \"ElasticOrthotropic\",\n        \"${_extra_models_joined}\"\n      ],\n      \"FE_TYPE\": ["
 +          kernelSpecs "${kernelSpecs}" )
++
++  # fail at configure time if the text surgery broke the JSON
++  foreach( _sm_key SolidMechanicsKernels
++                    SolidMechanicsFixedStressThermoPoromechanicsKernels
++                    SolidMechanicsFixedStressThermoPoroElasticKernels
++                    SolidMechanicsALMContactPorousKernels )
++    string( JSON _sm_check ERROR_VARIABLE _sm_json_error GET "${kernelSpecs}" "${_sm_key}" )
++    if( _sm_json_error )
++      message( FATAL_ERROR "solidMechanics/kernelSpecs.json is invalid for ${_sm_key} after the external-model injection: ${_sm_json_error}" )
++    endif()
++  endforeach()
 +
 +  # The *porous* lists (fixed-stress thermo-poromechanics, thermo-poroelastic
 +  # and the ALM contact solver) dispatch the porous solid itself, so the porous
@@ -2428,7 +2449,7 @@ index c6f9a5b003..c537045f98 100644
  set( kernelTemplateFileList "" )
  
    list( APPEND kernelTemplateFileList
-@@ -100,6 +181,21 @@ list(APPEND solidMechanicsSolvers_headers ${headerFiles})
+@@ -100,6 +202,21 @@ list(APPEND solidMechanicsSolvers_headers ${headerFiles})
  list(APPEND solidMechanicsSolvers_sources ${sourceFiles})
  endforeach()
  
@@ -2451,9 +2472,18 @@ index c6f9a5b003..c537045f98 100644
  blt_add_library( NAME       solidMechanicsSolvers
                   SOURCES    ${solidMechanicsSolvers_sources}
 diff --git a/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsAugmentedLagrangianContact.cpp b/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsAugmentedLagrangianContact.cpp
-index f5ec003c05..f763d2ced7 100644
+index f5ec003c05..75e1670573 100644
 --- a/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsAugmentedLagrangianContact.cpp
 +++ b/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsAugmentedLagrangianContact.cpp
+@@ -692,7 +692,7 @@ void SolidMechanicsAugmentedLagrangianContact::assembleContact( real64 const tim
+                                                                              dt,
+                                                                              gravityVectorData );
+ 
+-    real64 maxTraction = finiteElement::regionBasedKernelApplication< parallelDevicePolicy< >, ElasticIsotropic, CellElementSubRegion >( mesh,
++    real64 maxTraction = finiteElement::regionBasedKernelApplication< parallelDevicePolicy< >, SolidBase, CellElementSubRegion >( mesh,
+                                                                                                                                          regionNames,
+                                                                                                                                          getDiscretizationName(),
+                                                                                                                                          SolidMechanicsLagrangianFEM::viewKeyStruct::
 @@ -1950,10 +1950,10 @@ void SolidMechanicsAugmentedLagrangianContact::computeTolerances( DomainPartitio
  
      // Bulk modulus accessor
@@ -2497,3 +2527,16 @@ index 984e783fa4..5fcda359e4 100644
  
    using NodeMapViewType = arrayView2d< localIndex const, cells::NODE_MAP_USD >;
    ElementRegionManager::ElementViewAccessor< NodeMapViewType > const elemToNode =
+diff --git a/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsLagrangeContactBubbleStab.cpp b/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsLagrangeContactBubbleStab.cpp
+index f120d4646b..c75ecae401 100644
+--- a/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsLagrangeContactBubbleStab.cpp
++++ b/src/coreComponents/physicsSolvers/solidMechanics/contact/SolidMechanicsLagrangeContactBubbleStab.cpp
+@@ -427,7 +427,7 @@ void SolidMechanicsLagrangeContactBubbleStab::assembleStabilization( real64 cons
+     real64 maxTraction = finiteElement::
+                            regionBasedKernelApplication
+                          < parallelDevicePolicy< >,
+-                           ElasticIsotropic,
++                           SolidBase,
+                            CellElementSubRegion >( mesh,
+                                                    regionNames,
+                                                    getDiscretizationName(),
