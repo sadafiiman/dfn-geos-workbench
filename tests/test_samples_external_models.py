@@ -147,5 +147,58 @@ class KirschDeckTests(unittest.TestCase):
             self.assertNotIn(pa, text)
 
 
+class OpenWellboreSampleTests(unittest.TestCase):
+    """samples/external-models/open-wellbore/: the wellbore deck, three ways."""
+
+    OW = SAMPLES / "open-wellbore"
+    DECKS = {"builtin": SAMPLES / "open-wellbore" / "builtin" / "OpenWellbore.xml",
+             "marmot": SAMPLES / "open-wellbore" / "marmot" / "OpenWellbore.xml"}
+    MFRONT_SOURCE = SAMPLES / "open-wellbore" / "IsotropicLinearElasticity.mfront"
+
+    def test_both_decks_are_runnable_and_self_contained(self):
+        for variant, deck in self.DECKS.items():
+            with self.subTest(variant=variant):
+                self.assertTrue(is_runnable_deck(deck), deck)
+                self.assertEqual(_missing_input_files(deck, deck.parent), [])
+
+    def test_only_the_constitutive_element_differs(self):
+        import re
+
+        def stripped(p: Path) -> list[str]:
+            text = re.sub(r"<!--.*?-->", "", p.read_text(), flags=re.S)
+            text = re.sub(r"    <(ElasticIsotropic|Marmot)\b.*?/>", "", text,
+                          flags=re.S)
+            # compare the meaningful lines only: removing the element (and its
+            # comment) leaves blank-line differences behind
+            return [ln for ln in (l.strip() for l in text.splitlines()) if ln]
+
+        self.assertEqual(stripped(self.DECKS["builtin"]),
+                         stripped(self.DECKS["marmot"]))
+
+    def test_marmot_moduli_match_the_builtin_K_and_G(self):
+        el = _constitutive(self.DECKS["builtin"], "ElasticIsotropic")
+        bulk = float(el.get("defaultBulkModulus"))
+        shear = float(el.get("defaultShearModulus"))
+        young = 9.0 * bulk * shear / (3.0 * bulk + shear)
+        poisson = (3.0 * bulk - 2.0 * shear) / (2.0 * (3.0 * bulk + shear))
+
+        model = _constitutive(self.DECKS["marmot"], "Marmot")
+        self.assertEqual(model.get("model"), "LinearElastic")
+        props = [float(v) for v in model.get("materialProperties").split(";")]
+        # the sample writes the round numbers 1e10 Pa / 0.2; the deck's K and G
+        # are themselves rounded to 6 digits, so allow that much slack
+        self.assertLess(abs(props[0] / young - 1.0), 1e-5)
+        self.assertLess(abs(props[1] / poisson - 1.0), 1e-5)
+        # density carried over, so a gravity-driven deck keeps behaving
+        self.assertEqual(model.get("defaultDensity"), el.get("defaultDensity"))
+
+    def test_the_mfront_demo_behaviour_declares_the_documented_properties(self):
+        text = self.MFRONT_SOURCE.read_text()
+        self.assertIn("@Behaviour IsotropicLinearElasticity;", text)
+        self.assertIn('young.setGlossaryName("YoungModulus");', text)
+        self.assertIn('nu.setGlossaryName("PoissonRatio");', text)
+        self.assertIn("@Brick StandardElasticity;", text)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

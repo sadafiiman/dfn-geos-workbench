@@ -17,6 +17,11 @@ That is the quickest way to show the whole feature (upload → select the
 constitutive model → rewritten deck → converged run) without the heavy
 `poromechanicsFractures` decks.
 
+For the **same solid-mechanics deck with all three backends** — and an MFront
+behaviour you compile yourself on the Materials page — use `open-wellbore/`:
+GEOS' `OpenWellbore.xml` as built-in / Marmot decks plus a 12-line
+`IsotropicLinearElasticity.mfront`. See `open-wellbore/README.md`.
+
 | File | Constitutive model | Writes |
 |---|---|---|
 | `marmot_linear_elastic.xml` | `<Marmot model="LinearElastic">` (E = 1e10 Pa, ν = 0.2) | `t6_marmot.txt` |

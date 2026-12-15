@@ -1,0 +1,11 @@
+@DSL Implicit;
+@Behaviour IsotropicLinearElasticity;
+@Author dfn-geos-workbench panel demo;
+@Date 2026-12-15;
+
+@MaterialProperty stress young;
+young.setGlossaryName("YoungModulus");
+@MaterialProperty real nu;
+nu.setGlossaryName("PoissonRatio");
+
+@Brick StandardElasticity;
