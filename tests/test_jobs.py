@@ -517,5 +517,104 @@ class ConstitutiveStageTests(unittest.TestCase):
         self.assertNotIn(self.Config.MAT, cmd)
 
 
+class PerRegionStageTests(unittest.TestCase):
+    """The per-region run stage: one deck, several backends."""
+
+    Config = ConstitutiveStageTests.Config
+
+    DECK = """<?xml version="1.0" ?>
+<Problem>
+  <Constitutive>
+    <ElasticIsotropic name="rock1" defaultYoungModulus="1.0e9"
+      defaultPoissonRatio="0.2"/>
+    <ElasticIsotropic name="rock2" defaultYoungModulus="2.0e9"
+      defaultPoissonRatio="0.3"/>
+    <ElasticIsotropic name="rock3" defaultYoungModulus="3.0e9"
+      defaultPoissonRatio="0.25"/>
+  </Constitutive>
+  <ElementRegions>
+    <CellElementRegion name="L1" cellBlocks="{ cb0 }" materialList="{ rock1 }"/>
+    <CellElementRegion name="L2" cellBlocks="{ cb1 }" materialList="{ rock2 }"/>
+    <CellElementRegion name="L3" cellBlocks="{ cb2 }" materialList="{ rock3 }"/>
+  </ElementRegions>
+</Problem>
+"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.case_dir = Path(tmp.name)
+        (self.case_dir / "deck.xml").write_text(self.DECK)
+
+    def test_mixed_backends_run_the_regions_variant(self):
+        case = {"name": "c", "params": {"deck": "deck.xml", "regions": {
+            "rock1": {"backend": "marmot", "model": "LinearElastic"},
+            "rock2": {"backend": "builtin"},
+            "rock3": {"backend": "marmot", "model": "LinearElastic",
+                      "properties": "9.0e9;0.3"},
+        }}}
+        argv, _env, _cwd, _shell = jobs.stage_geos_run(
+            self.Config(), case, self.case_dir)
+        self.assertIn("deck__regions.xml", argv[-1])
+        variant = (self.case_dir / "deck__regions.xml").read_text()
+        self.assertIn('<Marmot name="rock1"', variant)
+        self.assertIn('<ElasticIsotropic name="rock2"', variant)
+        self.assertIn('materialProperties="9.0e9;0.3"', variant)
+        # the per-region review is written for the user
+        report = (self.case_dir / "logs" / "constitutive_review.md").read_text()
+        self.assertIn("L1", report)
+        self.assertIn("marmot", report)
+        self.assertIn("builtin", report)
+
+    def test_per_region_mfront_library_is_staged(self):
+        lib = self.case_dir.parent / "libHoekBrownC2.so"
+        lib.write_bytes(b"\x7fELF")
+        case = {"name": "c", "params": {"deck": "deck.xml", "regions": {
+            "rock1": {"backend": "mfront", "library": str(lib),
+                      "behaviour": "HoekBrownC2",
+                      "properties": "UniaxialCompressiveStrengthF:30.0"},
+        }}}
+        jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        variant = (self.case_dir / "deck__regions.xml").read_text()
+        self.assertIn('behaviour="HoekBrownC2"', variant)
+        self.assertIn('library="./libHoekBrownC2.so"', variant)
+        self.assertTrue((self.case_dir / "libHoekBrownC2.so").is_file())
+
+    def test_per_region_mfront_falls_back_to_the_built_in_behaviour(self):
+        lib = self.case_dir.parent / "builtin-lib" / "libBehaviour.so"
+        lib.parent.mkdir(parents=True, exist_ok=True)
+        lib.write_bytes(b"\x7fELF")
+        with mock.patch("panel.mfront_catalog.ensure_compiled",
+                        return_value={"ok": True, "library": str(lib),
+                                      "behaviour": "IsotropicLinearElasticity",
+                                      "cached": False, "log": "",
+                                      "backend": "docker image"}):
+            case = {"name": "c", "params": {"deck": "deck.xml", "regions": {
+                "rock1": {"backend": "mfront"}}}}    # no library, no behaviour
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        variant = (self.case_dir / "deck__regions.xml").read_text()
+        self.assertIn('behaviour="IsotropicLinearElasticity"', variant)
+        self.assertIn('library="./libIsotropicLinearElasticity.so"', variant)
+
+    def test_per_region_missing_inputs_block_the_run(self):
+        # an added solid with no properties cannot be built
+        case = {"name": "c", "params": {"deck": "deck.xml", "regions": {
+            "rockNew": {"backend": "marmot"}}}}
+        with self.assertRaises(jobs.StageBlocked) as ctx:
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_CONFIG)
+
+    def test_all_builtin_regions_leave_the_deck_alone(self):
+        case = {"name": "c", "params": {"deck": "deck.xml", "regions": {
+            "rock1": {"backend": "builtin"},
+            "rock2": {"backend": "builtin"},
+            "rock3": {"backend": "builtin"},
+        }}}
+        argv, _env, _cwd, _shell = jobs.stage_geos_run(
+            self.Config(), case, self.case_dir)
+        self.assertIn("deck.xml", argv[-1])
+        self.assertNotIn("__regions", " ".join(argv))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,7 @@ from pathlib import Path, PureWindowsPath
 from .config import Config
 from .db import Database
 from . import constitutive as CONST
+from . import regions as RG
 from .ingest import included_deck_names, is_runnable_deck
 
 # stage names
@@ -124,8 +125,8 @@ class JobRunner:
             backend, _img = self.config.resolve_backend("geos")
             case = self.db.get_case(case_id)
             params = (case or {}).get("params") or {}
-            if CONST.needs_rewrite(params.get("constitutive")) \
-                    and self.config.geos_mat_ready():
+            if (CONST.needs_rewrite(params.get("constitutive"))
+                    or _regions_external(params)) and self.config.geos_mat_ready():
                 backend = "docker"       # the external models live in that image
         else:
             backend = "native"  # conversion runs natively (numpy only)
@@ -605,17 +606,106 @@ def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
     return result.deck
 
 
+def _regions_external(params: dict) -> bool:
+    """True when any per-region assignment selects an external backend."""
+    regions = params.get("regions") or {}
+    return any((spec.get("backend") or "").lower() in (CONST.MARMOT, CONST.MFRONT)
+               for spec in regions.values())
+
+
+def _write_regions_report(case_dir: Path, deck: Path, backend_name: str,
+                          notes: list[str], report: list[str]) -> None:
+    """Write the rewrite log and the per-region review for the deck to run."""
+    logs = Path(case_dir) / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    with open(logs / "constitutive.log", "a", encoding="utf-8") as fh:
+        fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] per-region "
+                 f"({backend_name}) -> {deck.name}\n")
+        for line in notes + report:
+            fh.write(f"  {line}\n")
+    try:
+        model = RG.analyze_deck(deck)
+    except Exception:  # noqa: BLE001 - the report must never break a run
+        return
+    (logs / "constitutive_review.md").write_text(RG.review_markdown(model),
+                                                 encoding="utf-8")
+
+
+def _prepare_regions_deck(config: Config, params: dict, case_dir: Path,
+                          xml: Path, *, docker: bool) -> Path:
+    """Rewrite the deck with the case's per-region assignments.
+
+    Each solid is rewritten to the backend its assignment names, so one deck can
+    mix built-in, Marmot and MFront models.  Every MFront assignment's behaviour
+    library is staged next to the deck (a case may use several); an assignment
+    with no library falls back to the panel's built-in behaviour catalog.
+    """
+    assignments = {name: dict(spec)
+                   for name, spec in (params.get("regions") or {}).items()}
+    notes: list[str] = []
+    for name, spec in assignments.items():
+        if (spec.get("backend") or "").lower() != CONST.MFRONT:
+            continue
+        raw = (spec.get("library") or "").strip()
+        if raw:
+            spec["library"] = _mfront_library(
+                {"mfront_library": raw}, case_dir, docker,
+                as_name=Path(raw).name)
+            continue
+        # no library given: prepare the built-in behaviour (compiled on demand)
+        library, behaviour = _mfront_inputs(
+            config, {"mfront_behaviour": spec.get("behaviour"),
+                     "mfront_properties": spec.get("properties")},
+            case_dir, docker, notes)
+        if library and behaviour:
+            spec["library"] = library
+            spec["behaviour"] = behaviour
+
+    result = CONST.prepare_case_mixed(case_dir, xml, assignments)
+    _write_regions_report(case_dir, result.deck, "per-region", notes,
+                          result.report)
+    if not result.changed:
+        if result.needs_inputs:
+            raise StageBlocked(
+                BLOCKED_CONFIG,
+                "The per-region constitutive setup is not ready: "
+                + "; ".join(result.needs_inputs)
+                + ". Fill in the missing library/behaviour/properties in the "
+                "'Assign constitutive model per region' table on the case page "
+                "(or compile a behaviour on the Materials page). See "
+                "logs/constitutive.log.")
+        if result.skipped:
+            models = "; ".join(f"{name} (<{tag}>)" for name, tag in result.skipped)
+            raise StageBlocked(
+                BLOCKED_UNSUPPORTED,
+                f"Not supported: the external backends can only replace elastic "
+                f"solids (and their porous wrappers), but these solids are "
+                f"{models}. Assign them 'built-in GEOS' instead.")
+        # nothing changed: every solid already runs on its assigned backend
+        return result.deck
+    if result.needs_inputs:
+        raise StageBlocked(
+            BLOCKED_CONFIG,
+            "The per-region constitutive setup is not ready: "
+            + "; ".join(result.needs_inputs) + ". See logs/constitutive.log.")
+    return result.deck
+
+
 def stage_geos_run(config: Config, case: dict, case_dir: Path):
     """Run GEOS on the generated or uploaded input deck.
 
     When the case selects an external constitutive backend (Marmot/MFront) the
     deck is rewritten first (:mod:`panel.constitutive`) and the run is forced
     into the materials-enabled GEOS image, which is the only one that knows the
-    ``<Marmot>``/``<MFront>`` models.
+    ``<Marmot>``/``<MFront>`` models.  A case with a per-region assignment map
+    (``params['regions']``) uses the per-region rewrite instead, so one deck can
+    mix built-in, Marmot and MFront models.
     """
     params = case.get("params") or {}
     backend_name = (params.get("constitutive") or CONST.BUILTIN).strip().lower()
-    external = CONST.needs_rewrite(backend_name)
+    regions = params.get("regions") or {}
+    per_region = bool(regions) and _regions_external(params)
+    external = CONST.needs_rewrite(backend_name) or per_region
 
     geos = (config["geos_exe"] or "").strip()
     backend, image = config.resolve_backend("geos")
@@ -653,8 +743,12 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
             "No GEOS input deck found in this case. Run the conversion "
                            "stage first (or upload an XML deck)")
     if external:
-        xml = _prepare_external_deck(config, params, case_dir, xml, backend_name,
-                                     docker=(backend == "docker"))
+        if per_region:
+            xml = _prepare_regions_deck(config, params, case_dir, xml,
+                                        docker=(backend == "docker"))
+        else:
+            xml = _prepare_external_deck(config, params, case_dir, xml,
+                                         backend_name, docker=(backend == "docker"))
     missing = _missing_input_files(xml, case_dir)
     if missing:
         raise StageBlocked(BLOCKED_FILES,
