@@ -235,5 +235,72 @@ class QuickProcessTests(unittest.TestCase):
         self.assertIn("Built-in GEOS models", page)
 
 
+class PerRegionReviewTests(unittest.TestCase):
+    """The case page reports which constitutive model each layer/zone uses."""
+
+    LAYERED = ('<?xml version="1.0" ?>\n<Problem>\n'
+               '  <Mesh><InternalMesh name="m" elementTypes="{ C3D8 }"\n'
+               '    xCoords="{ 0, 1 }" yCoords="{ 0, 1 }"\n'
+               '    zCoords="{ 0, 4, 8, 12 }" nx="{ 1 }" ny="{ 1 }" nz="{ 3 }"\n'
+               '    cellBlockNames="{ cb0, cb1, cb2 }"/></Mesh>\n'
+               '  <ElementRegions>\n'
+               '    <CellElementRegion name="Layer1" cellBlocks="{ cb0 }" '
+               'materialList="{ rock1 }"/>\n'
+               '    <CellElementRegion name="Layer2" cellBlocks="{ cb1 }" '
+               'materialList="{ rock2 }"/>\n'
+               '    <CellElementRegion name="Layer3" cellBlocks="{ cb2 }" '
+               'materialList="{ rock3 }"/>\n'
+               '  </ElementRegions>\n'
+               '  <Constitutive>\n'
+               '    <MFront name="rock1" library="libIso.so" '
+               'behaviour="IsotropicLinearElasticity" '
+               'materialProperties="YoungModulus:5.0e9;PoissonRatio:0.25"/>\n'
+               '    <ElasticIsotropic name="rock2" defaultDensity="2700" '
+               'defaultYoungModulus="1.0e10" defaultPoissonRatio="0.2"/>\n'
+               '    <Marmot name="rock3" model="LinearElastic" '
+               'materialProperties="8.0e9;0.3"/>\n'
+               '  </Constitutive>\n'
+               '</Problem>\n')
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.panel = Panel(home=Path(tmp.name))
+
+    def _handler(self):
+        handler = Handler.__new__(Handler)
+        handler.server = type("S", (), {"panel": self.panel})()
+        return handler
+
+    def _case_page(self, deck_text, params):
+        cid = self.panel.db.create_case("layered", "", params)
+        case = self.panel.db.get_case(cid)
+        cdir = self.panel.case_dir(case)
+        cdir.mkdir(parents=True, exist_ok=True)
+        (cdir / "layered.xml").write_text(deck_text, encoding="utf-8")
+        handler = self._handler()
+        pages = []
+        handler._html = lambda code, title, body, active="": pages.append(body)
+        handler.page_case(cid)
+        return pages[0]
+
+    def test_review_card_lists_each_region_and_backend(self):
+        page = self._case_page(self.LAYERED, {"deck": "layered.xml"})
+        self.assertIn("Constitutive review", page)
+        for region in ("Layer1", "Layer2", "Layer3"):
+            self.assertIn(region, page)
+        self.assertIn("mfront", page)
+        self.assertIn("marmot", page)
+        self.assertIn("OK for run", page)
+
+    def test_no_deck_means_no_review_card(self):
+        cid = self.panel.db.create_case("empty", "", {})
+        handler = self._handler()
+        pages = []
+        handler._html = lambda code, title, body, active="": pages.append(body)
+        handler.page_case(cid)
+        self.assertNotIn("Constitutive review", pages[0])
+
+
 if __name__ == "__main__":
     unittest.main()

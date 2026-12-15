@@ -33,8 +33,9 @@ from . import ingest
 from . import materials as MAT
 from . import constitutive as CONST
 from . import preview as PV
+from . import regions as RG
 from .jobs import (BLOCKED_STATUSES, STAGE_CONVERT, STAGE_DFN_MESH,
-                   STAGE_GEOS_RUN, JobRunner)
+                   STAGE_GEOS_RUN, JobRunner, _resolve_deck)
 from .pipeline import DEFAULT_FAMILIES
 
 PKG_DIR = Path(__file__).resolve().parent
@@ -969,6 +970,9 @@ class Handler(BaseHTTPRequestHandler):
             <code>logs/constitutive.log</code>.</p>""")
         constitutive_html = (f"<div class='card'><h3>Constitutive model</h3>"
                              f"<p>{detail}</p></div>")
+        # per-region review: which model each layer/zone uses, with values
+        deck = _resolve_deck(case, cdir)
+        review_html = RG.review_html(RG.analyze_deck(deck)) if deck else ""
         net_html = PV.case_preview_html(cdir, params) or \
             PV.params_preview_html(params)
         body = f"""
@@ -990,6 +994,7 @@ class Handler(BaseHTTPRequestHandler):
           <div class="card"><h3>Parameters</h3>
             <pre>{R.esc(json.dumps(params, indent=2))}</pre></div>
           {constitutive_html}
+          {review_html}
           <div class="card"><h3>Upload input files</h3>
             <form method="post" action="/case/{case_id}/upload"
                   enctype="multipart/form-data" class="stack">
