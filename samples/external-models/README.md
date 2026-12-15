@@ -10,6 +10,13 @@ For a **full simulation** (mesh, boundary conditions, VTK for ParaView), use the
 in the constitutive model — built-in elasticity, Marmot, MFront — see
 `kirsch/README.md`.
 
+For **poromechanics** (the porous-solid path — `PorousMarmot` /
+`PorousMFront`), use `poro-wellbore/`: GEOS' `PoroElasticWellbore_smoke` deck,
+16 cells, no extra files, done in seconds — see `poro-wellbore/README.md`.
+That is the quickest way to show the whole feature (upload → select the
+constitutive model → rewritten deck → converged run) without the heavy
+`poromechanicsFractures` decks.
+
 | File | Constitutive model | Writes |
 |---|---|---|
 | `marmot_linear_elastic.xml` | `<Marmot model="LinearElastic">` (E = 1e10 Pa, ν = 0.2) | `t6_marmot.txt` |
