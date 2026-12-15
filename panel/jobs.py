@@ -391,20 +391,23 @@ def _prepare_external_deck(params: dict, case_dir: Path, xml: Path,
                            backend_name: str, *, docker: bool) -> Path:
     """Rewrite the deck for *backend_name* and return the deck to run."""
     opts: dict = {}
+    missing_inputs = ""
     if backend_name == CONST.MARMOT:
         opts["marmot_model"] = params.get("marmot_model") or "LinearElastic"
         opts["marmot_properties"] = params.get("marmot_properties") or ""
     else:
         library = _mfront_library(params, case_dir, docker)
         behaviour = (params.get("mfront_behaviour") or "").strip()
+        opts.update(mfront_library=library, mfront_behaviour=behaviour,
+                    mfront_properties=params.get("mfront_properties") or "")
+        # not fatal on its own: a deck that already declares <MFront> needs
+        # neither (the check below only fires when a rewrite was required)
         if not (library and behaviour):
-            raise RuntimeError(
+            missing_inputs = (
                 "This case selects the MFront backend but no behaviour "
                 "library/name was given. Compile a behaviour on the Materials "
                 "page, then pick it in Quick process (or set params "
                 "'mfront_library' and 'mfront_behaviour').")
-        opts.update(mfront_library=library, mfront_behaviour=behaviour,
-                    mfront_properties=params.get("mfront_properties") or "")
 
     result = CONST.prepare_case(case_dir, xml, backend_name, **opts)
     logs = Path(case_dir) / "logs"
@@ -416,6 +419,12 @@ def _prepare_external_deck(params: dict, case_dir: Path, xml: Path,
         for line in result.report:
             fh.write(f"  {line}\n")
     if not result.changed:
+        if result.already:
+            # The deck already declares <Marmot>/<MFront>: nothing to rewrite,
+            # run it as uploaded (the report says which file already had it).
+            return result.deck
+        if missing_inputs:
+            raise RuntimeError(missing_inputs)
         reason = "; ".join(result.report) or "no reason recorded"
         raise RuntimeError(
             f"The {backend_name} backend was selected, but the deck "

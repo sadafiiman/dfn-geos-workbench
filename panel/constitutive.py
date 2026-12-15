@@ -130,6 +130,8 @@ class RewriteResult:
     replaced: list[str] = field(default_factory=list)
     wrappers: list[str] = field(default_factory=list)
     note: str = ""
+    """True when the deck already declares the target model (nothing to do)."""
+    already: bool = False
 
 
 def _mfront_properties(given: str, attrib) -> str:
@@ -236,7 +238,8 @@ def rewrite_deck(deck_text: str, backend: str, *,
         notes.append("include references updated")
     elif const.find(tag) is not None:
         if not changed:
-            return RewriteResult(deck_text, note=f"already uses <{tag}>")
+            return RewriteResult(deck_text, note=f"already uses <{tag}>",
+                                 already=True)
         notes.append(f"already uses <{tag}>; include references updated")
     else:
         leaves = [child for child in list(const)
@@ -306,6 +309,8 @@ class PrepareResult:
     written: list[Path] = field(default_factory=list)
     changed: bool = False
     report: list[str] = field(default_factory=list)
+    """True when the deck (or one of its includes) already declares the model."""
+    already: bool = False
 
 
 def _base_deck(deck: Path) -> Path:
@@ -337,6 +342,7 @@ def prepare_case(case_dir: Path, deck: Path, backend: str, *,
     written: list[Path] = []
     report: list[str] = []
     variant_of: dict[Path, Path | None] = {}
+    already: list[bool] = []
 
     def visit(path: Path) -> Path | None:
         path = path.resolve()
@@ -363,6 +369,8 @@ def prepare_case(case_dir: Path, deck: Path, backend: str, *,
         if not result.changed:
             if result.note:
                 report.append(f"{path.name}: {result.note}")
+            if result.already:
+                already.append(True)
             return None
         out = path.parent / f"{path.stem}{suffix}{path.suffix}"
         out.write_text(result.text, encoding="utf-8")
@@ -380,5 +388,6 @@ def prepare_case(case_dir: Path, deck: Path, backend: str, *,
 
     variant = visit(deck)
     if variant is None:
-        return PrepareResult(deck, report=report or ["nothing to rewrite"])
+        return PrepareResult(deck, report=report or ["nothing to rewrite"],
+                             already=bool(already))
     return PrepareResult(variant, written=written, changed=True, report=report)

@@ -147,6 +147,7 @@ class RewriteDeckTests(unittest.TestCase):
         once = C.rewrite_deck(PORO_DECK, C.MARMOT).text
         again = C.rewrite_deck(once, C.MARMOT)
         self.assertFalse(again.changed)
+        self.assertTrue(again.already)
         self.assertIn("already uses <Marmot>", again.note)
 
     def test_mfront_element_and_property_merge(self):
@@ -261,6 +262,20 @@ class PrepareCaseTests(unittest.TestCase):
         res = C.prepare_case(case, case / "deck.xml", C.BUILTIN)
         self.assertFalse(res.changed)
         self.assertEqual(res.deck.name, "deck.xml")
+
+    def test_a_deck_that_already_uses_marmot_runs_as_is(self):
+        # uploading the samples/external-models/.../marmot deck (or any deck that
+        # already declares <Marmot>) with "Marmot" selected must not be an
+        # error: there is simply nothing to rewrite
+        marmot_deck = C.rewrite_deck(PORO_DECK, C.MARMOT).text
+        case = self._case({"deck.xml": marmot_deck})
+        res = C.prepare_case(case, case / "deck.xml", C.MARMOT)
+        self.assertEqual(res.deck.name, "deck.xml")
+        self.assertFalse(res.changed)
+        self.assertTrue(res.already)
+        self.assertEqual(res.written, [])
+        # ... and the uploaded file is untouched
+        self.assertEqual((case / "deck.xml").read_text(), marmot_deck)
 
 
 if __name__ == "__main__":

@@ -271,6 +271,21 @@ class ConstitutiveStageTests(unittest.TestCase):
         self.assertIn("cannot be rewritten", message)
         self.assertIn("no <Constitutive>", message)
 
+    def test_a_deck_that_already_uses_marmot_runs_as_is(self):
+        # the marmot/mfront samples ship the external model already: selecting
+        # that backend must run the deck, not fail with "cannot be rewritten"
+        (self.case_dir / "deck.xml").write_text(self.DECK.replace(
+            "<ElasticIsotropic", "<Marmot").replace(
+            'defaultYoungModulus="14.95e9" defaultPoissonRatio="0.15"',
+            'model="LinearElastic" materialProperties="14.95e9;0.15"'))
+        case = {"name": "c", "params": {"deck": "deck.xml",
+                                        "constitutive": "marmot"}}
+        argv, _env, _cwd, _shell = jobs.stage_geos_run(
+            self.Config(), case, self.case_dir)
+        self.assertIn("deck.xml", argv[-1])
+        self.assertNotIn("__marmot", " ".join(argv))
+        self.assertFalse((self.case_dir / "deck__marmot.xml").exists())
+
     def test_mfront_library_is_copied_and_referenced_relative(self):
         lib = self.case_dir.parent / "libHoekBrownC2.so"
         lib.write_bytes(b"\x7fELF")
