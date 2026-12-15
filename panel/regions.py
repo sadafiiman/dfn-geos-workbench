@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import render as R
+from .constitutive import REPLACEABLE_SOLIDS
 
 BUILTIN = "builtin"
 MARMOT = "marmot"
@@ -371,6 +372,77 @@ _BACKEND_BADGE = {
     MARMOT: "badge badge-running",
     MFRONT: "badge badge-queued",
 }
+
+
+def solid_entries(model: DeckModel) -> list[ConstitutiveEntry]:
+    """The constitutive entries a per-region assignment can act on.
+
+    Every replaceable built-in solid and every external (Marmot/MFront) entry.
+    Fluids, porosity/permeability models and porous wrappers are not assignable
+    — a wrapper follows the solid it names, which *is* assignable.
+    """
+    out: list[ConstitutiveEntry] = []
+    for entry in model.constitutive.values():
+        if entry.tag in REPLACEABLE_SOLIDS or entry.backend in (MARMOT, MFRONT):
+            out.append(entry)
+    return out
+
+
+def regions_using(model: DeckModel, name: str) -> list[str]:
+    """Regions that reference solid *name* (directly or via a wrapper)."""
+    out: list[str] = []
+    for region in model.regions:
+        names = set(region.material_list)
+        names |= {e.params.get("solidModelName") for e in region.materials}
+        if name in names:
+            out.append(region.name)
+    return out
+
+
+def default_assignment(entry: ConstitutiveEntry) -> dict:
+    """The assignment a solid starts with: keep its backend and inputs as-is."""
+    spec: dict = {"backend": entry.backend}
+    if entry.backend == MARMOT:
+        spec["model"] = entry.params.get("model") or "LinearElastic"
+        spec["properties"] = entry.params.get("materialProperties") or ""
+    elif entry.backend == MFRONT:
+        spec["library"] = entry.params.get("library") or ""
+        spec["behaviour"] = entry.params.get("behaviour") or ""
+        spec["properties"] = entry.params.get("materialProperties") or ""
+    return spec
+
+
+def default_assignments(model: DeckModel) -> dict:
+    """``{solid name: default_assignment}`` for every assignable solid."""
+    return {entry.name: default_assignment(entry) for entry in solid_entries(model)}
+
+
+def assignments_from_form(form: dict, model: DeckModel) -> dict:
+    """Read a submitted ``regions`` form into an assignments map.
+
+    Fields are named ``backend__<solid>`` / ``model__<solid>`` /
+    ``properties__<solid>`` / ``library__<solid>`` / ``behaviour__<solid>``.
+    Only solids the deck actually defines are kept, so a stale form cannot
+    invent models.
+    """
+    out: dict = {}
+    for name in {entry.name for entry in solid_entries(model)}:
+        key = f"backend__{name}"
+        if key not in form:
+            continue
+        backend = (form.get(key) or BUILTIN).strip().lower()
+        if backend not in (BUILTIN, MARMOT, MFRONT):
+            backend = BUILTIN
+        spec: dict = {"backend": backend}
+        if backend == MARMOT:
+            spec["model"] = form.get(f"model__{name}") or "LinearElastic"
+            spec["properties"] = form.get(f"properties__{name}") or ""
+        elif backend == MFRONT:
+            spec["library"] = form.get(f"library__{name}") or ""
+            spec["behaviour"] = form.get(f"behaviour__{name}") or ""
+            spec["properties"] = form.get(f"properties__{name}") or ""
+        out[name] = spec
+    return out
 
 
 def review_html(model: DeckModel) -> str:

@@ -219,5 +219,79 @@ class ReportTests(unittest.TestCase):
         self.assertIn("No <code>ElementRegion</code>", html)
 
 
+class AssignmentTests(unittest.TestCase):
+    """The per-region assignment data behind the editable form."""
+
+    def setUp(self):
+        self.model = RG.analyze_text(LAYERED, "deck.xml")
+
+    def test_solid_entries_are_the_assignable_models(self):
+        names = [e.name for e in RG.solid_entries(self.model)]
+        self.assertEqual(sorted(names), ["rock1", "rock2", "rock3", "rock45"])
+
+    def test_solid_entries_skip_non_solids(self):
+        deck = """<Problem><Constitutive>
+        <ElasticIsotropic name="rock" defaultYoungModulus="1e9"
+          defaultPoissonRatio="0.2"/>
+        <CompressibleSinglePhaseFluid name="water" defaultDensity="1000"/>
+        <ConstantPermeability name="perm"
+          permeabilityComponents="{1e-15,1e-15,1e-15}"/>
+        </Constitutive></Problem>"""
+        names = [e.name for e in RG.solid_entries(RG.analyze_text(deck, "d.xml"))]
+        self.assertEqual(names, ["rock"])
+
+    def test_default_assignments_reflect_the_deck(self):
+        a = RG.default_assignments(self.model)
+        self.assertEqual(a["rock1"]["backend"], RG.MFRONT)
+        self.assertEqual(a["rock1"]["behaviour"], "IsotropicLinearElasticity")
+        self.assertEqual(a["rock2"]["backend"], RG.BUILTIN)
+        self.assertEqual(a["rock45"]["backend"], RG.MARMOT)
+        self.assertEqual(a["rock45"]["model"], "LinearElastic")
+
+    def test_regions_using_a_solid(self):
+        self.assertEqual(RG.regions_using(self.model, "rock1"), ["Layer1"])
+        self.assertEqual(RG.regions_using(self.model, "rock45"),
+                         ["Layer4"])
+
+    def test_regions_using_follows_a_wrapper(self):
+        deck = """<Problem>
+        <Constitutive>
+        <PorousElasticIsotropic name="porousRock" solidModelName="rock"
+          porosityModelName="p" permeabilityModelName="k"/>
+        <ElasticIsotropic name="rock" defaultYoungModulus="1e9"
+          defaultPoissonRatio="0.2"/>
+        </Constitutive>
+        <ElementRegions>
+        <CellElementRegion name="Domain" cellBlocks="{ * }"
+          materialList="{ porousRock }"/>
+        </ElementRegions></Problem>"""
+        model = RG.analyze_text(deck, "d.xml")
+        self.assertEqual(RG.regions_using(model, "rock"), ["Domain"])
+
+    def test_assignments_from_form(self):
+        form = {
+            "backend__rock1": "marmot", "model__rock1": "LinearElastic",
+            "properties__rock1": "9e9;0.3",
+            "backend__rock2": "mfront", "library__rock2": "libHB.so",
+            "behaviour__rock2": "HB", "properties__rock2": "UCS:30",
+            "backend__rock3": "builtin",
+        }
+        a = RG.assignments_from_form(form, self.model)
+        self.assertEqual(a["rock1"], {"backend": "marmot",
+                                      "model": "LinearElastic",
+                                      "properties": "9e9;0.3"})
+        self.assertEqual(a["rock2"]["library"], "libHB.so")
+        self.assertEqual(a["rock3"], {"backend": "builtin"})
+
+    def test_assignments_from_form_ignores_unknown_solids(self):
+        form = {"backend__ghost": "marmot"}
+        self.assertEqual(RG.assignments_from_form(form, self.model), {})
+
+    def test_assignments_from_form_rejects_a_bad_backend(self):
+        form = {"backend__rock2": "quantum"}
+        self.assertEqual(RG.assignments_from_form(form, self.model)["rock2"],
+                         {"backend": "builtin"})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

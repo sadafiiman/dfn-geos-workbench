@@ -718,6 +718,9 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/case/(\d+)/params", path)
         if m:
             return self.action_case_params(int(m.group(1)))
+        m = re.fullmatch(r"/case/(\d+)/regions", path)
+        if m:
+            return self.action_case_regions(int(m.group(1)))
         m = re.fullmatch(r"/case/(\d+)/upload", path)
         if m:
             return self.action_upload(int(m.group(1)))
@@ -973,6 +976,9 @@ class Handler(BaseHTTPRequestHandler):
         # per-region review: which model each layer/zone uses, with values
         deck = _resolve_deck(case, cdir)
         review_html = RG.review_html(RG.analyze_deck(deck)) if deck else ""
+        regions_html = (self._regions_form_html(case_id, RG.analyze_deck(deck),
+                                                params.get("regions") or {})
+                        if deck else "")
         net_html = PV.case_preview_html(cdir, params) or \
             PV.params_preview_html(params)
         body = f"""
@@ -995,6 +1001,7 @@ class Handler(BaseHTTPRequestHandler):
             <pre>{R.esc(json.dumps(params, indent=2))}</pre></div>
           {constitutive_html}
           {review_html}
+          {regions_html}
           <div class="card"><h3>Upload input files</h3>
             <form method="post" action="/case/{case_id}/upload"
                   enctype="multipart/form-data" class="stack">
@@ -1023,6 +1030,110 @@ class Handler(BaseHTTPRequestHandler):
           <tbody>{rows or '<tr><td colspan=3 class="empty">Empty case.</td></tr>'}</tbody></table></div>
         """
         self._html(200, case["name"], body, active="")
+
+    def _regions_form_html(self, case_id: int, model, saved: dict) -> str:
+        """The editable per-region assignment table: one row per solid.
+
+        Every assignable solid (a replaceable built-in model, or an existing
+        Marmot/MFront entry) gets a backend choice and, for the external
+        backends, its model/behaviour and property values — the place the user
+        confirms or changes what each layer runs with before the GEOS stage.
+        """
+        entries = RG.solid_entries(model)
+        if not entries:
+            return ""
+        panel = self.panel
+        libs = _list_compiled_libraries(panel.materials_root)
+        backend_pairs = [(CONST.BUILTIN, "built-in GEOS"),
+                         (CONST.MARMOT, "Marmot"),
+                         (CONST.MFRONT, "MFront")]
+        marmot_pairs = [(m, m) for m in MAT.MARMOT_MODELS]
+        lib_pairs = [("", "built-in linear-elastic (automatic)"),
+                     (MAT.HOEK_BROWN_LIBRARY_IN_IMAGE,
+                      "Hoek–Brown C2 (in the solver image)")] + \
+                    [(path, f"{name} — {Path(path).name}") for name, path in libs]
+
+        def opts(pairs, current):
+            return "".join(
+                f'<option value="{R.esc(v)}"'
+                f'{" selected" if v == current else ""}>{R.esc(label)}</option>'
+                for v, label in pairs)
+
+        rows = []
+        for entry in entries:
+            spec = saved.get(entry.name) or RG.default_assignment(entry)
+            backend = spec.get("backend") or CONST.BUILTIN
+            used = RG.regions_using(model, entry.name)
+            used_label = f"{len(used)} region(s)"
+            if used:
+                used_label += ": " + ", ".join(used[:3]) + \
+                    ("…" if len(used) > 3 else "")
+            n = R.esc(entry.name)
+            rows.append(f"""<tr>
+              <td><code>{n}</code><div class="muted">{R.esc(entry.tag)}</div></td>
+              <td class="muted">{R.esc(used_label)}</td>
+              <td><select name="backend__{n}" class="backend-sel">
+                {opts(backend_pairs, backend)}</select></td>
+              <td>
+                <span data-when="marmot">
+                  <select name="model__{n}">
+                    {opts(marmot_pairs, spec.get("model") or "LinearElastic")}
+                  </select></span>
+                <span data-when="mfront">
+                  <select name="library__{n}">
+                    {opts(lib_pairs, spec.get("library") or "")}
+                  </select>
+                  <input name="behaviour__{n}"
+                         value="{R.esc(spec.get("behaviour") or "")}"
+                         placeholder="behaviour name">
+                </span>
+              </td>
+              <td><input name="properties__{n}"
+                         value="{R.esc(spec.get("properties") or "")}"
+                         data-when="marmot mfront"
+                         placeholder="automatic from the deck"></td>
+            </tr>""")
+
+        return f"""<div class="card"><div class="card-head">
+          <h3>Assign constitutive model per region</h3>
+          <span class="muted">one row per solid — layers sharing a solid
+          share its model</span></div>
+        <form method="post" action="/case/{case_id}/regions" class="stack">
+          <table class="assign"><thead><tr><th>Solid</th><th>Used by</th>
+            <th>Backend</th><th>Model / behaviour</th><th>Properties</th>
+          </tr></thead><tbody>{"".join(rows)}</tbody></table>
+          <div class="btn-row">
+            <button class="btn primary">Save assignments</button>
+            <button class="btn" type="button"
+                    onclick="assignAll('builtin')">All built-in</button>
+            <button class="btn" type="button"
+                    onclick="assignAll('marmot')">All Marmot</button>
+            <button class="btn" type="button"
+                    onclick="assignAll('mfront')">All MFront</button>
+          </div>
+          <p class="muted">Saved choices are applied when the GEOS stage runs:
+          each solid is rewritten to the backend it names (a
+          <code>__regions.xml</code> variant), so one deck can mix built-in,
+          Marmot and MFront models.</p>
+        </form>
+        <script>
+        (function () {{
+          function sync(sel) {{
+            var row = sel.closest('tr'), want = sel.value;
+            row.querySelectorAll('[data-when]').forEach(function (el) {{
+              el.hidden = el.getAttribute('data-when').split(' ').indexOf(want) < 0;
+            }});
+          }}
+          document.querySelectorAll('.assign .backend-sel').forEach(function (sel) {{
+            sel.addEventListener('change', function () {{ sync(sel); }}); sync(sel);
+          }});
+          window.assignAll = function (v) {{
+            document.querySelectorAll('.assign .backend-sel').forEach(function (sel) {{
+              sel.value = v; sync(sel);
+            }});
+          }};
+        }})();
+        </script></div>"""
 
     def page_job(self, job_id: int):
         panel = self.panel
@@ -1530,6 +1641,20 @@ class Handler(BaseHTTPRequestHandler):
         {unmapped_html}{notes_html}
         """
         self._html(200, f"Edit DFN · {case['name']}", body)
+
+    def action_case_regions(self, case_id: int):
+        """Persist the per-region constitutive assignments the user confirmed."""
+        panel = self.panel
+        case = panel.db.get_case(case_id)
+        if not case:
+            return self._redirect("/")
+        deck = _resolve_deck(case, panel.case_dir(case))
+        if deck is not None:
+            model = RG.analyze_deck(deck)
+            params = dict(case.get("params") or {})
+            params["regions"] = RG.assignments_from_form(self._form(), model)
+            panel.db.update_case(case_id, params=params)
+        return self._redirect(f"/case/{case_id}")
 
     def action_case_params(self, case_id: int):
         panel = self.panel

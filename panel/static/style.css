@@ -68,6 +68,14 @@ table.review .mat { padding: 3px 0; border-bottom: 1px dashed var(--line); }
 table.review .mat:last-child { border-bottom: none; }
 table.review .mat code { color: var(--accent); }
 
+/* the editable per-region assignment table */
+table.assign td { vertical-align: top; }
+table.assign select, table.assign input {
+  background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 6px; font: inherit; max-width: 100%;
+}
+table.assign [data-when] { display: block; margin-bottom: 4px; }
+
 .btn {
   display: inline-block; background: var(--panel2); color: var(--text);
   border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px;

@@ -301,6 +301,34 @@ class PerRegionReviewTests(unittest.TestCase):
         handler.page_case(cid)
         self.assertNotIn("Constitutive review", pages[0])
 
+    def test_assignment_form_lists_solids_and_backends(self):
+        page = self._case_page(self.LAYERED, {"deck": "layered.xml"})
+        self.assertIn("Assign constitutive model per region", page)
+        for solid in ("rock1", "rock2", "rock3"):
+            self.assertIn(f'name="backend__{solid}"', page)
+        self.assertIn("Save assignments", page)
+
+    def test_regions_post_persists_the_assignments(self):
+        cid = self.panel.db.create_case("layered", "",
+                                        {"deck": "layered.xml"})
+        case = self.panel.db.get_case(cid)
+        cdir = self.panel.case_dir(case)
+        cdir.mkdir(parents=True, exist_ok=True)
+        (cdir / "layered.xml").write_text(self.LAYERED, encoding="utf-8")
+        handler = self._handler()
+        handler._form = lambda: {"backend__rock1": "marmot",
+                                 "model__rock1": "LinearElastic",
+                                 "properties__rock1": "9e9;0.3",
+                                 "backend__rock2": "builtin"}
+        redirects = []
+        handler._redirect = lambda path: redirects.append(path)
+        handler.action_case_regions(cid)
+        self.assertEqual(redirects, [f"/case/{cid}"])
+        regions = self.panel.db.get_case(cid)["params"]["regions"]
+        self.assertEqual(regions["rock1"]["backend"], "marmot")
+        self.assertEqual(regions["rock1"]["properties"], "9e9;0.3")
+        self.assertEqual(regions["rock2"], {"backend": "builtin"})
+
 
 if __name__ == "__main__":
     unittest.main()
