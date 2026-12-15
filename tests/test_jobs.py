@@ -315,6 +315,22 @@ class ConstitutiveStageTests(unittest.TestCase):
         self.assertNotIn("__marmot", " ".join(argv))
         self.assertFalse((self.case_dir / "deck__marmot.xml").exists())
 
+    def test_a_deck_that_already_declares_mfront_compiles_nothing(self):
+        """The kirsch/mfront sample ships its own <MFront>: do not compile."""
+        (self.case_dir / "deck.xml").write_text(
+            '<Problem><Constitutive><MFront name="rock" '
+            'library="/opt/materials/hoek_brown/libHoekBrownC2.so" '
+            'behaviour="HoekBrownC2" materialProperties="YoungModulus:1.0"/></Constitutive></Problem>')
+        case = {"name": "c", "params": {"deck": "deck.xml",
+                                        "constitutive": "mfront"}}
+        with mock.patch("panel.mfront_catalog.ensure_compiled") as ensure:
+            argv, _env, _cwd, _shell = jobs.stage_geos_run(
+                self.Config(), case, self.case_dir)
+        ensure.assert_not_called()
+        self.assertIn("deck.xml", argv[-1])
+        self.assertIn("the deck already declares <MFront>",
+                      (self.case_dir / "logs" / "constitutive.log").read_text())
+
     def test_mfront_falls_back_to_the_built_in_behaviour(self):
         """No library given: the panel compiles the catalog behaviour itself."""
         lib = self.case_dir.parent / "builtin-lib" / "libBehaviour.so"

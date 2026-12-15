@@ -535,29 +535,35 @@ def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
         opts["marmot_model"] = params.get("marmot_model") or "LinearElastic"
         opts["marmot_properties"] = params.get("marmot_properties") or ""
     else:
-        library, behaviour = _mfront_inputs(config, params, case_dir, docker,
-                                             notes)
-        opts.update(mfront_library=library, mfront_behaviour=behaviour,
-                    mfront_properties=params.get("mfront_properties") or "")
-        # not fatal on its own: a deck that already declares <MFront> needs
-        # neither (the check below only fires when a rewrite was required)
-        if not (library and behaviour):
-            if library and not behaviour:
-                missing_inputs = (
-                    "This case picked an MFront library but no behaviour name. "
-                    "Set 'Behaviour name' to the behaviour that library "
-                    "implements (e.g. HoekBrownC2), or leave both blank to use "
-                    "the panel's built-in linear-elastic behaviour.")
-            else:
-                detail = notes[-1] if notes else (
-                    "no library or behaviour was given and the built-in one "
-                    "could not be prepared")
-                missing_inputs = (
-                    f"MFront is not ready for this case: {detail}. Compile a "
-                    "behaviour on the Materials page, or make sure the "
-                    "materials toolchain is available (the dfn-materials "
-                    "image, or a native MFront install). See "
-                    "logs/constitutive.log.")
+        # A deck that already declares <MFront> needs no behaviour: check that
+        # first so nothing is compiled (and cached) needlessly.
+        if CONST.declares_model(case_dir, xml, backend_name):
+            notes.append("the deck already declares <MFront>: nothing to prepare")
+        else:
+            library, behaviour = _mfront_inputs(config, params, case_dir,
+                                                docker, notes)
+            opts.update(mfront_library=library, mfront_behaviour=behaviour,
+                        mfront_properties=params.get("mfront_properties") or "")
+            # not fatal on its own: the check below only fires when a rewrite
+            # was actually required
+            if not (library and behaviour):
+                if library and not behaviour:
+                    missing_inputs = (
+                        "This case picked an MFront library but no behaviour "
+                        "name. Set 'Behaviour name' to the behaviour that "
+                        "library implements (e.g. HoekBrownC2), or leave both "
+                        "blank to use the panel's built-in linear-elastic "
+                        "behaviour.")
+                else:
+                    detail = notes[-1] if notes else (
+                        "no library or behaviour was given and the built-in "
+                        "one could not be prepared")
+                    missing_inputs = (
+                        f"MFront is not ready for this case: {detail}. Compile "
+                        "a behaviour on the Materials page, or make sure the "
+                        "materials toolchain is available (the dfn-materials "
+                        "image, or a native MFront install). See "
+                        "logs/constitutive.log.")
 
     result = CONST.prepare_case(case_dir, xml, backend_name, **opts)
     logs = Path(case_dir) / "logs"

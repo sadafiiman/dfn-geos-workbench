@@ -337,6 +337,38 @@ class PrepareResult:
     needs_inputs: list[str] = field(default_factory=list)
 
 
+def declares_model(case_dir: Path, deck: Path, backend: str) -> bool:
+    """True when *deck* (or something it ``<Included>``s) declares the model.
+
+    A cheap check that rewrites nothing: the run stage uses it to avoid
+    preparing (compiling) a behaviour the deck already names.
+    """
+    if not needs_rewrite(backend):
+        return False
+    tag = EXTERNAL_TAG[backend]
+    pattern = re.compile(rf"<{tag}\b")
+    seen: set[Path] = set()
+
+    def visit(path: Path) -> bool:
+        path = path.resolve()
+        if path in seen or not path.is_file():
+            return False
+        seen.add(path)
+        try:
+            text = path.read_text(errors="ignore")
+        except OSError:
+            return False
+        if pattern.search(text):
+            return True
+        for ref in _INCLUDE_RE.findall(text):
+            ref = ref.strip()
+            if ref.lower().endswith(".xml") and visit(path.parent / ref):
+                return True
+        return False
+
+    return visit(Path(deck))
+
+
 def _base_deck(deck: Path) -> Path:
     """Strip a ``__<backend>`` variant suffix, when the original still exists."""
     for backend in (MARMOT, MFRONT):
