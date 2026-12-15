@@ -170,12 +170,18 @@ if ($WithGeosMat) {
         Copy-Item $hbFile (Join-Path $work "hb\HoekBrownC2.mfront")
         $hbSource = "/tests/hb/HoekBrownC2.mfront"
     }
-    New-Item -ItemType Directory -Force (Join-Path $work "shims") | Out-Null
     # a plain geosx shim: t2b_paths.py calls bare 'geosx'; images built by the
     # fixed builder have it on PATH already, older ones do not - harmless.
-    # The shebang is required (Popen execve's it directly) and the payload
-    # must stay LF-only - hence the explicit `n, no CRLF.
-    Set-Content -NoNewline (Join-Path $work "shims\geosx") "#!/bin/sh`nexec /opt/geos/bin/geosx `$@`n"
+    # The shebang is required (Popen execve's it directly) and the payload must
+    # stay LF-only - hence the explicit `n, no CRLF.  Written through .NET:
+    # Set-Content aborted with "Illegal characters in path." on a Windows run
+    # (it re-resolves the path arguments itself), whereas WriteAllText writes
+    # exactly the bytes given.
+    $shimDir = Join-Path $work "shims"
+    [System.IO.Directory]::CreateDirectory($shimDir) | Out-Null
+    $shimPath = Join-Path $shimDir "geosx"
+    [System.IO.File]::WriteAllText($shimPath, "#!/bin/sh`nexec /opt/geos/bin/geosx `$@`n")
+    if (-not (Test-Path $shimPath)) { Fail "could not write the geosx shim at $shimPath" }
     & docker run --rm -v "${work}:/tests" `
         -e "WORK=/tests/work" `
         -e "PATH=/tests/shims:/opt/materials/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" `
