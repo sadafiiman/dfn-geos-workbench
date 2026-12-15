@@ -9,6 +9,7 @@
   --accent2: #ffd166;
   --ok: #6ee7a0;
   --bad: #ff7b72;
+  --plum: #c792ea;      /* "not possible with this backend" */
 }
 * { box-sizing: border-box; }
 body {
@@ -104,8 +105,19 @@ label.chk input { width: auto; }
 .badge-running { color: var(--accent2); border-color: var(--accent2); }
 .badge-done { color: var(--ok); border-color: var(--ok); }
 .badge-failed { color: var(--bad); border-color: var(--bad); }
-.badge-blocked { color: var(--accent2); border-color: var(--accent2); }
+/* the three "blocked" statuses, each with its own colour:
+   needs-files  amber  -- upload the named files
+   needs-config blue   -- configure/compile what is missing
+   unsupported  plum   -- this deck cannot use that backend */
+.badge-needs-files { color: var(--accent2); border-color: var(--accent2); }
+.badge-needs-config { color: var(--accent); border-color: var(--accent); }
+.badge-unsupported { color: var(--plum); border-color: var(--plum); }
 .badge-queued { color: var(--muted); }
+
+/* the case-page banner picks up the same colour as its badge */
+.card.needs-files { border-color: var(--accent2); }
+.card.needs-config { border-color: var(--accent); }
+.card.unsupported { border-color: var(--plum); }
 
 .warn { color: #a4510b; font-weight: 600; }
 

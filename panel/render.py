@@ -64,11 +64,11 @@ STATUS_BADGE = {
     "done": "badge badge-done",
     "failed": "badge badge-failed",
     "canceled": "badge badge-queued",
-    # "the panel knows what is missing" outcomes: amber, with the reason on the
-    # case page and in the job log
-    "needs-files": "badge badge-blocked",
-    "unsupported": "badge badge-blocked",
-    "needs-config": "badge badge-blocked",
+    # "the panel knows what is missing" outcomes: each with its own colour
+    # (amber = upload files, blue = configure, plum = not possible here)
+    "needs-files": "badge badge-needs-files",
+    "unsupported": "badge badge-unsupported",
+    "needs-config": "badge badge-needs-config",
 }
 
 # Human wording for the blocked statuses (shown in the case-page banner).

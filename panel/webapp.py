@@ -909,11 +909,12 @@ class Handler(BaseHTTPRequestHandler):
         for j in jobs:
             if j["status"] in BLOCKED_STATUSES:
                 details = j.get("details") or {}
+                status = j["status"]          # from the BLOCKED_STATUSES whitelist
                 notice = (
-                    f'<div class="card error"><h3>'
-                    f'<span class="{R.STATUS_BADGE[j["status"]]}">'
-                    f'{R.esc(j["status"])}</span> '
-                    f'{R.esc(R.BLOCKED_LABEL.get(j["status"], "blocked"))}'
+                    f'<div class="card {status}"><h3>'
+                    f'<span class="{R.STATUS_BADGE[status]}">'
+                    f'{R.esc(status)}</span> '
+                    f'{R.esc(R.BLOCKED_LABEL.get(status, "blocked"))}'
                     f'</h3><p>{R.esc(details.get("message", ""))}</p></div>')
                 break
 
