@@ -1313,10 +1313,10 @@ index 0000000000..ea2f09a41b
 \ No newline at end of file
 diff --git a/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
 new file mode 100644
-index 0000000000..997bc8248f
+index 0000000000..6a3f57751e
 --- /dev/null
 +++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
-@@ -0,0 +1,475 @@
+@@ -0,0 +1,492 @@
 +/*
 + * ------------------------------------------------------------------------------------------------------------
 + * SPDX-License-Identifier: LGPL-2.1-only
@@ -1341,6 +1341,9 @@ index 0000000000..997bc8248f
 +
 +#include <Marmot/MarmotMaterialHypoElasticFactory.h>
 +#include <Marmot/LinearElastic.h>
++#include <Marmot/LinearViscoElasticWiechert.h>
++#include <Marmot/RankineSofteningPlasticity.h>
++#include <Marmot/VonMises.h>
 +
 +#include <sstream>
 +#include <stdexcept>
@@ -1358,9 +1361,20 @@ index 0000000000..997bc8248f
 + * @brief Register the Marmot materials exposed by this model.
 + *
 + * Marmot's hypoelastic factory starts empty; the solvers that use Marmot
-+ * register the set they support.  Only small-strain materials are listed;
-+ * the automatic-differentiation family needs a specific Eigen version and is
++ * register the set they support.  Only small-strain materials are listed; the
++ * automatic-differentiation family needs a specific Eigen version and is
 + * intentionally excluded (docs/STAGE1_VERIFICATION.md §7.6).
++ *
++ * The registered names are what a deck writes as ``model="..."``.  Property
++ * counts (in order, all ";"-separated in the deck):
++ *
++ *   LinearElastic              E, nu                       (2)
++ *   VonMises                   E, nu, yieldStress, HLin,   (7, last is density)
++ *                              deltaYieldStress, delta, density
++ *   RankineSofteningPlasticity E, nu, ...                  (7, last is density)
++ *   LinearViscoElasticWiechert                             (8+, last is density)
++ *
++ * See `geos-extension/README.md` for the per-material property lists.
 + */
 +void ensureMarmotMaterialsRegistered()
 +{
@@ -1368,6 +1382,9 @@ index 0000000000..997bc8248f
 +  {
 +    using namespace Marmot::Registry;
 +    MaterialHypoElasticFactory::registerMaterial< Marmot::Materials::LinearElastic >( "LinearElastic" );
++    MaterialHypoElasticFactory::registerMaterial< Marmot::Materials::VonMisesModel >( "VonMises" );
++    MaterialHypoElasticFactory::registerMaterial< Marmot::Materials::RankineSofteningPlasticity >( "RankineSofteningPlasticity" );
++    MaterialHypoElasticFactory::registerMaterial< Marmot::Materials::LinearViscoElasticWiechert >( "LinearViscoElasticWiechert" );
 +    return true;
 +  }();
 +  (void) once;

@@ -103,6 +103,27 @@ the *porous* wrapper, exactly as `<ElasticIsotropic>` is wrapped by
 (`PorousMFront` for MFront; the same `solidModelName` linkage as the built-in
 porous solids.)
 
+### Marmot materials the adapter registers
+
+`MarmotSolidModel.cpp:ensureMarmotMaterialsRegistered` is the list a deck can
+ask for with `model="..."`, and the flat property array each one expects (all
+`;`-separated, in the material's own order):
+
+| `model` | properties, in order |
+|---|---|
+| `LinearElastic` | `E;nu` — what a deck's elastic moduli map onto |
+| `VonMises` | `E;nu;yieldStress;HLin;deltaYieldStress;delta;density` (J2 plasticity, linear hardening) |
+| `RankineSofteningPlasticity` | 7 values, `E;nu;…;density` — see `RankineSoftening.h` (tension softening) |
+| `LinearViscoElasticWiechert` | 8+ values, `E;nu;…;density` — viscoelastic, rate dependent |
+
+Only `LinearElastic` has a deck-independent mapping, which is why the panel maps
+a deck's moduli for it and asks for the array for the others.  The
+automatic-differentiation family (`ADLinearElastic`, `ADVonMises`) is
+deliberately **not** registered — it needs a different Eigen
+(`docs/STAGE1_VERIFICATION.md` §7.6).  An image built from an older patch knows
+only `LinearElastic`, and the adapter says so explicitly when a deck asks for
+another model.
+
 * `library` is passed to MGIS as-is: an absolute path, a path relative to the
   working directory, or a bare name found on `LD_LIBRARY_PATH`.
 * `materialProperties` lists exactly the properties the behaviour declares

@@ -42,11 +42,17 @@ TFEL_MGIS_PAIRING = {
 # The Hoek–Brown behaviour developed for OpenGeoSys (BSD-3-Clause), the
 # priority model of the Task-2 extension.  Compiled independently of OGS:
 # the source is a single self-contained .mfront file.
-# Marmot materials the panel offers in the Quick-process form.  The solver
-# image must have them registered in the adapter
-# (MarmotSolidModel.cpp:ensureMarmotMaterialsRegistered) -- today that is only
-# LinearElastic, which takes (E, nu) and is what a deck's elastic moduli map to.
-MARMOT_MODELS = ("LinearElastic",)
+# Marmot materials the panel offers in the Quick-process form, with a short
+# property hint.  The solver image must have them registered in the adapter
+# (MarmotSolidModel.cpp:ensureMarmotMaterialsRegistered) -- the dfn-geos-mat
+# image built from the current patch registers these four.  Only LinearElastic
+# takes exactly (E, nu), so only it can be mapped automatically from a deck.
+MARMOT_MODELS = {
+    "LinearElastic": "elastic — maps the deck's E;nu automatically",
+    "VonMises": "J2 plasticity — E;nu;yieldStress;HLin;deltaYieldStress;delta;density",
+    "RankineSofteningPlasticity": "tension softening — E;nu;…;density (see the docs)",
+    "LinearViscoElasticWiechert": "viscoelastic — E;nu;…;density (see the docs)",
+}
 
 # The OGS Hoek-Brown behaviour is baked into dfn-geos-mat (the setup builders
 # compile it there), so it needs no Materials-page step.  The path constant

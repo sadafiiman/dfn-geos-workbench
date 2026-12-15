@@ -1057,10 +1057,9 @@ class Handler(BaseHTTPRequestHandler):
             f'{R.esc(Path(path).name)}</option>'
             for name, path in libs)
         marmot_options = "".join(
-            f'<option value="{R.esc(model)}">{R.esc(model)}'
-            f'{" (elastic, maps the deck\'s moduli)" if model == "LinearElastic" else ""}'
-            f'</option>'
-            for model in MAT.MARMOT_MODELS)
+            f'<option value="{R.esc(model)}">{R.esc(model)} — '
+            f'{R.esc(hint)}</option>'
+            for model, hint in MAT.MARMOT_MODELS.items())
         mat_ready = panel.config.geos_mat_ready()
         mat_image = panel.config.geos_mat_image()
         if mat_ready:
