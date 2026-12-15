@@ -476,6 +476,41 @@ Hoek–Brown library — is in `docs/STAGE2_VERIFICATION.md` and in
 `samples/flagship/marmot_tests/`, and `samples/flagship_report.py` re-runs the
 whole suite end to end.
 
+### 13.4 A different model per layer (per-region constitutive models)
+
+GEOS assigns constitutive models **per element region**: every
+`CellElementRegion` (a layer or zone of the mesh) has its own `materialList`,
+so one deck can run built-in GEOS, Marmot and MFront models in different
+layers at the same time. The panel reads and drives that.
+
+* **See what each layer uses.** On a case page the **Constitutive review**
+  table lists every region, the constitutive model it uses, that model's
+  parameter values and an *OK for run* / *needs changes* verdict.
+
+* **Confirm or change it.** The **Assign constitutive model per region** table
+  has one row per solid: pick the backend (built-in / Marmot / MFront) and,
+  for the external backends, the model or behaviour and the property values.
+  *Save assignments* stores the choices on the case. Layers that share a solid
+  share a row, and *All built-in / All Marmot / All MFront* set every row at
+  once, so a 100-layer deck stays manageable.
+
+* **Start from a layered deck.** The **Layered model** page (`/layers`) builds
+  a solid-mechanics deck with one element region per layer from a simple list
+  of thicknesses — `4,4,4,4,4` for 20 m of five 4 m layers — and creates a case
+  from it.
+
+When the GEOS stage runs, each solid is rewritten to the backend it names,
+producing a `<deck>__regions.xml` variant next to your upload (which is never
+modified); every MFront behaviour library is staged next to the deck (a case
+may use several), and the per-region report of the deck that will actually run
+is written to `logs/constitutive_review.md`. A layer left as *built-in* keeps
+its original GEOS model untouched.
+
+> **Verified end to end.** A generated five-layer column with layer 1 on
+> MFront, layers 2 and 5 built-in, and layers 3–4 on Marmot runs cleanly in the
+> `dfn-geos-mat` image (`conversion/layers.py` builds the deck,
+> `panel/constitutive.py` rewrites it).
+
 ---
 
 ## Step 14 — Files: upload, preview, download, delete
@@ -574,6 +609,8 @@ and writes these ordinary files.
 | **artifact** | a file a stage produced that the panel considers notable |
 | **TFEL / MFront / MGIS** | the toolchain for writing constitutive models outside GEOS |
 | **Marmot** | a library of such models |
+| **element region** | a named group of cells (a layer or zone) that shares one material list |
+| **per-region constitutive model** | giving each element region its own model (built-in, Marmot or MFront) in one deck |
 
 ---
 

@@ -1909,7 +1909,21 @@ class Handler(BaseHTTPRequestHandler):
         into shared libraries, verifies them with MTest (including the
         OpenGeoSys Hoek–Brown model) and generates the GEOS XML section for
         them. See <code>docs/MATERIAL_LIBRARIES.md</code> and
-        <code>report/constitutive_libraries_report.md</code>.</p></div>
+        <code>report/constitutive_libraries_report.md</code>.</p>
+        <p><b>Per-region constitutive models</b> — GEOS assigns constitutive
+        models <i>per element region</i>, so a layered or zoned mesh can run a
+        different model in every layer — built-in, Marmot and MFront mixed in
+        one deck. On a case page the <b>Constitutive review</b> table lists each
+        region, the model it uses and its parameter values; the
+        <b>Assign constitutive model per region</b> table lets you confirm or
+        change the backend and inputs per solid, and saving stores them on the
+        case. When the GEOS stage runs, each solid is rewritten to the backend
+        it names (a <code>__regions.xml</code> variant — your upload is never
+        modified), every MFront behaviour library is staged next to the deck,
+        and the per-region report is written to
+        <code>logs/constitutive_review.md</code>. Use the
+        <a href="/layers">Layered model</a> page to generate a deck with one
+        region per layer to start from.</p></div>
         """
         self._html(200, "Guide", body, active="docs")
 
