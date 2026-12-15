@@ -73,9 +73,37 @@ Run through the panel on `dfn-geos-mat:1.0` (2026-12-15):
 | *Built-in GEOS* | done, rc=0 — `Constitutive: adding PorousElasticIsotropic porousRock`, 8 time steps, no variant written |
 | *Marmot* | done, rc=0 — `Constitutive: adding PorousMarmot porousRock` + `Marmot rock`, 8 time steps, two `__marmot.xml` variants |
 
+Both write `plot.pvd` + `plot/000000…/rank_0.vtu` (3 artifacts, registered on the
+case page).
+
+## How to see the output
+
+The deck writes **VTK** (the one change from the GEOS original — it ships a
+SILO output, which the panel does not register and ParaView cannot open without
+a plugin).
+
+1. **Case page → *Artifacts*** — the run registers `plot.pvd` and the `.vtu`
+   files. Click one to download it.
+2. **Case page → *Jobs* → the `run_geos` job → log** — the full solver output
+   (the convergence tables, the `Constitutive: adding …` lines, timing).
+3. **Case page → ⬇ Results (.zip)** — the whole case in one file.
+4. **ParaView** — open the downloaded `plot.pvd`. It is a time series over the
+   8 steps; colour by `pressure`, `totalDisplacement`, `rock_stress`,
+   `rockPorosity_porosity`, … (the `InnerWellbore` mesh makes the cylindrical
+   hole obvious).
+
+`logs/constitutive.log` on the case page holds the rewrite report (which file
+was rewritten, which solid was replaced, the wrapper retagged).
+
 ## Attribution
 
-Both files are unmodified copies of GEOS' `inputFiles/poromechanics/` decks
-(GEOS is LGPL-2.1; see the repository's `LICENSE`/`COPYRIGHT`). Keeping them
-verbatim means the numbers here and in `docs/STAGE2_VERIFICATION.md` refer to
-the same deck GEOS ships.
+Both files are copies of GEOS' `inputFiles/poromechanics/` decks (GEOS is
+LGPL-2.1; see the repository's `LICENSE`/`COPYRIGHT`). Keeping them close to the
+original means the numbers here and in `docs/STAGE2_VERIFICATION.md` refer to the
+same deck GEOS ships.
+
+**One deliberate change:** the `<Silo>` output became `<VTK>` (and the
+`outputs` event was repointed), so the result opens directly in ParaView and the
+panel registers it as an artifact. Nothing else was touched — the mesh, the
+constitutive models, the solvers, the boundary conditions and the time stepping
+are GEOS' own.

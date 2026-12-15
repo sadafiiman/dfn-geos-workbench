@@ -208,9 +208,8 @@
 
 <!-- SPHINX_WELLBORE_OUTPUT -->
 <Outputs>
-  <Silo 
-    name="siloOutput"
-    parallelThreads="1"
+  <VTK
+    name="vtkOutput"
     plotFileRoot="plot"
   />
 
