@@ -33,7 +33,8 @@ from . import ingest
 from . import materials as MAT
 from . import constitutive as CONST
 from . import preview as PV
-from .jobs import (STAGE_CONVERT, STAGE_DFN_MESH, STAGE_GEOS_RUN, JobRunner)
+from .jobs import (BLOCKED_STATUSES, STAGE_CONVERT, STAGE_DFN_MESH,
+                   STAGE_GEOS_RUN, JobRunner)
 from .pipeline import DEFAULT_FAMILIES
 
 PKG_DIR = Path(__file__).resolve().parent
@@ -903,6 +904,18 @@ class Handler(BaseHTTPRequestHandler):
 
         jobs = panel.db.list_jobs(case_id)
         job_rows = "".join(R.job_row(j) for j in jobs)
+        # a blocked job is not a failure: say what is missing and what to do
+        notice = ""
+        for j in jobs:
+            if j["status"] in BLOCKED_STATUSES:
+                details = j.get("details") or {}
+                notice = (
+                    f'<div class="card error"><h3>'
+                    f'<span class="{R.STATUS_BADGE[j["status"]]}">'
+                    f'{R.esc(j["status"])}</span> '
+                    f'{R.esc(R.BLOCKED_LABEL.get(j["status"], "blocked"))}'
+                    f'</h3><p>{R.esc(details.get("message", ""))}</p></div>')
+                break
 
         art_rows = "".join(
             f"<tr><td>{R.esc(a['kind'])}</td>"
@@ -924,10 +937,19 @@ class Handler(BaseHTTPRequestHandler):
                        else ", properties mapped from the deck's elastic moduli")
         elif backend_name == CONST.MFRONT:
             lib = params.get("mfront_library") or ""
-            detail = ("MFront behaviour <code>%s</code>" % R.esc(
-                params.get("mfront_behaviour") or "(not set)"))
+            behaviour = (params.get("mfront_behaviour") or "").strip()
+            if behaviour:
+                detail = ("MFront behaviour <code>%s</code>" % R.esc(behaviour))
+            elif lib:
+                detail = "MFront (behaviour name not set)"
+            else:
+                detail = ("MFront — the panel's built-in linear-elastic "
+                          "behaviour, prepared automatically")
             if lib:
                 detail += " from <code>%s</code>" % R.esc(Path(lib).name)
+            if not params.get("mfront_properties"):
+                detail += (", properties mapped from the deck's elastic moduli"
+                           if behaviour or not lib else "")
         else:
             detail = "Built-in GEOS models — the deck runs as uploaded."
         if CONST.needs_rewrite(backend_name):
@@ -957,6 +979,7 @@ class Handler(BaseHTTPRequestHandler):
             <a class="btn primary" href="/case/{case_id}/download.zip">⬇ Results (.zip)</a>
           </span>
         </div>
+        {notice}
         <div class="cards">
           <div class="card"><h3>Pipeline</h3><div class="stages">{stage_buttons}</div></div>
           <div class="card"><h3>Parameters</h3>
@@ -1033,6 +1056,11 @@ class Handler(BaseHTTPRequestHandler):
             f'<option value="{R.esc(path)}">{R.esc(name)} — '
             f'{R.esc(Path(path).name)}</option>'
             for name, path in libs)
+        marmot_options = "".join(
+            f'<option value="{R.esc(model)}">{R.esc(model)}'
+            f'{" (elastic, maps the deck\'s moduli)" if model == "LinearElastic" else ""}'
+            f'</option>'
+            for model in MAT.MARMOT_MODELS)
         mat_ready = panel.config.geos_mat_ready()
         mat_image = panel.config.geos_mat_image()
         if mat_ready:
@@ -1063,39 +1091,43 @@ class Handler(BaseHTTPRequestHandler):
             </select></label>
           <label>Constitutive model
             <select name="constitutive" id="constitutive">
-              <option value="builtin" selected>Built-in GEOS (run the deck as uploaded)</option>
-              <option value="marmot">Marmot — external C++ material library</option>
-              <option value="mfront">MFront — external behaviour library</option>
+              <option value="builtin" selected>Built-in GEOS — run the deck as uploaded</option>
+              <option value="marmot">Marmot — convert the deck and run it</option>
+              <option value="mfront">MFront — convert the deck and run it</option>
             </select></label>
-          <p class="muted">Marmot/MFront rewrite the deck's
-             <code>&lt;Constitutive&gt;</code> block in place (the solid model
-             is replaced, its name kept) and run it in the GEOS build with the
-             external models — {mat_note}. The uploaded deck is never
-             modified: a <code>__marmot</code>/<code>__mfront</code> variant is
-             written next to it.</p>
+          <p class="muted"><b>That is everything you have to choose.</b> For
+             Marmot and MFront the panel rewrites the deck's
+             <code>&lt;Constitutive&gt;</code> block (the solid model is
+             replaced, its name kept), compiles a behaviour if one is needed,
+             and runs the case in the GEOS build that has the external models —
+             {mat_note}. Your uploaded deck is never modified: a
+             <code>__marmot</code>/<code>__mfront</code> variant is written next
+             to it. The fields below are optional overrides.</p>
           <fieldset id="marmot-fields" hidden class="stack sub">
-            <label>Marmot model
-              <input name="marmot_model" value="LinearElastic"></label>
-            <label>Material properties (blank = map the deck's elastic moduli,
-              <code>E;nu</code>)
+            <legend>Marmot — optional</legend>
+            <label>Model
+              <select name="marmot_model">
+                {marmot_options}
+              </select></label>
+            <label>Material properties — leave blank to use the deck's moduli
               <input name="marmot_properties"
-                     placeholder="e.g. 1.495e10;0.15 — blank = auto"></label>
+                     placeholder="automatic from the deck (E;nu)"></label>
           </fieldset>
           <fieldset id="mfront-fields" hidden class="stack sub">
-            <label>Behaviour library (compiled in
-              <a href="/materials">Materials</a>)
-              <select name="mfront_library">
-                <option value="">— pick a compiled behaviour —</option>
+            <legend>MFront — optional</legend>
+            <label>Behaviour
+              <select name="mfront_library" id="mfront-library">
+                <option value="" selected>built-in linear-elastic (automatic)</option>
+                <option value="{R.esc(MAT.HOEK_BROWN_LIBRARY_IN_IMAGE)}">Hoek–Brown C2 (in the solver image)</option>
                 {lib_options}
               </select></label>
-            <label>Behaviour name
-              <input name="mfront_behaviour" placeholder="HoekBrownC2"></label>
-            <label>Material properties
-              <code>Name:value;…</code> (blank = the deck's moduli only)
+            <label>Behaviour name — leave blank to use the selected built-in one
+              <input name="mfront_behaviour" placeholder="automatic"></label>
+            <label>Material properties — leave blank to use the deck's moduli
               <input name="mfront_properties"
-                     placeholder="YoungModulus:1e4;PoissonRatio:0.2;…"></label>
-            <button class="btn" type="button" id="hb-preset">Fill the OGS
-              Hoek–Brown properties</button>
+                     placeholder="automatic (YoungModulus;PoissonRatio)"></label>
+            <button class="btn" type="button" id="hb-preset">Advanced: fill the
+              OGS Hoek–Brown set</button>
           </fieldset>
           <p class="muted">A single XML is enough when the deck is
              self-contained — the EDFM deck (<code>geos_dfn_edfm.xml</code>)
@@ -1128,12 +1160,8 @@ class Handler(BaseHTTPRequestHandler):
               {json.dumps(MAT.HOEK_BROWN["behaviour"])};
             document.querySelector('[name=mfront_properties]').value =
               {json.dumps(hb_props)};
-            var lib = document.querySelector('[name=mfront_library]');
-            for (var i = 0; i < lib.options.length; i++) {{
-              if (lib.options[i].text.toLowerCase().indexOf('hoekbrownc2') >= 0) {{
-                lib.selectedIndex = i; break;
-              }}
-            }}
+            document.querySelector('[name=mfront_library]').value =
+              {json.dumps(MAT.HOEK_BROWN_LIBRARY_IN_IMAGE)};
           }});
         }})();
         </script>"""

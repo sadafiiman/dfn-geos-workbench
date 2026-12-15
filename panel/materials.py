@@ -42,6 +42,16 @@ TFEL_MGIS_PAIRING = {
 # The Hoek–Brown behaviour developed for OpenGeoSys (BSD-3-Clause), the
 # priority model of the Task-2 extension.  Compiled independently of OGS:
 # the source is a single self-contained .mfront file.
+# Marmot materials the panel offers in the Quick-process form.  The solver
+# image must have them registered in the adapter
+# (MarmotSolidModel.cpp:ensureMarmotMaterialsRegistered) -- today that is only
+# LinearElastic, which takes (E, nu) and is what a deck's elastic moduli map to.
+MARMOT_MODELS = ("LinearElastic",)
+
+# The OGS Hoek-Brown behaviour is baked into dfn-geos-mat (the setup builders
+# compile it there), so it needs no Materials-page step.  The path constant
+# lives next to CONTAINER_PREFIX, further down.
+
 HOEK_BROWN = {
     "behaviour": "HoekBrownC2",
     "source_url": ("https://raw.githubusercontent.com/ufz/ogs/master/"
@@ -377,6 +387,9 @@ def detect_environment(mfront_exe: str = "", mgis_python: str = "",
 CONTAINER_WORKDIR = "/work"                  # the panel mounts materials/ here
 CONTAINER_PREFIX = "/opt/materials"          # the toolchain prefix in the image
 CONTAINER_GALLERY_LIB = f"{CONTAINER_PREFIX}/lib"
+# The OGS Hoek-Brown behaviour the setup builders compile into dfn-geos-mat, so
+# the Quick-process form can offer it without a Materials-page step.
+HOEK_BROWN_LIBRARY_IN_IMAGE = f"{CONTAINER_PREFIX}/hoek_brown/libHoekBrownC2.so"
 MATERIALS_IMAGE_PREFERENCE = ("dfn-materials:1.0", "dfn-materials:latest")
 _MATERIALS_IMAGE_TTL = 20.0
 _materials_cache: dict[str, tuple[float, str]] = {}

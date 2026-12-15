@@ -104,6 +104,7 @@ label.chk input { width: auto; }
 .badge-running { color: var(--accent2); border-color: var(--accent2); }
 .badge-done { color: var(--ok); border-color: var(--ok); }
 .badge-failed { color: var(--bad); border-color: var(--bad); }
+.badge-blocked { color: var(--accent2); border-color: var(--accent2); }
 .badge-queued { color: var(--muted); }
 
 .warn { color: #a4510b; font-weight: 600; }

@@ -110,7 +110,7 @@ The *constitutive model* selector chooses how the GEOS deck's
 |---|---|
 | **Built-in GEOS** (default) | the deck runs exactly as uploaded |
 | **Marmot** | the deck's solid model is replaced by `<Marmot>` (name kept); give a Marmot model (`LinearElastic`) and properties, or leave the properties blank to map the deck's elastic moduli (`E;nu`) |
-| **MFront** | the solid model is replaced by `<MFront>` with a compiled behaviour library (Materials page) + behaviour name + properties; the *Fill the OGS Hoek–Brown properties* button fills the reference set |
+| **MFront** | the solid model is replaced by `<MFront>` with a behaviour library — **none of that needs you**: the panel compiles its built-in linear-elastic behaviour on first use and caches it. The optional fields pick a different behaviour (a compiled one, or the OGS Hoek–Brown that ships in the solver image); *Fill the OGS Hoek–Brown properties* fills the reference set |
 
 Marmot/MFront cases are rewritten as a `*__marmot.xml` / `*__mfront.xml`
 variant next to the original deck (which is never modified) and run in the
@@ -428,6 +428,11 @@ detects `*.xml` and runs stage 3 on the runnable deck. Decks that only
 **E. Run a GEOS sample with Marmot or MFront** — same upload, but set
 *Constitutive model* to **Marmot** (or **MFront**) before **Process**.
 
+That is the whole flow: **upload + pick the backend**. The panel does the rest
+in the backend — it reads the deck's solid, converts its elastic moduli, writes
+the `<Marmot>`/`<MFront>` element into a variant deck, and for MFront compiles
+its built-in behaviour the first time (nothing to set up first).
+
 * The deck's `<Constitutive>` solid model is replaced in place, keeping its
   `name`, so every solver and `ElementRegions` reference keeps working; the
   poromechanics wrapper is replaced too
@@ -467,6 +472,9 @@ deck's `YoungModulus`/`PoissonRatio`.
 | Stage 1 fails with `Missing percent of mesh is larger than tolerance` | The conforming DFM mesh lost sliver triangles; the panel already passes `allowed_percentage=5` — for very dense networks refine `h` |
 | Stage 3 fails: *"GEOS is not configured"* | Set *GEOS backend* = `docker` (leave the image blank — a local `dfn-geos:*` image is auto-detected), or point *GEOS executable* at a binary. Build the image once; if you only need the mesh and the decks, ignore this stage |
 | Stage 3 fails: *"needs files that are not in this case"* | Upload the named files (mesh `.vtm`/`.vtu`, PVT/relative-permeability tables `.txt`) together with the XML — loose files are fine, no zip needed. A single XML only works for self-contained decks such as `geos_dfn_edfm.xml` |
+| A job shows **`needs-files`** (amber) instead of failing | The panel already knows what is missing: it lists the files the deck points at that are not in the case. Upload them and run the stage again |
+| A job shows **`unsupported`** | The deck's solid model cannot stand in for the chosen backend — only elastic solids can (Marmot's `LinearElastic`, the MFront behaviours). The message names the model; either choose **Built-in GEOS**, or upload a deck whose solid is elastic (`ElasticIsotropic`, or `PorousElasticIsotropic` in a poromechanics deck) |
+| A job shows **`needs-config`** | Something the panel cannot find on its own: no materials toolchain for the built-in MFront behaviour (build `dfn-materials:1.0`), no solver image with the external models, or an MFront library picked without a behaviour name. The message says which |
 | GEOS deck fails with *"this FieldSpecification targets (an) empty set(s)"* | A source/sink box in your own deck captures no cells; align it with the mesh cell centres |
 | Output files owned by `root` after a docker job | Should not happen (the panel runs GEOS as your user and restores ownership); if it does, `docker run --rm --entrypoint chown -v "$PWD":/w ees16/dfnworks:latest -R $(id -u):$(id -g) /w` |
 | `docker: permission denied` | Add your user to the `docker` group and re-login, or run the panel with sufficient rights |

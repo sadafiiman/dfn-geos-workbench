@@ -64,6 +64,18 @@ STATUS_BADGE = {
     "done": "badge badge-done",
     "failed": "badge badge-failed",
     "canceled": "badge badge-queued",
+    # "the panel knows what is missing" outcomes: amber, with the reason on the
+    # case page and in the job log
+    "needs-files": "badge badge-blocked",
+    "unsupported": "badge badge-blocked",
+    "needs-config": "badge badge-blocked",
+}
+
+# Human wording for the blocked statuses (shown in the case-page banner).
+BLOCKED_LABEL = {
+    "needs-files": "this case needs more files",
+    "unsupported": "not supported with this constitutive model",
+    "needs-config": "one more setting is needed",
 }
 
 

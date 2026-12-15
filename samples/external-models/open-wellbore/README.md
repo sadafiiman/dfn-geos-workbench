@@ -26,39 +26,34 @@ every case (1.0e10 Pa = 1.0e4 MPa, ν = 0.2).
    steps, and *Artifacts* holds `plot.pvd` + the `.vtu` files (open the `.pvd`
    in ParaView, colour by `totalDisplacement` / `shale_stress`).
 
-## Run the MFront demo (2 steps: compile once, then run)
+## Run the MFront demo (upload the built-in deck, pick MFront)
 
-A hand-written `<MFront>` deck has to name its library by an *absolute* path
-inside the image, and the only behaviour the image ships that way is the OGS
-**Hoek-Brown** — a plastic model that this deck cannot feed: the deck starts
-from a stress-free state and the return mapping fails as soon as the load
-ramps. (Use `samples/external-models/kirsch/mfront/` for Hoek-Brown: that deck
-starts from a confined in-situ stress, which is what the model needs.)
-
-So the MFront demo goes through the panel, which is the intended workflow and
-also shows the Materials page:
-
-1. **Materials** page → paste the contents of
-   `IsotropicLinearElasticity.mfront` into the source box → **Compile**
-   (optional: **Verify** runs MTest on it).
-2. **Quick process** → upload **`builtin/OpenWellbore.xml`** →
-   *Constitutive model*: **MFront** → pick the freshly compiled
-   `IsotropicLinearElasticity` library, behaviour name
-   `IsotropicLinearElasticity`, properties
-   `YoungModulus:1.0e10;PoissonRatio:0.2` → **Process**.
-3. The panel rewrites `<ElasticIsotropic>` into
+1. **Quick process** → *Files*: **`builtin/OpenWellbore.xml`** →
+   *Constitutive model*: **MFront** → **Process**. That is all:
+   the panel compiles `IsotropicLinearElasticity` on first use (a few seconds,
+   then cached) and rewrites `<ElasticIsotropic>` into
 
    ```xml
    <MFront name="shale" library="./libIsotropicLinearElasticity.so"
            behaviour="IsotropicLinearElasticity"
-           materialProperties="YoungModulus:1.0e10;PoissonRatio:0.2"/>
+           materialProperties="YoungModulus:1.0000022e+10;PoissonRatio:0.19999994"/>
    ```
 
-   copies the compiled library into the case, and runs it. The log shows
+   copies the library into the case, and runs it. The log shows
    `MFront model 'shale': behaviour 'IsotropicLinearElasticity' loaded …`.
 
-`IsotropicLinearElasticity.mfront` is 12 lines and uses the MFront
-`StandardElasticity` brick, so it is also a template for your own behaviours.
+`IsotropicLinearElasticity.mfront` is the source the panel compiles (12 lines on
+the MFront `StandardElasticity` brick) — it is here for reference, and as a
+template for your own behaviours: paste it on the Materials page, change it,
+compile, then pick the result in the form.
+
+### Picking a different behaviour
+
+The MFront fields are optional overrides. The *Behaviour* dropdown offers the
+panel's built-in behaviour plus anything compiled on the Materials page, and the
+OGS Hoek–Brown that ships inside the solver image. Note that Hoek–Brown is a
+**plastic** model: it needs a confined, self-equilibrated initial state, which
+this zero-stress deck lacks — use `kirsch/mfront/` for it, not this deck.
 
 ## Verified
 
@@ -69,7 +64,7 @@ all `done`, rc=0, `plot.pvd` registered:
 |---|---|
 | `builtin/` | `Constitutive: adding ElasticIsotropic shale` |
 | `marmot/` | `Constitutive: adding Marmot shale` |
-| `builtin/` + MFront + the compiled behaviour | `Constitutive: adding MFront shale` — behaviour loaded, `OpenWellbore__mfront.xml` written |
+| `builtin/` + **MFront**, no other input | `Constitutive: adding MFront shale` — the built-in behaviour was compiled on first use (17 s) and reused on the next run (4 s), `OpenWellbore__mfront.xml` written |
 
 ## Attribution
 
