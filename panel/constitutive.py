@@ -36,6 +36,7 @@ BACKENDS = (BUILTIN, MARMOT, MFRONT)
 
 # The deck element an external backend maps onto.
 EXTERNAL_TAG = {MARMOT: "Marmot", MFRONT: "MFront"}
+EXTERNAL_TAGS = frozenset(EXTERNAL_TAG.values())
 # ... and its poromechanics wrapper (`PorousSolid<MODEL, ConstantPermeability>`,
 # registered by PorousSolid.cpp in the geos-extension patch).
 POROUS_TAG = {MARMOT: "PorousMarmot", MFRONT: "PorousMFront"}
@@ -73,6 +74,12 @@ CARRIED_ATTRS = ("defaultDensity", "defaultThermalExpansionCoefficient")
 # `Porous<Solid>` form — a `Porous<Solid>CarmanKozenyPermeability` wrapper has
 # no equivalent and its solid must be left alone.
 SUPPORTED_WRAPPERS = frozenset(f"Porous{solid}" for solid in REPLACEABLE_SOLIDS)
+
+# Wrappers the *mixed* rewrite can retag in step with their solid: the plain
+# `Porous<Solid>` forms, built-in or external (`PorousMarmot` -> `PorousMFront`
+# when a solid changes backend).  A `Porous<Solid>CarmanKozeny...` wrapper has no
+# external counterpart and blocks the rewrite, as in the single-backend path.
+CONVERTIBLE_WRAPPERS = SUPPORTED_WRAPPERS | frozenset(POROUS_TAG.values())
 
 _INCLUDE_RE = re.compile(r'<File\b[^>]*\bname\s*=\s*"([^"]+)"')
 _PROLOG_RE = re.compile(r"(?s)\A(.*?)(<Problem\b)")
@@ -432,12 +439,12 @@ def rewrite_deck_mixed(deck_text: str, assignments: dict, *,
             added.append(name)
             changed = True
             continue
-        if leaf.tag not in REPLACEABLE_SOLIDS:
+        if leaf.tag not in REPLACEABLE_SOLIDS and leaf.tag not in EXTERNAL_TAGS:
             skipped_solids.append((name, str(leaf.tag)))
             notes.append(f"{name}: <{leaf.tag}> has no external-model form")
             continue
         blockers = [w for w in wrapper_by_solid.get(name, [])
-                    if w.tag not in SUPPORTED_WRAPPERS]
+                    if w.tag not in CONVERTIBLE_WRAPPERS]
         if blockers:
             skipped_solids.append((name, blockers[0].tag))
             notes.append(f"{name} (wrapped by <{blockers[0].tag}>, which has no "
@@ -448,6 +455,8 @@ def rewrite_deck_mixed(deck_text: str, assignments: dict, *,
             (needs_inputs if kind == "inputs" else skipped_solids).append(
                 f"{name} ({why})")
             continue
+        if element.tag == leaf.tag and element.attrib == leaf.attrib:
+            continue                       # already exactly this: nothing to do
         const[list(const).index(leaf)] = element
         replaced.append(name)
         backend_of_replaced[name] = backend
@@ -456,7 +465,7 @@ def rewrite_deck_mixed(deck_text: str, assignments: dict, *,
     # wrappers follow their solid, in step with the backend it was given
     for child in list(const):
         solid = child.get("solidModelName") if isinstance(child.tag, str) else None
-        if (isinstance(child.tag, str) and child.tag in SUPPORTED_WRAPPERS
+        if (isinstance(child.tag, str) and child.tag in CONVERTIBLE_WRAPPERS
                 and solid in backend_of_replaced):
             child.tag = POROUS_TAG[backend_of_replaced[solid]]
             wrappers.append(child.get("name") or "?")

@@ -384,6 +384,30 @@ class MixedRewriteTests(unittest.TestCase):
         self.assertIn("unknown backend", res.note)
         self.assertIn("<ElasticIsotropic", res.text)
 
+    def test_converts_an_existing_external_entry(self):
+        # rock3 is <Marmot>; assigning it MFront replaces the entry in place
+        res = C.rewrite_deck_mixed(self.LAYERED, {
+            "rock3": {"backend": "mfront", "library": "libHB.so",
+                      "behaviour": "HB", "properties": "UCS:30"}})
+        self.assertTrue(res.changed)
+        self.assertEqual(res.replaced, ["rock3"])
+        self.assertIn('<MFront name="rock3"', res.text)
+        self.assertNotIn('<Marmot name="rock3"', res.text)
+
+    def test_porous_wrapper_follows_a_backend_change(self):
+        deck = """<Problem><Constitutive>
+        <PorousMarmot name="porousRock" solidModelName="rock"
+          porosityModelName="p" permeabilityModelName="k"/>
+        <Marmot name="rock" model="LinearElastic"
+          materialProperties="1.0e9;0.2"/>
+        </Constitutive></Problem>"""
+        res = C.rewrite_deck_mixed(deck, {
+            "rock": {"backend": "mfront", "library": "libX.so",
+                     "behaviour": "X", "properties": "YoungModulus:1.0e9"}})
+        self.assertTrue(res.changed)
+        self.assertIn("<PorousMFront", res.text)
+        self.assertNotIn("<PorousMarmot", res.text)
+
     def test_added_marmot_without_properties_needs_inputs(self):
         deck = """<Problem>
         <Constitutive><ElasticIsotropic name="rock"
