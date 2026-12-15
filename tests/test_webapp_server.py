@@ -330,5 +330,51 @@ class PerRegionReviewTests(unittest.TestCase):
         self.assertEqual(regions["rock2"], {"backend": "builtin"})
 
 
+class LayeredPageTests(unittest.TestCase):
+    """The layered-model page: generate a deck and create a case."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.panel = Panel(home=Path(tmp.name))
+
+    def _handler(self):
+        handler = Handler.__new__(Handler)
+        handler.server = type("S", (), {"panel": self.panel})()
+        return handler
+
+    def test_page_renders_the_form(self):
+        handler = self._handler()
+        pages = []
+        handler._html = lambda code, title, body, active="": pages.append(body)
+        handler.page_layers()
+        self.assertIn("Layered model", pages[0])
+        self.assertIn('name="layers"', pages[0])
+
+    def test_post_creates_a_case_with_a_layered_deck(self):
+        handler = self._handler()
+        handler._form = lambda: {"name": "col", "layers": "4,4,4,4,4",
+                                 "top": "0", "x": "2", "y": "2",
+                                 "young": "1e10", "poisson": "0.25",
+                                 "density": "2700"}
+        redirects = []
+        handler._redirect = lambda path: redirects.append(path)
+        handler.action_layers()
+        case = self.panel.db.list_cases()[0]
+        self.assertEqual(case["name"], "col")
+        self.assertEqual(redirects, [f"/case/{case['id']}"])
+        deck = (self.panel.case_dir(case) / "layered.xml").read_text()
+        self.assertEqual(deck.count("<CellElementRegion"), 5)
+
+    def test_a_bad_layer_spec_reports_an_error(self):
+        handler = self._handler()
+        handler._form = lambda: {"name": "col", "layers": "4,0,4"}
+        pages = []
+        handler._html = lambda code, title, body, active="": pages.append(body)
+        handler.action_layers()
+        self.assertIn("Could not build the layers", pages[0])
+        self.assertEqual(self.panel.db.list_cases(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

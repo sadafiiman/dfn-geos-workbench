@@ -658,6 +658,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.page_dashboard()
         if path == "/quick":
             return self.page_quick()
+        if path == "/layers":
+            return self.page_layers()
         if path == "/static/style.css":
             return self._static("static/style.css", "text/css")
         if path == "/static/app.js":
@@ -707,6 +709,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.action_case_new()
         if path == "/quick":
             return self.action_quick()
+        if path == "/layers":
+            return self.action_layers()
         m = re.fullmatch(r"/case/(\d+)/run", path)
         if m:
             form = self._form()
@@ -828,7 +832,8 @@ class Handler(BaseHTTPRequestHandler):
         <div class="row">
           <div class="card grow">
             <div class="card-head"><h2>Cases</h2>
-              <a class="btn" href="/case/new">＋ New case</a></div>
+              <a class="btn" href="/case/new">＋ New case</a>
+              <a class="btn" href="/layers">Layered model</a></div>
             <table><thead><tr><th>Name</th><th>Description</th>
               <th>Created</th><th>Jobs</th><th></th></tr></thead>
               <tbody>{rows or '<tr><td colspan=5 class="empty">No cases yet — create one.</td></tr>'}</tbody></table>
@@ -1423,6 +1428,88 @@ class Handler(BaseHTTPRequestHandler):
                                          "detected": info,
                                          "action": action},
                                 chain=chain[1:])
+        self._redirect(f"/case/{case_id}")
+
+    def page_layers(self, error: str = ""):
+        """The layered-model form: a deck with one region per layer."""
+        error_html = f'<p class="warn">{error}</p>' if error else ""
+        body = f"""
+        <div class="card narrow">
+        <h2>Layered model</h2>
+        <p class="muted">Build a solid-mechanics deck with <b>one element region
+        per layer</b>, each with its own solid — the starting point for assigning
+        a different constitutive model (built-in, Marmot or MFront) to every
+        layer. Layers run downwards from the top.</p>
+        {error_html}
+        <form method="post" action="/layers" class="stack">
+          <label>Name<input name="name" required pattern="[A-Za-z0-9_\\-]+"
+            title="letters, digits, _ and -" placeholder="layered_column"></label>
+          <label>Layers — thicknesses in metres, optionally named
+            <input name="layers" value="4,4,4,4,4"
+              placeholder="4,4,4,4,4   or   cap:2, reservoir:8, base:10"></label>
+          <fieldset><legend>Geometry & material (per layer)</legend>
+            <div class="grid3">
+              <label>Surface z (m)<input name="top" type="number" step="any"
+                value="0"></label>
+              <label>X extent (m)<input name="x" type="number" step="any"
+                value="2"></label>
+              <label>Y extent (m)<input name="y" type="number" step="any"
+                value="2"></label>
+            </div>
+            <div class="grid3">
+              <label>Young's modulus (Pa)<input name="young" type="number"
+                step="any" value="1e10"></label>
+              <label>Poisson's ratio<input name="poisson" type="number"
+                step="any" value="0.25"></label>
+              <label>Density (kg/m³)<input name="density" type="number"
+                step="any" value="2700"></label>
+            </div>
+          </fieldset>
+          <p class="muted">Every layer starts as an elastic solid; open the case
+          afterwards to give each layer its own model in the
+          <b>Assign constitutive model per region</b> table.</p>
+          <button class="btn primary">Create layered case</button>
+        </form>
+        </div>"""
+        self._html(200, "Layered model", body, active="layers")
+
+    def action_layers(self):
+        """Generate a layered deck and create a case from it."""
+        from conversion import layers as LAYERS
+        panel = self.panel
+        form = self._form()
+        name = (form.get("name") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_\-]+", name):
+            return self.page_layers("Give the case a name (letters, digits, "
+                                    "_ and -).")
+        try:
+            layers = LAYERS.parse_layers(form.get("layers", ""))
+            deck = LAYERS.layered_deck(
+                layers=layers,
+                top=float(form.get("top") or 0.0),
+                x=(-abs(float(form.get("x") or 2.0)) / 2.0,
+                   abs(float(form.get("x") or 2.0)) / 2.0),
+                y=(-abs(float(form.get("y") or 2.0)) / 2.0,
+                   abs(float(form.get("y") or 2.0)) / 2.0),
+                title=name, density=float(form.get("density") or 2700.0),
+                young=float(form.get("young") or 1.0e10),
+                poisson=float(form.get("poisson") or 0.25))
+        except ValueError as exc:
+            return self.page_layers(f"Could not build the layers: {R.esc(exc)}")
+        existing = {c["name"] for c in panel.db.list_cases()}
+        base, n = name, 2
+        while name in existing:
+            name = f"{base}-{n}"
+            n += 1
+        case_id = panel.db.create_case(
+            name, "layered model", {"source": "layers", "deck": "layered.xml",
+                                    "layers": [l.name for l in layers]})
+        case_dir = panel.case_dir(panel.db.get_case(case_id))
+        case_dir.mkdir(parents=True, exist_ok=True)
+        deck_path = case_dir / "layered.xml"
+        deck_path.write_text(deck, encoding="utf-8")
+        panel.db.add_artifact(case_id, "input", "layered.xml",
+                              deck_path.stat().st_size)
         self._redirect(f"/case/{case_id}")
 
     def download_zip(self, case_id: int):
