@@ -1054,8 +1054,8 @@ class Handler(BaseHTTPRequestHandler):
         # Materials page produced, and the OGS Hoek-Brown preset.
         libs = _list_compiled_libraries(panel.materials_root)
         lib_options = "".join(
-            f'<option value="{R.esc(path)}">{R.esc(name)} — '
-            f'{R.esc(Path(path).name)}</option>'
+            f'<option value="{R.esc(path)}" data-behaviour="{R.esc(name)}">'
+            f'{R.esc(name)} — {R.esc(Path(path).name)}</option>'
             for name, path in libs)
         marmot_options = "".join(
             f'<option value="{R.esc(model)}">{R.esc(model)} — '
@@ -1117,11 +1117,11 @@ class Handler(BaseHTTPRequestHandler):
             <legend>MFront — optional</legend>
             <label>Behaviour
               <select name="mfront_library" id="mfront-library">
-                <option value="" selected>built-in linear-elastic (automatic)</option>
-                <option value="{R.esc(MAT.HOEK_BROWN_LIBRARY_IN_IMAGE)}">Hoek–Brown C2 (in the solver image)</option>
+                <option value="" data-behaviour="" selected>built-in linear-elastic (automatic)</option>
+                <option value="{R.esc(MAT.HOEK_BROWN_LIBRARY_IN_IMAGE)}" data-behaviour="{R.esc(MAT.HOEK_BROWN['behaviour'])}">Hoek–Brown C2 (in the solver image)</option>
                 {lib_options}
               </select></label>
-            <label>Behaviour name — leave blank to use the selected built-in one
+            <label>Behaviour name — filled in by the library you pick
               <input name="mfront_behaviour" placeholder="automatic"></label>
             <label>Material properties — leave blank to use the deck's moduli
               <input name="mfront_properties"
@@ -1154,6 +1154,16 @@ class Handler(BaseHTTPRequestHandler):
           }}
           sel.addEventListener('change', sync); sync();
           var hb = document.getElementById('hb-preset');
+          var libSel = document.getElementById('mfront-library');
+          var behField = document.querySelector('[name=mfront_behaviour]');
+          // picking a library carries the behaviour it implements (the option
+          // says which); the built-in entry clears the field again
+          if (libSel && behField) {{
+            libSel.addEventListener('change', function () {{
+              var opt = libSel.options[libSel.selectedIndex];
+              behField.value = opt.getAttribute('data-behaviour') || '';
+            }});
+          }}
           if (hb) hb.addEventListener('click', function () {{
             sel.value = 'mfront'; sync();
             document.querySelector('[name=mfront_behaviour]').value =

@@ -418,19 +418,43 @@ def _mfront_library(params: dict, case_dir: Path, docker: bool,
     return f"./{dest.name}" if docker else str(dest)
 
 
+def _behaviour_from_library(library: str) -> str:
+    """The behaviour a ``lib<Behaviour>.so`` most likely implements.
+
+    MFront's own default output name is the generic ``libBehaviour.so``, which
+    says nothing, so that case returns "" (the caller then asks for the name).
+    """
+    if not library:
+        return ""
+    stem = Path(library).stem
+    name = stem[3:] if stem.lower().startswith("lib") else stem
+    if name.lower() in ("behaviour", "behavior", ""):
+        return ""
+    return name
+
+
 def _mfront_inputs(config: Config, params: dict, case_dir: Path, docker: bool,
                    notes: list[str]) -> tuple[str, str]:
     """``(library, behaviour)`` for the MFront backend.
 
-    What the case specifies wins.  Otherwise the built-in behaviour catalog is
-    used — compiled on demand and cached — so uploading a deck and picking
-    MFront needs no manual compile step.  Returns ``("", "")`` when neither is
-    available; the caller reports that.
+    What the case specifies wins.  A library on its own is enough when its name
+    says which behaviour it holds (``libHoekBrownC2.so``); otherwise the
+    built-in behaviour catalog is used — compiled on demand and cached — so
+    uploading a deck and picking MFront needs no manual compile step.  Returns
+    ``("", "")`` when nothing usable is available; the caller reports that.
     """
     library = _mfront_library(params, case_dir, docker)
     behaviour = (params.get("mfront_behaviour") or "").strip()
     if library:
-        return library, behaviour          # explicit (library may still be named)
+        if behaviour:
+            return library, behaviour
+        inferred = _behaviour_from_library(
+            params.get("mfront_library") or library)
+        if inferred:
+            notes.append(f"behaviour name not given: using '{inferred}' from "
+                         f"the library name")
+            return library, inferred
+        return library, ""      # caller reports the missing name
 
     from . import mfront_catalog as CAT
     name = behaviour or CAT.DEFAULT

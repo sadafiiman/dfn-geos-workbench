@@ -315,6 +315,32 @@ class ConstitutiveStageTests(unittest.TestCase):
         log = (self.case_dir / "logs" / "constitutive.log").read_text()
         self.assertIn("built-in behaviour IsotropicLinearElasticity", log)
 
+    def test_mfront_infers_the_behaviour_from_the_library_name(self):
+        """A library on its own is enough when its name says what it holds."""
+        lib = self.case_dir.parent / "libHoekBrownC2.so"
+        lib.write_bytes(b"\x7fELF")
+        case = {"name": "c", "params": {
+            "deck": "deck.xml", "constitutive": "mfront",
+            "mfront_library": str(lib),
+            "mfront_properties": "UniaxialCompressiveStrengthF:30.0"}}
+        jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        variant = (self.case_dir / "deck__mfront.xml").read_text()
+        self.assertIn('behaviour="HoekBrownC2"', variant)
+        log = (self.case_dir / "logs" / "constitutive.log").read_text()
+        self.assertIn("using 'HoekBrownC2' from the library name", log)
+
+    def test_mfront_with_a_generic_library_name_still_asks(self):
+        """libBehaviour.so says nothing: the panel asks instead of guessing."""
+        lib = self.case_dir.parent / "libBehaviour.so"
+        lib.write_bytes(b"\x7fELF")
+        case = {"name": "c", "params": {
+            "deck": "deck.xml", "constitutive": "mfront",
+            "mfront_library": str(lib)}}
+        with self.assertRaises(jobs.StageBlocked) as ctx:
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_CONFIG)
+        self.assertIn("behaviour name", str(ctx.exception))
+
     def test_mfront_when_the_built_in_behaviour_cannot_be_compiled(self):
         with mock.patch("panel.mfront_catalog.ensure_compiled",
                         return_value={"ok": False, "library": "",
