@@ -154,7 +154,10 @@ if ($WithGeosMat) {
     # the suite even starts.  A unique name means nothing has to be removed.
     $work = Join-Path $repo (".tmp\geos-mat-verify-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
     [System.IO.Directory]::CreateDirectory($work) | Out-Null
-    Copy-Item -Recurse (Join-Path $repo "geos-tests\stage2") $work
+    # Copy the *contents*: `Copy-Item -Recurse <src> <dst>` nests the source
+    # directory when <dst> already exists, which would put the suite at
+    # <dst>\stage2\run_stage2.sh instead of <dst>\run_stage2.sh.
+    Copy-Item -Path (Join-Path $repo "geos-tests\stage2\*") -Destination $work -Recurse -Force
     New-Item -ItemType Directory -Force (Join-Path $work "hb") | Out-Null
     # the Hoek-Brown source: freshly built images carry it (the builder
     # compiles it into /opt/materials/hoek_brown); fall back to the repo copy
