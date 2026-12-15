@@ -907,8 +907,8 @@ class Handler(BaseHTTPRequestHandler):
         # a blocked job is not a failure: say what is missing and what to do
         notice = ""
         for j in jobs:
+            details = j.get("details") or {}
             if j["status"] in BLOCKED_STATUSES:
-                details = j.get("details") or {}
                 status = j["status"]          # from the BLOCKED_STATUSES whitelist
                 notice = (
                     f'<div class="card {status}"><h3>'
@@ -916,6 +916,10 @@ class Handler(BaseHTTPRequestHandler):
                     f'{R.esc(status)}</span> '
                     f'{R.esc(R.BLOCKED_LABEL.get(status, "blocked"))}'
                     f'</h3><p>{R.esc(details.get("message", ""))}</p></div>')
+                break
+            if j["status"] == "failed" and details.get("hint"):
+                notice = ('<div class="card error"><h3>Why it failed</h3>'
+                          f'<p>{R.esc(details["hint"])}</p></div>')
                 break
 
         art_rows = "".join(
@@ -1024,10 +1028,20 @@ class Handler(BaseHTTPRequestHandler):
         log = ""
         if job["log_path"] and Path(job["log_path"]).exists():
             log = Path(job["log_path"]).read_text(errors="replace")[-200000:]
+        details = job.get("details") or {}
+        hint_html = ""
+        if details.get("hint"):
+            hint_html = (f'<div class="card error"><h3>What this means</h3>'
+                         f'<p>{R.esc(details["hint"])}</p></div>')
+        elif job["status"] in BLOCKED_STATUSES:
+            hint_html = (f'<div class="card {job["status"]}"><h3>'
+                         f'{R.esc(R.BLOCKED_LABEL.get(job["status"], "blocked"))}'
+                         f'</h3><p>{R.esc(details.get("message", ""))}</p></div>')
         body = f"""
         <div class="card-head"><h2>Job #{job['id']} · {R.esc(job['stage'])}
           <span class="{R.STATUS_BADGE.get(job['status'],'badge')}">{R.esc(job['status'])}</span></h2>
           <a class="btn" href="/case/{case['id']}">← back to {R.esc(case['name'])}</a></div>
+        {hint_html}
         <div class="card"><div class="card-head"><h3>Log</h3>
             <button class="btn copy-btn" data-copy-target="#logbox"
               title="Copy the whole log to the clipboard">⧉ Copy log</button></div>

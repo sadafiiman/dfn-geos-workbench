@@ -43,6 +43,46 @@ class StageBlocked(RuntimeError):
         super().__init__(message)
         self.status = status
 
+
+# Signatures of the failures that are *not* obvious from the solver output, each
+# with a plain-language hint.  The panel shows the hint next to the log so
+# "MFront behaviour 'X' failed to integrate the increment at element 96" does
+# not have to be decoded.  First match wins.
+_LOG_HINTS = (
+    ("failed to integrate the increment",
+     "The behaviour could not integrate the load step. A plastic behaviour — "
+     "the OGS Hoek–Brown is one — needs a confined initial state and small "
+     "load increments: reduce the time step (forceDt in the deck's <Events>), "
+     "give the deck an initial stress, or use the built-in elastic behaviour "
+     "(leave the MFront fields blank)."),
+    ("cannot load behaviour",
+     "The deck names a behaviour the chosen library does not provide. Pick the "
+     "library and its behaviour together in Quick process (the form fills the "
+     "name in from the library), or compile the behaviour on the Materials "
+     "page."),
+    ("constitutive model was not dispatched",
+     "This GEOS image predates the external-model fixes. Rebuild "
+     "dfn-geos-mat:1.0 (setup_materials_windows.ps1 -WithGeosMat)."),
+    ("Unknown state variable: ElasticStrain",
+     "This GEOS image predates the ElasticStrain fix. Rebuild "
+     "dfn-geos-mat:1.0."),
+    ('tag "PorousMarmot" is invalid',
+     "This GEOS image predates the poromechanics support. Rebuild "
+     "dfn-geos-mat:1.0."),
+    ("Nonconverged solutions not allowed",
+     "The nonlinear solver did not converge. With a plastic behaviour, reduce "
+     "the load step (forceDt) or loosen the tolerance; with an elastic one, "
+     "check the boundary conditions of the deck."),
+)
+
+
+def _log_hint(log_text: str) -> str:
+    """A plain-language hint for a failed run, or ``""``."""
+    for needle, hint in _LOG_HINTS:
+        if needle in log_text:
+            return hint
+    return ""
+
 # Default location of the GEOS binary inside the geos docker image (the image
 # used by this project installs the build tree at /opt/geos).
 GEOS_IN_CONTAINER = "/opt/geos/bin/geosx"
@@ -152,6 +192,15 @@ class JobRunner:
                 self._chown_case(case_dir)
 
             details = collect_artifacts(job["stage"], case_dir, self.config, rc)
+            if rc != 0:
+                # explain the failures that the solver output does not
+                try:
+                    tail = log_path.read_text(errors="replace")[-40000:]
+                except OSError:
+                    tail = ""
+                hint = _log_hint(tail)
+                if hint:
+                    details["hint"] = hint
             if rc == 0:
                 self._register_artifacts(job["case_id"], job["stage"],
                                          case_dir, details)

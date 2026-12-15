@@ -180,6 +180,32 @@ class ResolveDeckTests(unittest.TestCase):
                          self.case_dir / "kirsch.xml")
 
 
+class LogHintTests(unittest.TestCase):
+    """Failed runs that need decoding get a plain-language hint."""
+
+    def test_mfront_integration_failure_explains_plasticity(self):
+        hint = jobs._log_hint(
+            "... MFront behaviour 'HoekBrownC2' failed to integrate the "
+            "increment at element 96 quadrature 0 (dt=1) ...")
+        self.assertIn("plastic", hint)
+        self.assertIn("forceDt", hint)
+
+    def test_old_image_signatures_point_at_a_rebuild(self):
+        for signature in ("The constitutive model was not dispatched",
+                          "Unknown state variable: ElasticStrain",
+                          'The tag "PorousMarmot" is invalid'):
+            with self.subTest(signature=signature):
+                self.assertIn("rebuild", jobs._log_hint(signature).lower())
+
+    def test_wrong_library_and_nonconvergence(self):
+        self.assertIn("Materials page", jobs._log_hint("cannot load behaviour"))
+        self.assertIn("load step",
+                      jobs._log_hint("Nonconverged solutions not allowed"))
+
+    def test_an_unknown_failure_gets_no_hint(self):
+        self.assertEqual(jobs._log_hint("something entirely different"), "")
+
+
 class _RecordingDB:
     """A tiny in-memory jobs table for exercising ``JobRunner._run()``."""
 
