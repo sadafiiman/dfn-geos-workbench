@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -253,12 +254,45 @@ class ConstitutiveStageTests(unittest.TestCase):
         self.assertNotIn("__marmot", " ".join(argv))
         self.assertFalse((self.case_dir / "deck__marmot.xml").exists())
 
-    def test_mfront_without_a_behaviour_is_a_clear_error(self):
-        case = {"name": "c", "params": {"deck": "deck.xml",
-                                        "constitutive": "mfront"}}
-        with self.assertRaises(RuntimeError) as ctx:
-            jobs.stage_geos_run(self.Config(), case, self.case_dir)
-        self.assertIn("MFront", str(ctx.exception))
+    def test_mfront_falls_back_to_the_built_in_behaviour(self):
+        """No library given: the panel compiles the catalog behaviour itself."""
+        lib = self.case_dir.parent / "builtin-lib" / "libBehaviour.so"
+        lib.parent.mkdir(parents=True, exist_ok=True)
+        lib.write_bytes(b"\x7fELF")
+        with mock.patch("panel.mfront_catalog.ensure_compiled",
+                        return_value={"ok": True, "library": str(lib),
+                                      "behaviour": "IsotropicLinearElasticity",
+                                      "cached": False, "log": "",
+                                      "backend": "docker image dfn-materials:1.0"}):
+            case = {"name": "c", "params": {"deck": "deck.xml",
+                                            "constitutive": "mfront"}}
+            argv, _env, _cwd, _shell = jobs.stage_geos_run(
+                self.Config(), case, self.case_dir)
+        variant = (self.case_dir / "deck__mfront.xml").read_text()
+        self.assertIn('behaviour="IsotropicLinearElasticity"', variant)
+        self.assertIn('library="./libIsotropicLinearElasticity.so"', variant)
+        # the deck's moduli were mapped automatically
+        self.assertIn("YoungModulus:", variant)
+        self.assertIn("PoissonRatio:", variant)
+        self.assertTrue((self.case_dir / "libIsotropicLinearElasticity.so").is_file())
+        self.assertTrue(any("__mfront" in a for a in argv))
+        # the case log records what was done
+        log = (self.case_dir / "logs" / "constitutive.log").read_text()
+        self.assertIn("built-in behaviour IsotropicLinearElasticity", log)
+
+    def test_mfront_when_the_built_in_behaviour_cannot_be_compiled(self):
+        with mock.patch("panel.mfront_catalog.ensure_compiled",
+                        return_value={"ok": False, "library": "",
+                                      "behaviour": "IsotropicLinearElasticity",
+                                      "cached": False, "log": "mfront: not found"}):
+            case = {"name": "c", "params": {"deck": "deck.xml",
+                                            "constitutive": "mfront"}}
+            with self.assertRaises(RuntimeError) as ctx:
+                jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        message = str(ctx.exception)
+        self.assertIn("MFront is not ready", message)
+        self.assertIn("mfront: not found", message)
+        self.assertIn("Materials page", message)
 
     def test_a_deck_with_nothing_to_replace_says_why(self):
         (self.case_dir / "deck.xml").write_text(

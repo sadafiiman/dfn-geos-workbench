@@ -363,7 +363,8 @@ def _missing_input_files(xml: Path, case_dir: Path) -> list[str]:
     return sorted(set(missing))
 
 
-def _mfront_library(params: dict, case_dir: Path, docker: bool) -> str:
+def _mfront_library(params: dict, case_dir: Path, docker: bool,
+                    as_name: str = "") -> str:
     """Make the compiled behaviour available and return the deck's path to it.
 
     MGIS ``dlopen()``s ``library`` relative to the process working directory:
@@ -371,6 +372,9 @@ def _mfront_library(params: dict, case_dir: Path, docker: bool) -> str:
     native run.  The ``.so`` is copied into the case root and referenced with a
     ``./`` prefix for docker (CWD = case root) or an absolute host path for a
     native run, which is independent of the working directory.
+
+    ``as_name`` renames the copy (MFront's default output is the generic
+    ``libBehaviour.so``; ``lib<Behaviour>.so`` reads better in the case).
     """
     raw = (params.get("mfront_library") or "").strip()
     if not raw:
@@ -378,36 +382,74 @@ def _mfront_library(params: dict, case_dir: Path, docker: bool) -> str:
     src = Path(raw)
     if not src.is_file():
         return raw                  # e.g. a path baked into the image
-    dest = Path(case_dir) / src.name
+    dest = Path(case_dir) / (as_name or src.name)
     try:
         if src.resolve() != dest.resolve():
             shutil.copy2(src, dest)
     except OSError:
         return raw
-    return f"./{src.name}" if docker else str(dest)
+    return f"./{dest.name}" if docker else str(dest)
 
 
-def _prepare_external_deck(params: dict, case_dir: Path, xml: Path,
-                           backend_name: str, *, docker: bool) -> Path:
+def _mfront_inputs(config: Config, params: dict, case_dir: Path, docker: bool,
+                   notes: list[str]) -> tuple[str, str]:
+    """``(library, behaviour)`` for the MFront backend.
+
+    What the case specifies wins.  Otherwise the built-in behaviour catalog is
+    used — compiled on demand and cached — so uploading a deck and picking
+    MFront needs no manual compile step.  Returns ``("", "")`` when neither is
+    available; the caller reports that.
+    """
+    library = _mfront_library(params, case_dir, docker)
+    behaviour = (params.get("mfront_behaviour") or "").strip()
+    if library:
+        return library, behaviour          # explicit (library may still be named)
+
+    from . import mfront_catalog as CAT
+    name = behaviour or CAT.DEFAULT
+    entry = CAT.get(name)
+    if entry is None:
+        notes.append(f"unknown built-in behaviour '{name}'")
+        return "", ""
+    result = CAT.ensure_compiled(config, name)
+    if not result["ok"]:
+        notes.append(f"could not prepare the built-in behaviour "
+                     f"'{entry.name}': {result['log'][-400:]}")
+        return "", ""
+    notes.append(f"built-in behaviour {entry.name}: "
+                 f"{'reused' if result['cached'] else 'compiled'}"
+                 + (f" ({result['backend']})" if result.get("backend") else ""))
+    return (_mfront_library({"mfront_library": result["library"]}, case_dir,
+                            docker, as_name=f"lib{entry.name}.so"),
+            entry.name)
+
+
+def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
+                           xml: Path, backend_name: str, *,
+                           docker: bool) -> Path:
     """Rewrite the deck for *backend_name* and return the deck to run."""
     opts: dict = {}
     missing_inputs = ""
+    notes: list[str] = []
     if backend_name == CONST.MARMOT:
         opts["marmot_model"] = params.get("marmot_model") or "LinearElastic"
         opts["marmot_properties"] = params.get("marmot_properties") or ""
     else:
-        library = _mfront_library(params, case_dir, docker)
-        behaviour = (params.get("mfront_behaviour") or "").strip()
+        library, behaviour = _mfront_inputs(config, params, case_dir, docker,
+                                             notes)
         opts.update(mfront_library=library, mfront_behaviour=behaviour,
                     mfront_properties=params.get("mfront_properties") or "")
         # not fatal on its own: a deck that already declares <MFront> needs
         # neither (the check below only fires when a rewrite was required)
         if not (library and behaviour):
+            detail = notes[-1] if notes else (
+                "no library or behaviour was given and the built-in one "
+                "could not be prepared")
             missing_inputs = (
-                "This case selects the MFront backend but no behaviour "
-                "library/name was given. Compile a behaviour on the Materials "
-                "page, then pick it in Quick process (or set params "
-                "'mfront_library' and 'mfront_behaviour').")
+                f"MFront is not ready for this case: {detail}. Compile a "
+                "behaviour on the Materials page, or make sure the materials "
+                "toolchain is available (the dfn-materials image, or a native "
+                "MFront install). See logs/constitutive.log.")
 
     result = CONST.prepare_case(case_dir, xml, backend_name, **opts)
     logs = Path(case_dir) / "logs"
@@ -416,7 +458,7 @@ def _prepare_external_deck(params: dict, case_dir: Path, xml: Path,
         fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {backend_name} "
                  f"from {xml.relative_to(case_dir)} -> "
                  f"{result.deck.relative_to(case_dir)}\n")
-        for line in result.report:
+        for line in notes + result.report:
             fh.write(f"  {line}\n")
     if not result.changed:
         if result.already:
@@ -480,7 +522,7 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
         raise RuntimeError("No GEOS input deck found; run the conversion "
                            "stage first (or upload an XML deck)")
     if external:
-        xml = _prepare_external_deck(params, case_dir, xml, backend_name,
+        xml = _prepare_external_deck(config, params, case_dir, xml, backend_name,
                                      docker=(backend == "docker"))
     missing = _missing_input_files(xml, case_dir)
     if missing:
