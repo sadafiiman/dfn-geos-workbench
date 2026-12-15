@@ -23,6 +23,26 @@ STAGE_DFN_MESH = "dfn_mesh"
 STAGE_CONVERT = "convert_to_geos"
 STAGE_GEOS_RUN = "run_geos"
 
+# Job statuses beyond queued/running/done/failed/canceled.  These are the
+# "the panel knows exactly what is missing" outcomes: shown with the reason
+# and the next step instead of a red failure.
+BLOCKED_FILES = "needs-files"          # the deck points at files not in the case
+BLOCKED_UNSUPPORTED = "unsupported"    # the deck's solid cannot be mapped
+BLOCKED_CONFIG = "needs-config"        # a toolchain/setting/library is missing
+BLOCKED_STATUSES = (BLOCKED_FILES, BLOCKED_UNSUPPORTED, BLOCKED_CONFIG)
+
+
+class StageBlocked(RuntimeError):
+    """A stage cannot run, for a known and actionable reason.
+
+    ``status`` is one of the ``BLOCKED_*`` values.  The message is what the user
+    reads (case-page banner and job log), so it must say what to do next.
+    """
+
+    def __init__(self, status: str, message: str):
+        super().__init__(message)
+        self.status = status
+
 # Default location of the GEOS binary inside the geos docker image (the image
 # used by this project installs the build tree at /opt/geos).
 GEOS_IN_CONTAINER = "/opt/geos/bin/geosx"
@@ -145,6 +165,13 @@ class JobRunner:
                 self.submit(job["case_id"], chain[0],
                             details={"chained_from": job_id},
                             chain=chain[1:])
+        except StageBlocked as blocked:
+            with open(log_path, "a", encoding="utf-8") as logf:
+                logf.write(f"\nBLOCKED ({blocked.status}): {blocked}\n")
+            self.db.update_job(job_id, status=blocked.status,
+                               ended_at=time.time(),
+                               details={"blocked": blocked.status,
+                                        "message": str(blocked)})
         except Exception as exc:  # pragma: no cover - defensive
             with open(log_path, "a", encoding="utf-8") as logf:
                 logf.write(f"\nPANEL ERROR: {type(exc).__name__}: {exc}\n")
@@ -442,14 +469,22 @@ def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
         # not fatal on its own: a deck that already declares <MFront> needs
         # neither (the check below only fires when a rewrite was required)
         if not (library and behaviour):
-            detail = notes[-1] if notes else (
-                "no library or behaviour was given and the built-in one "
-                "could not be prepared")
-            missing_inputs = (
-                f"MFront is not ready for this case: {detail}. Compile a "
-                "behaviour on the Materials page, or make sure the materials "
-                "toolchain is available (the dfn-materials image, or a native "
-                "MFront install). See logs/constitutive.log.")
+            if library and not behaviour:
+                missing_inputs = (
+                    "This case picked an MFront library but no behaviour name. "
+                    "Set 'Behaviour name' to the behaviour that library "
+                    "implements (e.g. HoekBrownC2), or leave both blank to use "
+                    "the panel's built-in linear-elastic behaviour.")
+            else:
+                detail = notes[-1] if notes else (
+                    "no library or behaviour was given and the built-in one "
+                    "could not be prepared")
+                missing_inputs = (
+                    f"MFront is not ready for this case: {detail}. Compile a "
+                    "behaviour on the Materials page, or make sure the "
+                    "materials toolchain is available (the dfn-materials "
+                    "image, or a native MFront install). See "
+                    "logs/constitutive.log.")
 
     result = CONST.prepare_case(case_dir, xml, backend_name, **opts)
     logs = Path(case_dir) / "logs"
@@ -465,13 +500,29 @@ def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
             # The deck already declares <Marmot>/<MFront>: nothing to rewrite,
             # run it as uploaded (the report says which file already had it).
             return result.deck
-        if missing_inputs:
-            raise RuntimeError(missing_inputs)
+        if missing_inputs or result.needs_inputs:
+            raise StageBlocked(BLOCKED_CONFIG, missing_inputs or (
+                "MFront is not ready for this case: "
+                + "; ".join(result.needs_inputs)
+                + ". Compile a behaviour on the Materials page, or make sure "
+                "the materials toolchain is available (the dfn-materials "
+                "image, or a native MFront install)."))
+        if result.skipped:
+            # the deck has solids, but not ones this backend can stand in for
+            models = "; ".join(f"{name} (<{tag}>)" for name, tag in result.skipped)
+            raise StageBlocked(
+                BLOCKED_UNSUPPORTED,
+                f"Not supported: the {backend_name} backend can only replace "
+                f"elastic solids (and their porous wrappers), but this deck's "
+                f"solid model is {models}. Choose 'Built-in GEOS', or upload a "
+                "deck whose solid is elastic (e.g. ElasticIsotropic, or "
+                "PorousElasticIsotropic in a poromechanics deck).")
         reason = "; ".join(result.report) or "no reason recorded"
-        raise RuntimeError(
+        raise StageBlocked(
+            BLOCKED_UNSUPPORTED,
             f"The {backend_name} backend was selected, but the deck "
-            f"'{xml.relative_to(case_dir)}' cannot be rewritten: {reason} "
-            "(see logs/constitutive.log).")
+            f"'{xml.relative_to(case_dir)}' has no solid model to replace "
+            f"({reason}). See logs/constitutive.log.")
     return result.deck
 
 
@@ -491,7 +542,7 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
     backend, image = config.resolve_backend("geos")
     if external:
         if not config.geos_mat_ready():
-            raise RuntimeError(
+            raise StageBlocked(BLOCKED_CONFIG,
                 f"This case selects the {backend_name} constitutive backend, "
                 "but no GEOS build with the external models was found. Build "
                 "the dfn-geos-mat image (setup_windows.ps1/setup_materials_"
@@ -500,7 +551,7 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
         backend, image = "docker", config.geos_mat_image()
     if backend == "docker":
         if not image:
-            raise RuntimeError(
+            raise StageBlocked(BLOCKED_CONFIG,
                 "GEOS is set to run in Docker, but no image is configured. "
                 "Build one once with 'setup_windows.ps1 -WithGeos' (or "
                 "'docker build' on Linux), then set Settings -> 'GEOS docker "
@@ -512,21 +563,22 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
         if not geos or not geos.startswith("/"):
             geos = GEOS_IN_CONTAINER
     if not geos:
-        raise RuntimeError(
+        raise StageBlocked(BLOCKED_CONFIG,
             "GEOS is not configured, so the deck cannot be run. Either set "
             "Settings -> 'GEOS backend' = docker (an image such as "
             "dfn-geos:1.1 will be used automatically when it exists), or give "
             "the full path to the geosx executable.")
     xml = _resolve_deck(case, case_dir)
     if xml is None:
-        raise RuntimeError("No GEOS input deck found; run the conversion "
+        raise StageBlocked(BLOCKED_FILES,
+            "No GEOS input deck found in this case. Run the conversion "
                            "stage first (or upload an XML deck)")
     if external:
         xml = _prepare_external_deck(config, params, case_dir, xml, backend_name,
                                      docker=(backend == "docker"))
     missing = _missing_input_files(xml, case_dir)
     if missing:
-        raise RuntimeError(
+        raise StageBlocked(BLOCKED_FILES,
             f"The deck '{xml.relative_to(case_dir)}' needs files that are not "
             "in this case: " + ", ".join(missing) + ". Upload them as well "
             "(loose files, keep them in the same folder as the XML). GEOS "

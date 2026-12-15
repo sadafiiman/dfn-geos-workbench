@@ -129,6 +129,12 @@ class RewriteResult:
     changed: bool = False
     replaced: list[str] = field(default_factory=list)
     wrappers: list[str] = field(default_factory=list)
+    """Solids left alone as ``(material_name, model_tag)`` — models the target
+    backend cannot stand in for, so a caller can say exactly why."""
+    skipped: list[tuple[str, str]] = field(default_factory=list)
+    """Solids skipped because a caller input (the MFront library/behaviour) was
+    missing — a configuration gap rather than an unsupported model."""
+    needs_inputs: list[str] = field(default_factory=list)
     note: str = ""
     """True when the deck already declares the target model (nothing to do)."""
     already: bool = False
@@ -161,8 +167,13 @@ def _mfront_properties(given: str, attrib) -> str:
 def _external_element(leaf: ET.Element, backend: str, *,
                       marmot_model: str, marmot_properties: str,
                       mfront_library: str, mfront_behaviour: str,
-                      mfront_properties: str) -> tuple[ET.Element | None, str]:
-    """The replacement element for *leaf*, or ``(None, reason)``."""
+                      mfront_properties: str) -> tuple[ET.Element | None, str, str]:
+    """The replacement element for *leaf*: ``(element | None, reason, kind)``.
+
+    ``kind`` says who can fix it: ``"unsupported"`` when this backend simply
+    cannot stand in for the model, ``"inputs"`` when a caller-supplied input
+    (the MFront library/behaviour) is missing, ``""`` on success.
+    """
     name = leaf.get("name") or ""
     el = ET.Element(EXTERNAL_TAG[backend])
     if name:
@@ -172,16 +183,16 @@ def _external_element(leaf: ET.Element, backend: str, *,
         if not props:
             moduli = elastic_moduli(leaf.attrib)
             if moduli is None:
-                return None, "no elastic moduli to map"
+                return None, "no elastic moduli to map", "unsupported"
             props = f"{_num(moduli[0])};{_num(moduli[1])}"
         el.set("model", marmot_model or "LinearElastic")
         el.set("materialProperties", props)
     else:
         if not (mfront_library and mfront_behaviour):
-            return None, "library/behaviour not given"
+            return None, "library/behaviour not given", "inputs"
         props = _mfront_properties(mfront_properties, leaf.attrib)
         if not props:
-            return None, "no material properties given"
+            return None, "no material properties given", "inputs"
         el.set("library", mfront_library)
         el.set("behaviour", mfront_behaviour)
         el.set("materialProperties", props)
@@ -189,7 +200,7 @@ def _external_element(leaf: ET.Element, backend: str, *,
         value = leaf.get(attr)
         if value is not None:
             el.set(attr, value)
-    return el, ""
+    return el, "", ""
 
 
 def rewrite_deck(deck_text: str, backend: str, *,
@@ -218,6 +229,8 @@ def rewrite_deck(deck_text: str, backend: str, *,
     changed = False
     replaced: list[str] = []
     wrappers: list[str] = []
+    skipped_solids: list[tuple[str, str]] = []
+    needs_inputs: list[str] = []
     notes: list[str] = []
 
     # 1. point the includes at their rewritten variants.
@@ -270,8 +283,9 @@ def rewrite_deck(deck_text: str, backend: str, *,
                     skipped.append(
                         f"{name} (wrapped by <{blockers[0].tag}>, which has no "
                         "external-model form)")
+                    skipped_solids.append((name, blockers[0].tag))
                     continue
-                element, why = _external_element(
+                element, why, kind = _external_element(
                     leaf, backend, marmot_model=marmot_model,
                     marmot_properties=marmot_properties,
                     mfront_library=mfront_library,
@@ -279,6 +293,10 @@ def rewrite_deck(deck_text: str, backend: str, *,
                     mfront_properties=mfront_properties)
                 if element is None:
                     skipped.append(f"{name} ({why})")
+                    if kind == "inputs":
+                        needs_inputs.append(f"{name} ({why})")
+                    else:
+                        skipped_solids.append((name, str(leaf.tag)))
                     continue
                 const[list(const).index(leaf)] = element
                 replaced.append(name)
@@ -293,11 +311,13 @@ def rewrite_deck(deck_text: str, backend: str, *,
                     wrappers.append(child.get("name") or "?")
 
     if not changed:
-        return RewriteResult(deck_text, note="; ".join(notes) or "nothing to rewrite")
+        return RewriteResult(deck_text, note="; ".join(notes) or "nothing to rewrite",
+                             skipped=skipped_solids, needs_inputs=needs_inputs)
 
     ET.indent(root, space="  ")
     return RewriteResult(_prolog(deck_text) + ET.tostring(root, encoding="unicode"),
                          changed=True, replaced=replaced, wrappers=wrappers,
+                         skipped=skipped_solids, needs_inputs=needs_inputs,
                          note="; ".join(notes))
 
 
@@ -311,6 +331,10 @@ class PrepareResult:
     report: list[str] = field(default_factory=list)
     """True when the deck (or one of its includes) already declares the model."""
     already: bool = False
+    """Solids the backend cannot stand in for, aggregated over the chain."""
+    skipped: list[tuple[str, str]] = field(default_factory=list)
+    """Solids skipped because an input (MFront library/behaviour) was missing."""
+    needs_inputs: list[str] = field(default_factory=list)
 
 
 def _base_deck(deck: Path) -> Path:
@@ -343,6 +367,8 @@ def prepare_case(case_dir: Path, deck: Path, backend: str, *,
     report: list[str] = []
     variant_of: dict[Path, Path | None] = {}
     already: list[bool] = []
+    skipped_solids: list[tuple[str, str]] = []
+    needs_inputs: list[str] = []
 
     def visit(path: Path) -> Path | None:
         path = path.resolve()
@@ -371,6 +397,8 @@ def prepare_case(case_dir: Path, deck: Path, backend: str, *,
                 report.append(f"{path.name}: {result.note}")
             if result.already:
                 already.append(True)
+            skipped_solids.extend(result.skipped)
+            needs_inputs.extend(result.needs_inputs)
             return None
         out = path.parent / f"{path.stem}{suffix}{path.suffix}"
         out.write_text(result.text, encoding="utf-8")
@@ -389,5 +417,6 @@ def prepare_case(case_dir: Path, deck: Path, backend: str, *,
     variant = visit(deck)
     if variant is None:
         return PrepareResult(deck, report=report or ["nothing to rewrite"],
-                             already=bool(already))
+                             already=bool(already), skipped=skipped_solids,
+                             needs_inputs=needs_inputs)
     return PrepareResult(variant, written=written, changed=True, report=report)

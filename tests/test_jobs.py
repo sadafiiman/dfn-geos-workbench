@@ -180,6 +180,41 @@ class ResolveDeckTests(unittest.TestCase):
                          self.case_dir / "kirsch.xml")
 
 
+class _RecordingDB:
+    """A tiny in-memory jobs table for exercising ``JobRunner._run()``."""
+
+    def __init__(self, params: dict | None = None):
+        self.jobs: dict[int, dict] = {}
+        self.params = params or {}
+        self._next = 1
+
+    def running_jobs(self):
+        return []
+
+    def create_job(self, case_id, stage, backend="", details=None):
+        jid = self._next
+        self._next += 1
+        self.jobs[jid] = {"id": jid, "case_id": case_id, "stage": stage,
+                          "backend": backend, "details": dict(details or {}),
+                          "status": "queued", "log_path": None,
+                          "started_at": None, "ended_at": None,
+                          "returncode": None}
+        return jid
+
+    def get_job(self, job_id):
+        return dict(self.jobs[job_id])
+
+    def get_case(self, case_id):
+        # name "" makes cases_root/<name> the case directory the test uses
+        return {"id": case_id, "name": "", "params": dict(self.params)}
+
+    def update_job(self, job_id, **fields):
+        self.jobs[job_id].update(fields)
+
+    def add_artifact(self, *args, **kwargs):
+        pass
+
+
 class ConstitutiveStageTests(unittest.TestCase):
     """The Marmot/MFront run stage: deck rewrite, image and library routing."""
 
@@ -287,23 +322,69 @@ class ConstitutiveStageTests(unittest.TestCase):
                                       "cached": False, "log": "mfront: not found"}):
             case = {"name": "c", "params": {"deck": "deck.xml",
                                             "constitutive": "mfront"}}
-            with self.assertRaises(RuntimeError) as ctx:
+            with self.assertRaises(jobs.StageBlocked) as ctx:
                 jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_CONFIG)
         message = str(ctx.exception)
-        self.assertIn("MFront is not ready", message)
-        self.assertIn("mfront: not found", message)
+        self.assertIn("MFront", message)
         self.assertIn("Materials page", message)
 
-    def test_a_deck_with_nothing_to_replace_says_why(self):
+    def test_a_deck_with_nothing_to_replace_is_unsupported(self):
         (self.case_dir / "deck.xml").write_text(
             "<Problem><Mesh/></Problem>")
         case = {"name": "c", "params": {"deck": "deck.xml",
                                         "constitutive": "marmot"}}
-        with self.assertRaises(RuntimeError) as ctx:
+        with self.assertRaises(jobs.StageBlocked) as ctx:
             jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_UNSUPPORTED)
+        self.assertIn("no solid model to replace", str(ctx.exception))
+
+    def test_a_non_elastic_solid_says_not_supported(self):
+        (self.case_dir / "deck.xml").write_text(
+            '<Problem><Constitutive>'
+            '<DruckerPrager name="rock" defaultCohesion="1e6" '
+            'defaultFrictionAngle="30" defaultDilationAngle="0" '
+            'defaultHardening="0.001"/></Constitutive></Problem>')
+        case = {"name": "c", "params": {"deck": "deck.xml",
+                                        "constitutive": "marmot"}}
+        with self.assertRaises(jobs.StageBlocked) as ctx:
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_UNSUPPORTED)
         message = str(ctx.exception)
-        self.assertIn("cannot be rewritten", message)
-        self.assertIn("no <Constitutive>", message)
+        self.assertIn("Not supported", message)
+        self.assertIn("DruckerPrager", message)     # names the model
+        self.assertIn("Built-in GEOS", message)     # and the way out
+
+    def test_a_deck_that_needs_more_files(self):
+        (self.case_dir / "deck.xml").write_text(
+            '<Problem>'
+            '<Mesh><VTKMesh name="m" file="not-uploaded.vtm"/></Mesh>'
+            '<Constitutive><ElasticIsotropic name="rock" '
+            'defaultYoungModulus="1.0e9" defaultPoissonRatio="0.2"/>'
+            '</Constitutive></Problem>')
+        case = {"name": "c", "params": {"deck": "deck.xml",
+                                        "constitutive": "builtin"}}
+        with self.assertRaises(jobs.StageBlocked) as ctx:
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_FILES)
+        self.assertIn("not-uploaded.vtm", str(ctx.exception))
+
+    def test_a_blocked_stage_sets_a_blocked_job_status(self):
+        """The runner records the status and the message, not a bare failure."""
+        (self.case_dir / "deck.xml").write_text("<Problem><Mesh/></Problem>")
+        runner = jobs.JobRunner(self.Config(), _FakeDB(), self.case_dir)
+        db = _RecordingDB({"deck": "deck.xml", "constitutive": "marmot"})
+        runner.db = db
+        job_id = db.create_job(1, jobs.STAGE_GEOS_RUN, backend="docker")
+
+        runner._run(job_id)
+
+        job = db.get_job(job_id)
+        self.assertEqual(job["status"], jobs.BLOCKED_UNSUPPORTED)
+        self.assertEqual(job["details"]["blocked"], jobs.BLOCKED_UNSUPPORTED)
+        self.assertIn("no solid model to replace", job["details"]["message"])
+        log = (self.case_dir / "logs" / f"job_{job_id}.log").read_text()
+        self.assertIn("BLOCKED", log)
 
     def test_a_deck_that_already_uses_marmot_runs_as_is(self):
         # the marmot/mfront samples ship the external model already: selecting
