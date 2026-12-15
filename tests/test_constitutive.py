@@ -278,5 +278,163 @@ class PrepareCaseTests(unittest.TestCase):
         self.assertEqual((case / "deck.xml").read_text(), marmot_deck)
 
 
+class MixedRewriteTests(unittest.TestCase):
+    """Per-solid assignment: one deck, several backends."""
+
+    LAYERED = """<?xml version="1.0" ?>
+<Problem>
+  <Constitutive>
+    <MFront name="rock1" library="libIso.so" behaviour="Iso"
+            materialProperties="YoungModulus:5.0e9;PoissonRatio:0.25"/>
+    <ElasticIsotropic name="rock2" defaultDensity="2700"
+      defaultYoungModulus="1.0e10" defaultPoissonRatio="0.2"/>
+    <Marmot name="rock3" model="LinearElastic" materialProperties="8.0e9;0.3"/>
+  </Constitutive>
+  <ElementRegions>
+    <CellElementRegion name="Layer1" cellBlocks="{ cb0 }" materialList="{ rock1 }"/>
+    <CellElementRegion name="Layer2" cellBlocks="{ cb1 }" materialList="{ rock2 }"/>
+    <CellElementRegion name="Layer3" cellBlocks="{ cb2 }" materialList="{ rock3 }"/>
+  </ElementRegions>
+</Problem>
+"""
+
+    def _props(self, text: str, tag: str, name: str) -> str:
+        import re
+        m = re.search(rf'<{tag}\b[^>]*name="{name}"[^>]*'
+                      r'materialProperties="([^"]*)"', text)
+        self.assertIsNotNone(m, f"no <{tag} name={name}> in {text}")
+        return m.group(1)
+
+    def test_mixed_backends_in_one_deck(self):
+        # rock1 stays mfront, rock2 stays built-in, rock3 stays marmot
+        res = C.rewrite_deck_mixed(self.LAYERED, {
+            "rock1": {"backend": "mfront", "library": "libIso.so",
+                      "behaviour": "Iso",
+                      "properties": "YoungModulus:5.0e9;PoissonRatio:0.25"},
+            "rock2": {"backend": "builtin"},
+            "rock3": {"backend": "marmot", "model": "LinearElastic",
+                      "properties": "8.0e9;0.3"},
+        })
+        # nothing needs rewriting: each solid already uses its assigned backend
+        self.assertFalse(res.changed)
+        self.assertIn("<ElasticIsotropic", res.text)
+        self.assertIn("<Marmot", res.text)
+        self.assertIn("<MFront", res.text)
+
+    def test_swaps_only_the_assigned_solids(self):
+        # a fully built-in deck: assign two of three solids to external models
+        builtin = """<Problem><Constitutive>
+        <ElasticIsotropic name="rock1" defaultYoungModulus="1.0e9"
+          defaultPoissonRatio="0.2"/>
+        <ElasticIsotropic name="rock2" defaultYoungModulus="2.0e9"
+          defaultPoissonRatio="0.3"/>
+        <ElasticIsotropic name="rock3" defaultYoungModulus="3.0e9"
+          defaultPoissonRatio="0.25"/>
+        </Constitutive></Problem>"""
+        res = C.rewrite_deck_mixed(builtin, {
+            "rock1": {"backend": "marmot", "model": "LinearElastic"},
+            "rock2": {"backend": "builtin"},
+            "rock3": {"backend": "mfront", "library": "libHB.so",
+                      "behaviour": "HB", "properties": "UCS:30"},
+        })
+        self.assertTrue(res.changed)
+        self.assertEqual(sorted(res.replaced), ["rock1", "rock3"])
+        # rock2 untouched, rock1 -> Marmot (moduli mapped), rock3 -> MFront
+        self.assertIn('<ElasticIsotropic name="rock2"', res.text)
+        self.assertNotIn('<ElasticIsotropic name="rock1"', res.text)
+        self.assertAlmostEqual(float(self._props(res.text, "Marmot", "rock1")
+                                     .split(";")[0]), 1.0e9)
+        self.assertIn('<MFront name="rock3"', res.text)
+        self.assertIn('behaviour="HB"', res.text)
+
+    def test_adds_a_missing_entry_a_region_names(self):
+        deck = """<Problem>
+        <Constitutive><ElasticIsotropic name="rock2"
+          defaultYoungModulus="1.0e9" defaultPoissonRatio="0.2"/></Constitutive>
+        <ElementRegions>
+        <CellElementRegion name="L" cellBlocks="{ * }"
+          materialList="{ rock2, rockNew }"/>
+        </ElementRegions></Problem>"""
+        res = C.rewrite_deck_mixed(deck, {
+            "rockNew": {"backend": "marmot", "model": "LinearElastic",
+                        "properties": "8.0e9;0.3"},
+        })
+        self.assertTrue(res.changed)
+        self.assertEqual(res.added, ["rockNew"])
+        self.assertIn('<Marmot name="rockNew"', res.text)
+        self.assertIn('materialProperties="8.0e9;0.3"', res.text)
+
+    def test_wrapper_follows_its_solid(self):
+        deck = """<Problem><Constitutive>
+        <PorousElasticIsotropic name="porousRock" solidModelName="rock"
+          porosityModelName="p" permeabilityModelName="k"/>
+        <ElasticIsotropic name="rock" defaultYoungModulus="1.0e9"
+          defaultPoissonRatio="0.2"/>
+        </Constitutive></Problem>"""
+        res = C.rewrite_deck_mixed(deck, {
+            "rock": {"backend": "marmot", "model": "LinearElastic"}})
+        self.assertTrue(res.changed)
+        self.assertIn("<PorousMarmot", res.text)
+        self.assertEqual(res.wrappers, ["porousRock"])
+
+    def test_unknown_backend_is_reported_not_applied(self):
+        res = C.rewrite_deck_mixed(self.LAYERED, {
+            "rock2": {"backend": "quantum"}})
+        self.assertFalse(res.changed)
+        self.assertIn("unknown backend", res.note)
+        self.assertIn("<ElasticIsotropic", res.text)
+
+    def test_added_marmot_without_properties_needs_inputs(self):
+        deck = """<Problem>
+        <Constitutive><ElasticIsotropic name="rock"
+          defaultYoungModulus="1.0e9" defaultPoissonRatio="0.2"/></Constitutive>
+        <ElementRegions><CellElementRegion name="L" cellBlocks="{ * }"
+          materialList="{ rock, ghost }"/></ElementRegions></Problem>"""
+        res = C.rewrite_deck_mixed(deck, {
+            "ghost": {"backend": "marmot"}})      # no properties, no source
+        self.assertFalse(res.changed)
+        self.assertTrue(res.needs_inputs)
+
+    def test_no_assignments_is_a_no_op(self):
+        res = C.rewrite_deck_mixed(self.LAYERED, {})
+        self.assertFalse(res.changed)
+        self.assertEqual(res.text, self.LAYERED)
+
+    def test_prepare_case_mixed_writes_a_regions_variant(self):
+        tmp = Path(tempfile.mkdtemp(prefix="mixed-"))
+        (tmp / "base.xml").write_text(
+            '<Problem><Constitutive><ElasticIsotropic name="rock" '
+            'defaultYoungModulus="1.0e9" defaultPoissonRatio="0.2"/>'
+            '</Constitutive></Problem>', encoding="utf-8")
+        (tmp / "main.xml").write_text(
+            '<Problem><Included><File name="base.xml"/></Included>'
+            '<ElementRegions><CellElementRegion name="R" cellBlocks="{ * }" '
+            'materialList="{ rock }"/></ElementRegions></Problem>',
+            encoding="utf-8")
+        res = C.prepare_case_mixed(tmp, tmp / "main.xml", {
+            "rock": {"backend": "marmot", "model": "LinearElastic"}})
+        self.assertTrue(res.changed)
+        self.assertEqual(res.deck.name, "main__regions.xml")
+        self.assertIn('name="base__regions.xml"', res.deck.read_text())
+        self.assertIn("<Marmot", (tmp / "base__regions.xml").read_text())
+        # the originals are untouched
+        self.assertIn("<ElasticIsotropic", (tmp / "base.xml").read_text())
+
+    def test_regions_variant_is_rebuilt_from_the_original(self):
+        tmp = Path(tempfile.mkdtemp(prefix="mixed-"))
+        (tmp / "deck.xml").write_text(
+            '<Problem><Constitutive><ElasticIsotropic name="rock" '
+            'defaultYoungModulus="1.0e9" defaultPoissonRatio="0.2"/>'
+            '</Constitutive></Problem>', encoding="utf-8")
+        first = C.prepare_case_mixed(tmp, tmp / "deck.xml", {
+            "rock": {"backend": "marmot"}}).deck
+        again = C.prepare_case_mixed(tmp, first, {
+            "rock": {"backend": "mfront", "library": "libX.so",
+                     "behaviour": "X", "properties": "YoungModulus:1.0"}}).deck
+        text = again.read_text()
+        self.assertIn("<MFront", text)
+        self.assertNotIn("<Marmot", text)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

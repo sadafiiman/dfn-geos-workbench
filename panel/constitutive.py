@@ -40,6 +40,9 @@ EXTERNAL_TAG = {MARMOT: "Marmot", MFRONT: "MFront"}
 # registered by PorousSolid.cpp in the geos-extension patch).
 POROUS_TAG = {MARMOT: "PorousMarmot", MFRONT: "PorousMFront"}
 
+# The ``__<suffix>`` variant written for a per-region (mixed) rewrite.
+REGIONS_SUFFIX = "regions"
+
 # Solid GEOS constitutive models the rewriter is willing to stand in for.
 # Each is a `SolidBase` with elastic moduli, so an external model can take its
 # place; anything else in <Constitutive> (fluids, porosity, permeability,
@@ -129,6 +132,9 @@ class RewriteResult:
     changed: bool = False
     replaced: list[str] = field(default_factory=list)
     wrappers: list[str] = field(default_factory=list)
+    """Names of constitutive entries the rewrite *added* because a region named
+    a model the deck never defined (per-region rewrite only)."""
+    added: list[str] = field(default_factory=list)
     """Solids left alone as ``(material_name, model_tag)`` — models the target
     backend cannot stand in for, so a caller can say exactly why."""
     skipped: list[tuple[str, str]] = field(default_factory=list)
@@ -164,6 +170,46 @@ def _mfront_properties(given: str, attrib) -> str:
     return ";".join(entries)
 
 
+def _build_external(backend: str, name: str, spec: dict,
+                    attrib) -> tuple[ET.Element | None, str, str]:
+    """The external element for *name* from a normalized *spec*.
+
+    ``spec`` keys: ``model``/``properties`` for Marmot, ``library`` /
+    ``behaviour`` / ``properties`` for MFront.  ``attrib`` is the attributes of
+    the solid being replaced (its elastic moduli fill in missing properties).
+    Returns ``(element | None, reason, kind)``; ``kind`` is ``"unsupported"``,
+    ``"inputs"`` or ``""`` (see :func:`_external_element`).
+    """
+    el = ET.Element(EXTERNAL_TAG[backend])
+    if name:
+        el.set("name", name)
+    if backend == MARMOT:
+        props = (spec.get("properties") or "").strip()
+        if not props:
+            moduli = elastic_moduli(attrib)
+            if moduli is None:
+                return None, "no elastic moduli to map", "unsupported"
+            props = f"{_num(moduli[0])};{_num(moduli[1])}"
+        el.set("model", spec.get("model") or "LinearElastic")
+        el.set("materialProperties", props)
+    else:
+        library = (spec.get("library") or "").strip()
+        behaviour = (spec.get("behaviour") or "").strip()
+        if not (library and behaviour):
+            return None, "library/behaviour not given", "inputs"
+        props = _mfront_properties(spec.get("properties") or "", attrib)
+        if not props:
+            return None, "no material properties given", "inputs"
+        el.set("library", library)
+        el.set("behaviour", behaviour)
+        el.set("materialProperties", props)
+    for attr in CARRIED_ATTRS:
+        value = (attrib or {}).get(attr)
+        if value is not None:
+            el.set(attr, value)
+    return el, "", ""
+
+
 def _external_element(leaf: ET.Element, backend: str, *,
                       marmot_model: str, marmot_properties: str,
                       mfront_library: str, mfront_behaviour: str,
@@ -174,33 +220,12 @@ def _external_element(leaf: ET.Element, backend: str, *,
     cannot stand in for the model, ``"inputs"`` when a caller-supplied input
     (the MFront library/behaviour) is missing, ``""`` on success.
     """
-    name = leaf.get("name") or ""
-    el = ET.Element(EXTERNAL_TAG[backend])
-    if name:
-        el.set("name", name)
     if backend == MARMOT:
-        props = (marmot_properties or "").strip()
-        if not props:
-            moduli = elastic_moduli(leaf.attrib)
-            if moduli is None:
-                return None, "no elastic moduli to map", "unsupported"
-            props = f"{_num(moduli[0])};{_num(moduli[1])}"
-        el.set("model", marmot_model or "LinearElastic")
-        el.set("materialProperties", props)
+        spec = {"model": marmot_model, "properties": marmot_properties}
     else:
-        if not (mfront_library and mfront_behaviour):
-            return None, "library/behaviour not given", "inputs"
-        props = _mfront_properties(mfront_properties, leaf.attrib)
-        if not props:
-            return None, "no material properties given", "inputs"
-        el.set("library", mfront_library)
-        el.set("behaviour", mfront_behaviour)
-        el.set("materialProperties", props)
-    for attr in CARRIED_ATTRS:
-        value = leaf.get(attr)
-        if value is not None:
-            el.set(attr, value)
-    return el, "", ""
+        spec = {"library": mfront_library, "behaviour": mfront_behaviour,
+                "properties": mfront_properties}
+    return _build_external(backend, leaf.get("name") or "", spec, leaf.attrib)
 
 
 def rewrite_deck(deck_text: str, backend: str, *,
@@ -321,6 +346,133 @@ def rewrite_deck(deck_text: str, backend: str, *,
                          note="; ".join(notes))
 
 
+def rewrite_deck_mixed(deck_text: str, assignments: dict, *,
+                       include_map: dict[str, str] | None = None) -> RewriteResult:
+    """Rewrite one deck with a *per-solid* backend assignment.
+
+    ``assignments`` maps a constitutive model name onto a spec::
+
+        {"rock1": {"backend": "mfront", "library": "libIso.so",
+                   "behaviour": "IsotropicLinearElasticity",
+                   "properties": "YoungModulus:5.0e9;PoissonRatio:0.25"},
+         "rock2": {"backend": "builtin"},                  # left untouched
+         "rock3": {"backend": "marmot", "model": "LinearElastic",
+                   "properties": "8.0e9;0.3"}}
+
+    Unlike :func:`rewrite_deck`, which swaps *every* solid to one backend, this
+    rewrites each solid to its own backend, so one deck can mix built-in GEOS,
+    Marmot and MFront models.  A solid assigned ``builtin`` — or absent from
+    ``assignments`` — is left as it is.  A name no ``<Constitutive>`` entry
+    defines yet is *added*: that is how a region whose ``materialList`` points
+    at a model the deck never defined gets its entry.
+    """
+    if not assignments:
+        return RewriteResult(deck_text, note="no per-region assignments")
+
+    try:
+        parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
+        root = ET.fromstring(deck_text, parser=parser)
+    except ET.ParseError as exc:
+        return RewriteResult(deck_text, note=f"not valid XML ({exc})")
+
+    changed = False
+    if include_map:
+        for included in root.iter("Included"):
+            for file_el in included.findall("File"):
+                name = file_el.get("name", "")
+                if name in include_map:
+                    file_el.set("name", include_map[name])
+                    changed = True
+
+    const = root.find("Constitutive")
+    if const is None:
+        if changed:
+            ET.indent(root, space="  ")
+            return RewriteResult(
+                _prolog(deck_text) + ET.tostring(root, encoding="unicode"),
+                changed=True, note="include references updated")
+        return RewriteResult(deck_text, note="no <Constitutive> block in this file")
+
+    replaced: list[str] = []
+    added: list[str] = []
+    wrappers: list[str] = []
+    skipped_solids: list[tuple[str, str]] = []
+    needs_inputs: list[str] = []
+    notes: list[str] = []
+
+    by_name = {child.get("name"): child for child in list(const)
+               if isinstance(child.tag, str) and child.get("name")}
+
+    # A solid can be wrapped by a porosity/permeability model; only the plain
+    # `Porous<Solid>` form has an external-model counterpart (see rewrite_deck).
+    wrapper_by_solid: dict[str, list[ET.Element]] = {}
+    for child in list(const):
+        if isinstance(child.tag, str) and child.tag.startswith("Porous"):
+            ref = child.get("solidModelName")
+            if ref:
+                wrapper_by_solid.setdefault(ref, []).append(child)
+
+    backend_of_replaced: dict[str, str] = {}
+    for name, spec in assignments.items():
+        backend = (spec.get("backend") or BUILTIN).strip().lower()
+        if backend == BUILTIN:
+            continue                       # keep the built-in model as it is
+        if backend not in EXTERNAL_TAG:
+            notes.append(f"{name}: unknown backend '{backend}'")
+            continue
+        leaf = by_name.get(name)
+        if leaf is None:
+            element, why, kind = _build_external(backend, name, spec, {})
+            if element is None:
+                # an *added* entry has no source model to blame: the caller
+                # must supply the inputs (properties / library / behaviour)
+                needs_inputs.append(f"{name} ({why})")
+                continue
+            const.append(element)
+            added.append(name)
+            changed = True
+            continue
+        if leaf.tag not in REPLACEABLE_SOLIDS:
+            skipped_solids.append((name, str(leaf.tag)))
+            notes.append(f"{name}: <{leaf.tag}> has no external-model form")
+            continue
+        blockers = [w for w in wrapper_by_solid.get(name, [])
+                    if w.tag not in SUPPORTED_WRAPPERS]
+        if blockers:
+            skipped_solids.append((name, blockers[0].tag))
+            notes.append(f"{name} (wrapped by <{blockers[0].tag}>, which has no "
+                         "external-model form)")
+            continue
+        element, why, kind = _build_external(backend, name, spec, leaf.attrib)
+        if element is None:
+            (needs_inputs if kind == "inputs" else skipped_solids).append(
+                f"{name} ({why})")
+            continue
+        const[list(const).index(leaf)] = element
+        replaced.append(name)
+        backend_of_replaced[name] = backend
+        changed = True
+
+    # wrappers follow their solid, in step with the backend it was given
+    for child in list(const):
+        solid = child.get("solidModelName") if isinstance(child.tag, str) else None
+        if (isinstance(child.tag, str) and child.tag in SUPPORTED_WRAPPERS
+                and solid in backend_of_replaced):
+            child.tag = POROUS_TAG[backend_of_replaced[solid]]
+            wrappers.append(child.get("name") or "?")
+
+    if not changed:
+        return RewriteResult(deck_text,
+                             note="; ".join(notes) or "nothing to rewrite",
+                             skipped=skipped_solids, needs_inputs=needs_inputs)
+
+    ET.indent(root, space="  ")
+    return RewriteResult(_prolog(deck_text) + ET.tostring(root, encoding="unicode"),
+                         changed=True, replaced=replaced, added=added,
+                         wrappers=wrappers, skipped=skipped_solids,
+                         needs_inputs=needs_inputs, note="; ".join(notes))
+
+
 @dataclass
 class PrepareResult:
     """Outcome of preparing a whole case (deck + its includes)."""
@@ -370,9 +522,10 @@ def declares_model(case_dir: Path, deck: Path, backend: str) -> bool:
 
 
 def _base_deck(deck: Path) -> Path:
-    """Strip a ``__<backend>`` variant suffix, when the original still exists."""
-    for backend in (MARMOT, MFRONT):
-        suffix = f"__{backend}"
+    """Strip a ``__<backend>`` / ``__regions`` variant suffix, when the
+    original still exists."""
+    for tag in (MARMOT, MFRONT, REGIONS_SUFFIX):
+        suffix = f"__{tag}"
         if deck.stem.endswith(suffix):
             original = deck.with_name(deck.stem[:-len(suffix)] + deck.suffix)
             if original.is_file():
@@ -380,21 +533,15 @@ def _base_deck(deck: Path) -> Path:
     return deck
 
 
-def prepare_case(case_dir: Path, deck: Path, backend: str, *,
-                 suffix: str = "", **opts) -> PrepareResult:
-    """Rewrite *deck* (and whatever it includes) for *backend*.
+def _walk(case_dir: Path, deck: Path, suffix: str, rewrite) -> PrepareResult:
+    """Walk *deck* and its ``<Included>`` chain, applying *rewrite* to each file.
 
-    Returns the deck to run: a ``<stem>__<backend>.xml`` variant when anything
-    changed, otherwise the original *deck* untouched.  A previous variant is
-    always re-derived from the original file, so switching backend (or fixing
-    the properties) never compounds.
+    ``rewrite(text, include_map)`` returns a :class:`RewriteResult`; a file that
+    changes is written as ``<stem><suffix>.xml`` and the includes above it are
+    repointed.  Shared by the single-backend and per-region preparations.
     """
     case_dir = Path(case_dir)
     deck = _base_deck(Path(deck))
-    if not needs_rewrite(backend):
-        return PrepareResult(deck, report=["built-in GEOS: the deck runs as uploaded"])
-
-    suffix = suffix or f"__{backend}"
     written: list[Path] = []
     report: list[str] = []
     variant_of: dict[Path, Path | None] = {}
@@ -422,8 +569,7 @@ def prepare_case(case_dir: Path, deck: Path, backend: str, *,
             child = visit(target)
             if child is not None:
                 include_map[ref] = child.name
-        result = rewrite_deck(text, backend, include_map=include_map or None,
-                              **opts)
+        result = rewrite(text, include_map or None)
         if not result.changed:
             if result.note:
                 report.append(f"{path.name}: {result.note}")
@@ -441,6 +587,8 @@ def prepare_case(case_dir: Path, deck: Path, backend: str, *,
             detail = "replaced " + ", ".join(result.replaced)
             if result.wrappers:
                 detail += " (wrappers: " + ", ".join(result.wrappers) + ")"
+        elif result.added:
+            detail = "added " + ", ".join(result.added)
         elif result.note:
             detail = result.note
         report.append(f"{path.name} -> {out.name}" + (f": {detail}" if detail else ""))
@@ -452,3 +600,39 @@ def prepare_case(case_dir: Path, deck: Path, backend: str, *,
                              already=bool(already), skipped=skipped_solids,
                              needs_inputs=needs_inputs)
     return PrepareResult(variant, written=written, changed=True, report=report)
+
+
+def prepare_case(case_dir: Path, deck: Path, backend: str, *,
+                 suffix: str = "", **opts) -> PrepareResult:
+    """Rewrite *deck* (and whatever it includes) for *backend*.
+
+    Returns the deck to run: a ``<stem>__<backend>.xml`` variant when anything
+    changed, otherwise the original *deck* untouched.  A previous variant is
+    always re-derived from the original file, so switching backend (or fixing
+    the properties) never compounds.
+    """
+    case_dir = Path(case_dir)
+    deck = _base_deck(Path(deck))
+    if not needs_rewrite(backend):
+        return PrepareResult(deck, report=["built-in GEOS: the deck runs as uploaded"])
+
+    suffix = suffix or f"__{backend}"
+    return _walk(case_dir, deck, suffix,
+                 lambda text, im: rewrite_deck(text, backend, include_map=im,
+                                               **opts))
+
+
+def prepare_case_mixed(case_dir: Path, deck: Path, assignments: dict, *,
+                       suffix: str = "") -> PrepareResult:
+    """Rewrite *deck* (and its includes) with a per-region *assignments* map.
+
+    The per-region counterpart of :func:`prepare_case`: each solid is rewritten
+    to the backend its assignment names, so one deck can mix backends.  The
+    variant is written as ``<stem>__regions.xml``; the originals are untouched.
+    """
+    case_dir = Path(case_dir)
+    deck = _base_deck(Path(deck))
+    suffix = suffix or f"__{REGIONS_SUFFIX}"
+    return _walk(case_dir, deck, suffix,
+                 lambda text, im: rewrite_deck_mixed(text, assignments,
+                                                     include_map=im))
