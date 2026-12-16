@@ -141,19 +141,20 @@ def census_deck(inputs: Path, p: Path) -> dict:
 
     model = RG.analyze_deck(p)
     solvers: list[str] = []
-    try:
-        root = ET.fromstring(text)
-        for cont in root.iter():
-            for child in list(cont):
-                if isinstance(child.tag, str) and child.text is not None:
-                    pass
-        for container in ("Solvers", "Benchmarks", "Tasks"):
-            for cont in root.iter(container):
+    for fname in model.files:
+        try:
+            ftext = (p.parent / fname).read_text(errors="ignore")
+        except OSError:
+            continue
+        try:
+            froot = ET.fromstring(ftext)
+        except ET.ParseError:
+            continue
+        for container in _SOLVER_CONTAINER:
+            for cont in froot.iter(container):
                 for child in list(cont):
                     if isinstance(child.tag, str):
                         solvers.append(child.tag)
-    except ET.ParseError:
-        pass
 
     regions = [{
         "name": r.name, "kind": r.kind,

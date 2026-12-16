@@ -122,20 +122,22 @@ def classify_stage(rc: int, out: str, status: str) -> str:
         return "parse"
     if status == "timeout":
         return "solver"
-    xml_markers = ("not a recognized extension", "could not open",
-                   "error parsing", "xml", "no such file")
-    if any(m in low for m in xml_markers) and rc != 0:
+    if rc == 0:
+        return "postprocess"
+    if any(m in low for m in ("error parsing xml", "not a recognized extension",
+                              "could not open", "no such file",
+                              "xml validation", "invalid xml")):
         return "parse"
+    if "redistributed3d->getnumberofcells() == 0" in low:
+        return "model-load"
     model_markers = ("cannot load behaviour", "cannot open shared object",
                      "unknown state variable", "constitutive model was not "
                      "dispatched", "undefined symbol", "is invalid",
                      "not registered", "failed to load")
     if any(m in low for m in model_markers):
         return "model-load"
-    out_markers = ("writing out", "vtk", "pvd")
-    if rc == 0:
-        return "output" if not any(m in low for m in out_markers) else "postprocess"
-    if "converge" in low or "residual" in low or "linear solver" in low:
+    if "converge" in low or "residual" in low or "linear solver" in low \
+            or "nonlinear" in low:
         return "solver"
     return "solver"
 
@@ -146,6 +148,25 @@ def _log_tail(path: Path, n: int = 50) -> str:
     except OSError:
         return ""
     return "\n".join(lines[-n:])
+
+
+_ERR_NEEDLES = ("***** error", "error:", "error ", "runtimeerror",
+                "exception", "abort", "not converge", "failed", "invalid",
+                "could not open", "cannot open", "not found", "unrecognized")
+
+
+def error_excerpt(path: Path, n: int = 12) -> str:
+    """The lines around the most informative error in a run log."""
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return ""
+    hits = [i for i, l in enumerate(lines)
+            if any(nd in l.lower() for nd in _ERR_NEEDLES)]
+    if not hits:
+        return "\n".join(lines[-n:])
+    i = hits[-1]
+    return "\n".join(lines[max(0, i - 2):i + n])
 
 
 # ------------------------------------------------------------------- runner --
@@ -228,7 +249,9 @@ class Headless:
     def _result(self, status, rc, dt, message, log_path, stage="", outputs=None):
         return {"status": status, "rc": rc, "seconds": dt, "message": message,
                 "stage": stage, "outputs": outputs or [],
-                "log_tail": _log_tail(log_path, 50)}
+                "log_path": str(log_path),
+                "log_tail": _log_tail(log_path, 50),
+                "error_excerpt": error_excerpt(log_path)}
 
     def _outputs(self, case_dir: Path) -> list[str]:
         out = []
