@@ -1133,7 +1133,13 @@ class Handler(BaseHTTPRequestHandler):
         backend_pairs = [(CONST.BUILTIN, "built-in GEOS"),
                          (CONST.MARMOT, "Marmot"),
                          (CONST.MFRONT, "MFront")]
-        marmot_pairs = [(m, m) for m in MAT.MARMOT_MODELS]
+        # Marmot models come from the unified registry (discovered set), with
+        # the curated hints as a fallback.
+        marmot_pairs = [(d.id, d.label or d.id)
+                        for d in unified_registry(panel.config)
+                        if d.family == CONST.MARMOT]
+        if not marmot_pairs:
+            marmot_pairs = [(m, m) for m in MAT.MARMOT_MODELS]
         lib_pairs = [("", "built-in linear-elastic (automatic)"),
                      (MAT.HOEK_BROWN_LIBRARY_IN_IMAGE,
                       "Hoek–Brown C2 (in the solver image)")] + \
