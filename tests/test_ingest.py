@@ -189,6 +189,29 @@ class TestDeckFileReferences(DeckFixtures):
             '<Problem>\n<Included><File name="base.xml"/></Included>\n</Problem>')
         self.assertEqual(self._missing("main.xml"), ["base.xml"])
 
+    def test_a_fragments_table_files_are_checked(self):
+        # the deck to run is small; the table files live in the included base
+        (self.root / "base.xml").write_text(
+            '<Problem><Functions>'
+            '<TableFunction name="f" coordinateFiles="{ t/xlin.geos, t/ylin.geos }"'
+            ' voxelFile="t/pressure.geos"/>'
+            '</Functions></Problem>')
+        (self.root / "main.xml").write_text(
+            '<Problem>\n<Included><File name="base.xml"/></Included>\n</Problem>')
+        self.assertEqual(self._missing("main.xml"),
+                         ["t/pressure.geos", "t/xlin.geos", "t/ylin.geos"])
+        (self.root / "t").mkdir()
+        for name in ("xlin.geos", "ylin.geos", "pressure.geos"):
+            (self.root / "t" / name).write_text("x")
+        self.assertEqual(self._missing("main.xml"), [])
+
+    def test_an_include_cycle_terminates(self):
+        (self.root / "a.xml").write_text(
+            '<Problem><Included><File name="b.xml"/></Included></Problem>')
+        (self.root / "b.xml").write_text(
+            '<Problem><Included><File name="a.xml"/></Included></Problem>')
+        self.assertEqual(self._missing("a.xml"), [])   # no loop, no false miss
+
     def test_self_contained_deck_needs_nothing(self):
         (self.root / "deck.xml").write_text(self.TABLE_DECK.replace(
             '     tableFiles="{ pvto.txt, pvtg.txt }"', ""))

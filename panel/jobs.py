@@ -420,23 +420,46 @@ def _split_refs(value: str) -> list[str]:
 
 
 def _missing_input_files(xml: Path, case_dir: Path) -> list[str]:
-    """Files a deck points at that are not in the case (relative to it)."""
-    try:
-        text = xml.read_text(errors="ignore")
-    except OSError:
-        return []
-    refs: list[str] = []
-    for _attr, value in _FILE_ATTR_RE.findall(text):
-        refs.extend(_split_refs(value))
-    refs.extend(_INCLUDE_RE.findall(text))
-    missing = []
-    for ref in refs:
-        ref = ref.strip()
-        if not ref or ref.startswith(("/", "\\")) or "://" in ref:
-            continue          # absolute container path or remote URL
-        if (xml.parent / ref).is_file() or (case_dir / ref).is_file():
-            continue
-        missing.append(ref)
+    """Files a deck points at that are not in the case (relative to it).
+
+    Follows the ``<Included>`` chain: a fragment's ``coordinateFiles`` /
+    ``voxelFile`` / ``tableFiles`` / mesh ``file`` count just as much as the top
+    deck's.  Scanning only the top file would let a missing table slip through
+    and surface later as a GEOS crash ("Could not resolve absolute path ..."),
+    which is exactly the confusing failure this check exists to prevent.
+    """
+    xml = Path(xml)
+    missing: list[str] = []
+    seen: set[Path] = set()
+
+    def scan(path: Path) -> None:
+        try:
+            resolved = path.resolve()
+        except OSError:
+            return
+        if resolved in seen or not path.is_file():
+            return
+        seen.add(resolved)
+        try:
+            text = path.read_text(errors="ignore")
+        except OSError:
+            return
+        refs: list[str] = []
+        for _attr, value in _FILE_ATTR_RE.findall(text):
+            refs.extend(_split_refs(value))
+        includes = [r.strip() for r in _INCLUDE_RE.findall(text)]
+        refs.extend(includes)
+        for ref in refs:
+            if not ref or ref.startswith(("/", "\\")) or "://" in ref:
+                continue          # absolute container path or remote URL
+            if (path.parent / ref).is_file() or (case_dir / ref).is_file():
+                continue
+            missing.append(ref)
+        for ref in includes:      # follow the chain (relative to this file)
+            if ref.lower().endswith(".xml"):
+                scan(path.parent / ref)
+
+    scan(xml)
     return sorted(set(missing))
 
 
