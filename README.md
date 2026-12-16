@@ -145,6 +145,47 @@ or inside the official `ees16/dfnworks` docker image (recommended), stage 2
 always runs locally (numpy only), stage 3 needs a GEOS solver — a compiled
 binary or a `dfn-geos` docker image (detected automatically) in *Settings*.
 
+## The engine (`workbench/`)
+
+The panel is a thin UI over a layered, standard-library-only engine:
+
+```
+loader → catalog → compat → registries → validator
+              └→ assignment → converter → runner → postprocess → reporter
+```
+
+* **catalog** — every deck reduced to solvers/physics/mesh/regions/constitutive/
+  outputs (`workbench.catalog`).
+* **compat** — `(sample × family × model) → compatible | limited | incompatible`
+  with a stable reason token, decided **before** the run and shown as a badge
+  (`workbench.compat`). No `if`-soup in the UI.
+* **registries** — all models, discovered: built-in from GEOS `schema.xsd`,
+  Marmot from its headers, MFront from the catalog + libraries
+  (`workbench.registries`).
+* **converter** — replaces the chosen solid per region, **wires a VTK output**
+  so every run reaches ParaView, and repairs `<VTKMesh useGlobalIds>` drift
+  (`workbench.converter`).
+* **runner** — deterministic work dirs, timeouts, docker/native wrapping
+  (`panel/jobs.py`); **QuickProcess is the same pipeline with defaults**.
+
+See `docs/ARCHITECTURE.md` for the layers and `docs/TESTING.md` for the local
+test entry points.
+
+## Testing (local only)
+
+```bash
+make test-fast      # unit + contract (seconds)
+make test-smoke     # integration: tiny decks through GEOS
+make test-matrix    # FULL sample × model matrix (resumable, parallel)
+make test-ui        # panel/API tests
+make coverage       # statement coverage gate (>= 90% on workbench/)
+make report         # report/REPORT.{md,csv,html}
+```
+
+There is **no CI**; everything runs on this machine. The full matrix is
+resumable (`docs/refactor/baseline/matrix.jsonl`) and filterable
+(`FAMILY=`, `SAMPLE=`, `MODEL=`, `FAILED_ONLY=1`).
+
 ## Key results of the feasibility study
 
 | Question | Answer |

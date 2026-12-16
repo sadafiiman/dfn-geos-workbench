@@ -551,3 +551,46 @@ open, and why.
   for spreadsheets and plots.
 * The decks are ordinary GEOS XML: copy one, change pressures/aperture/
   permeability, and re-run stage 3 on the same mesh without re-meshing.
+
+---
+
+## 8. Compatibility badges (which model can run your deck)
+
+The panel now decides, **before** a run, whether a sample can run under each
+constitutive family, and shows the verdict on the case page.
+
+Open a case that has a GEOS deck. The **Compatibility** card lists three rows —
+**Built-in GEOS / Marmot / MFront** — each with a verdict and the reason:
+
+| Verdict | Meaning | Example reason |
+|---|---|---|
+| **compatible** (green) | runs as-is, or with a value-preserving mapping | `ok` |
+| **limited** (amber) | runs with a *labelled* approximation | `limited.properties` (only E;nu mapped), `limited.wrapper`, `limited.adapter-crash` |
+| **incompatible** (red) | cannot run; the reason says why | `incompatible.fluid-only`, `inputs.missing-data` |
+
+Examples:
+
+* a **fluid-only** deck (compositional/immiscible flow): Marmot/MFront are
+  **incompatible** (`incompatible.fluid-only`) — there is no solid to replace.
+  Built-in GEOS is compatible.
+* a deck whose deck **names files the upload does not include**:
+  **incompatible** (`inputs.missing-data`) — upload the mesh/tables too.
+* a **solid** deck: all three are compatible; Marmot maps the deck's `E;nu`
+  automatically, other Marmot models show **limited** until you give their full
+  property list.
+
+The verdicts come from the same engine the run uses (`workbench.compat`), so the
+badge and the run can never disagree. The panel also exposes them as JSON:
+
+```
+GET /api/registry            # every model (built-in/Marmot/MFront), with parameters
+GET /api/catalog?case=<id>   # the deck catalog + per-family verdicts
+```
+
+## 9. ParaView output is always wired
+
+A sample deck that never wrote VTK is prepared so every successful run produces
+ParaView output: the panel adds a `<VTK>` output and an event targeting it, and
+records the addition in `logs/constitutive.log`. It also repairs
+`<VTKMesh useGlobalIds="1">` when the mesh carries no `GlobalIds`, following the
+`.vtm → .vtu` references. Nothing is silent: every change is in the run report.
