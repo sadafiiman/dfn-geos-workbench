@@ -65,6 +65,14 @@ FAMILIES = {
 _print_lock = threading.Lock()
 
 
+def _bounded(cmd: list[str], timeout: float = 30.0) -> None:
+    """Run a docker housekeeping command, never blocking the harness."""
+    try:
+        subprocess.run(cmd, capture_output=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 # --------------------------------------------------------------- discovery --
 def runnable_decks(inputs: Path) -> list[Path]:
     all_xml = sorted(inputs.rglob("*.xml"))
@@ -215,8 +223,7 @@ class Headless:
                                                       STAGE_GEOS_RUN, case)
                     # give the container a name so a timeout can kill it too
                     cmd = [cmd[0], cmd[1], "--name", name] + cmd[2:]
-                    subprocess.run(["docker", "rm", "-f", name],
-                                   capture_output=True)
+                    _bounded(["docker", "rm", "-f", name])
                 logf.write(f"$ {' '.join(cmd)}\n  (backend={backend}, "
                            f"cwd={cwd})\n\n")
                 logf.flush()
@@ -228,8 +235,10 @@ class Headless:
                 except subprocess.TimeoutExpired:
                     rc, timed_out = -1, True
                     if backend == "docker":
-                        subprocess.run(["docker", "rm", "-f", name],
-                                       capture_output=True)
+                        # kill the *container* — killing the docker client alone
+                        # leaves it running under emulation and blocks cleanup
+                        _bounded(["docker", "kill", name])
+                        _bounded(["docker", "rm", "-f", name])
                 except OSError as exc:
                     logf.write(f"\nRUNNER ERROR: {exc}\n")
                     rc = -2
@@ -261,7 +270,8 @@ class Headless:
 
     def _kill_named(self, case: dict) -> None:
         name = "geosbase-" + re.sub(r"[^A-Za-z0-9_.-]", "_", case["name"])[:50]
-        subprocess.run(["docker", "kill", name], capture_output=True)
+        _bounded(["docker", "kill", name])
+        _bounded(["docker", "rm", "-f", name])
 
 
 # ------------------------------------------------------------------- files --
