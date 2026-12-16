@@ -170,6 +170,33 @@ def census_deck(inputs: Path, p: Path) -> dict:
 
     missing = _missing_input_files(p, p.parent)
 
+    # Output wiring: a VTK output only reaches ParaView when an event targets
+    # it.  Record both so the taxonomy can predict "runs but writes nothing".
+    outputs: list[str] = []
+    vtk_names: set[str] = set()
+    wired: set[str] = set()
+    for fname in model.files:
+        try:
+            ftext = (p.parent / fname).read_text(errors="ignore")
+        except OSError:
+            continue
+        try:
+            froot = ET.fromstring(ftext)
+        except ET.ParseError:
+            continue
+        for outs in froot.iter("Outputs"):
+            for child in list(outs):
+                if isinstance(child.tag, str):
+                    outputs.append(child.tag)
+                    if child.tag == "VTK" and child.get("name"):
+                        vtk_names.add(child.get("name"))
+        for ev in list(froot.iter("PeriodicEvent")) + \
+                list(froot.iter("SoloEvent")) + list(froot.iter("Event")):
+            for tgt in re.split(r"[,\s]+", ev.get("target", "")):
+                if tgt.startswith("/Outputs/"):
+                    wired.add(tgt[len("/Outputs/"):])
+    vtk_wired = bool(vtk_names & wired)
+
     solid_tags = sorted({e["tag"] for e in constitutive
                          if e["tag"] in RG.REPLACEABLE_SOLIDS})
     external_env = sorted({e["backend"] for e in constitutive
@@ -193,6 +220,8 @@ def census_deck(inputs: Path, p: Path) -> dict:
         "constitutive": constitutive,
         "solid_models": solid_tags,
         "existing_external": external_env,
+        "outputs": sorted(set(outputs)),
+        "output_event_wired": vtk_wired,
         "missing_files": missing,
         "self_contained": not missing,
         "notes": model.notes,
@@ -241,6 +270,8 @@ def main() -> int:
     with_solid = sum(1 for r in rows if r.get("solid_models"))
     self_contained = sum(1 for r in rows if r.get("self_contained"))
     parse_err = sum(1 for r in rows if r.get("parse_error"))
+    vtk_wired = sum(1 for r in rows if r.get("output_event_wired"))
+    has_vtk = sum(1 for r in rows if "VTK" in r.get("outputs", []))
     summary = {
         "inputs": str(inputs),
         "xml_files": len(all_xml),
@@ -250,6 +281,9 @@ def main() -> int:
         "with_replaceable_solid": with_solid,
         "self_contained": self_contained,
         "needs_external_data": len(rows) - self_contained,
+        "declares_vtk_output": has_vtk,
+        "vtk_output_event_wired": vtk_wired,
+        "vtk_declared_but_not_wired": has_vtk - vtk_wired,
         "families": dict(fam.most_common()),
         "physics": dict(phys.most_common()),
     }
