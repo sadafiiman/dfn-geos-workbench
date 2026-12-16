@@ -138,7 +138,7 @@ def _external(catalog, model, ctx) -> CompatResult | None:
                 "limited", "limited.physics",
                 f"{model.id} is for {', '.join(model.required_physics)} but the "
                 f"deck is {', '.join(catalog.physics)}.", [])
-        if family == "marmot" and not getattr(model, "_elastic_mapped", False) \
+        if family == "marmot" and "elastic" not in (model.notes or "") \
                 and not ctx.get("has_properties"):
             return CompatResult(
                 "limited", "limited.properties",

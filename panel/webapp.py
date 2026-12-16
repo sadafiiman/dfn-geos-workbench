@@ -37,6 +37,7 @@ from . import regions as RG
 from .jobs import (BLOCKED_STATUSES, STAGE_CONVERT, STAGE_DFN_MESH,
                    STAGE_GEOS_RUN, JobRunner, _resolve_deck)
 from .pipeline import DEFAULT_FAMILIES
+from workbench import (catalog as WCAT, compat as WCOMPAT, registries as WREG)
 
 PKG_DIR = Path(__file__).resolve().parent
 WORKBENCH = PKG_DIR.parent
@@ -342,6 +343,77 @@ def _materials_backend(c: Config) -> "MAT.Backend":
     return MAT.resolve_backend(c["materials_backend"],
                                c["materials_docker_image"],
                                c["mfront_exe"], c["mgis_python"])
+
+
+def _schema_path() -> Path | None:
+    """The installed GEOS ``schema.xsd`` (built-in model registry source)."""
+    for cand in (WORKBENCH.parent / "GEOS" / "src" / "coreComponents" /
+                 "schema" / "schema.xsd",
+                 WORKBENCH / "geos-extension" / "schema.xsd",
+                 Path("/opt/geos/share/schema.xsd")):
+        if cand.is_file():
+            return cand
+    return None
+
+
+_registry_cache: dict = {}
+
+
+def unified_registry(c: Config) -> list:
+    """Every model the panel can offer (built-in, Marmot, MFront)."""
+    key = (str(_schema_path()), c["marmot_dir"], c["materials_backend"])
+    if key in _registry_cache:
+        return _registry_cache[key]
+    from . import mfront_catalog as CAT
+    reg = WREG.unified_registry(
+        xsd_path=_schema_path(),
+        marmot_prefix=MAT.detect_marmot(c["marmot_dir"]) or None,
+        mfront_libs=[Path(p).parent for _n, p in MAT.list_prefix_libraries()[:1]]
+        if MAT.list_prefix_libraries() else None,
+        mfront_catalog=CAT.CATALOG)
+    _registry_cache[key] = reg
+    return reg
+
+
+_COMPAT_BADGE = {"compatible": "badge badge-done",
+                 "limited": "badge badge-running",
+                 "incompatible": "badge badge-failed"}
+
+
+def compat_card(case: dict, deck: Path | None,
+                registry: list | None = None) -> str:
+    """Up-front (sample × family) verdicts for the deck, as badges."""
+    if not deck or not Path(deck).is_file():
+        return ""
+    try:
+        cat = WCAT.load_catalog(Path(deck))
+    except Exception as exc:  # noqa: BLE001 - never break the page
+        return (f'<div class="card"><h3>Compatibility</h3>'
+                f'<p class="warn">could not analyse the deck: {R.esc(exc)}</p>'
+                '</div>')
+    rows = []
+    for fam, label in (("builtin", "Built-in GEOS"), ("marmot", "Marmot"),
+                       ("mfront", "MFront")):
+        model = None
+        if fam == "marmot" and registry:
+            mid = (case.get("params") or {}).get("marmot_model")
+            model = next((d for d in registry if d.id == mid), None)
+        v = WCOMPAT.evaluate(cat, fam, model)
+        badge = _COMPAT_BADGE.get(v.verdict, "badge")
+        rows.append(
+            f'<tr><td>{R.esc(label)}</td>'
+            f'<td><span class="{badge}">{R.esc(v.verdict)}</span></td>'
+            f'<td class="muted">{R.esc(v.reason)} — {R.esc(v.message)}</td></tr>')
+    mesh = cat.mesh.get("type") or "?"
+    info = (f"{len(cat.regions)} region(s), {len(cat.solid_models)} solid "
+            f"model(s) ({', '.join(cat.solid_models) or 'none'}), "
+            f"mesh {R.esc(mesh)}, physics {R.esc(', '.join(cat.physics) or '?')}")
+    return (f'<div class="card"><div class="card-head"><h3>Compatibility</h3>'
+            f'<span class="muted">{R.esc(Path(deck).name)}</span></div>'
+            f'<p class="muted">{info}</p>'
+            f'<table><thead><tr><th>Family</th><th>Verdict</th>'
+            f'<th>Reason</th></tr></thead><tbody>{"".join(rows)}</tbody>'
+            f'</table></div>')
 
 
 def _snippet_request(form: dict) -> dict:
@@ -696,6 +768,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.page_docs()
         if path == "/api/materials/env":   # toolchain snapshot as JSON
             return self.api_materials_env()
+        if path == "/api/registry":        # every model the panel can offer
+            return self.api_registry()
+        if path == "/api/catalog":         # deck catalog + compat verdicts
+            return self.api_catalog(int(query.get("case", 0)))
         if path == "/api/job":  # /api/job?id=3
             return self.api_job(int(query.get("id", 0)))
         if path == "/api/cases":
@@ -981,6 +1057,10 @@ class Handler(BaseHTTPRequestHandler):
         # per-region review: which model each layer/zone uses, with values
         deck = _resolve_deck(case, cdir)
         review_html = RG.review_html(RG.analyze_deck(deck)) if deck else ""
+        try:
+            compat_html = compat_card(case, deck, unified_registry(panel.config))
+        except Exception:  # noqa: BLE001 - the card must never break the page
+            compat_html = ""
         regions_html = (self._regions_form_html(case_id, RG.analyze_deck(deck),
                                                 params.get("regions") or {})
                         if deck else "")
@@ -1005,6 +1085,7 @@ class Handler(BaseHTTPRequestHandler):
           <div class="card"><h3>Parameters</h3>
             <pre>{R.esc(json.dumps(params, indent=2))}</pre></div>
           {constitutive_html}
+          {compat_html}
           {review_html}
           {regions_html}
           <div class="card"><h3>Upload input files</h3>
@@ -2376,6 +2457,36 @@ class Handler(BaseHTTPRequestHandler):
         env["hoek_brown_library"] = lib
         env["hoek_brown_available"] = available
         self._send(200, json.dumps(env).encode(), "application/json")
+
+    def api_registry(self):
+        """Every model the panel can offer, as unified descriptors (JSON)."""
+        reg = unified_registry(self.panel.config)
+        self._send(200, json.dumps(
+            {"models": [d.to_dict() for d in reg]}).encode(),
+            "application/json")
+
+    def api_catalog(self, case_id: int):
+        """The case deck's catalog + (sample × family) compatibility verdicts."""
+        panel = self.panel
+        case = panel.db.get_case(case_id)
+        if not case:
+            return self._send(404, b'{"error":"no such case"}',
+                              "application/json")
+        deck = _resolve_deck(case, panel.case_dir(case))
+        if not deck:
+            return self._send(404, b'{"error":"no runnable deck"}',
+                              "application/json")
+        cat = WCAT.load_catalog(deck)
+        reg = unified_registry(panel.config)
+        model = None
+        mid = (case.get("params") or {}).get("marmot_model")
+        if mid:
+            model = next((d for d in reg if d.id == mid), None)
+        verdicts = {fam: WCOMPAT.evaluate(cat, fam, model).to_dict()
+                    for fam in ("builtin", "marmot", "mfront")}
+        self._send(200, json.dumps(
+            {"catalog": cat.to_dict(), "compat": verdicts}).encode(),
+            "application/json")
 
     # --------------------------------------------------------------- actions --
     def action_case_new(self):
