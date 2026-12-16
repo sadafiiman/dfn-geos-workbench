@@ -1,0 +1,4 @@
+# Throwaway case directories produced by scripts/baseline_matrix.py.
+# The results (*.json / *.jsonl) are the evidence and ARE committed.
+work/
+*.out
