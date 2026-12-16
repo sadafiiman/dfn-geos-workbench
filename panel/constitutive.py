@@ -69,6 +69,11 @@ REPLACEABLE_SOLIDS = frozenset({
 # particular matters for anything gravity-driven (poromechanics).
 CARRIED_ATTRS = ("defaultDensity", "defaultThermalExpansionCoefficient")
 
+# Marmot models whose properties a deck's elastic moduli can fill in (exactly
+# E;nu).  Every other Marmot model needs its own, explicit property list, so the
+# rewrite must not silently map two values onto a model that needs seven.
+MARMOT_ELASTIC_MODELS = frozenset({"LinearElastic", "LINEARELASTIC"})
+
 # The porous wrappers that have an external-model counterpart.  The registered
 # type is `PorousSolid<MODEL, ConstantPermeability>`, i.e. exactly the plain
 # `Porous<Solid>` form — a `Porous<Solid>CarmanKozenyPermeability` wrapper has
@@ -191,13 +196,17 @@ def _build_external(backend: str, name: str, spec: dict,
     if name:
         el.set("name", name)
     if backend == MARMOT:
+        model = spec.get("model") or "LinearElastic"
         props = (spec.get("properties") or "").strip()
         if not props:
+            if model not in MARMOT_ELASTIC_MODELS:
+                return None, (f"Marmot '{model}' needs its full property list "
+                              "(it is not a 2-value elastic model)"), "inputs"
             moduli = elastic_moduli(attrib)
             if moduli is None:
                 return None, "no elastic moduli to map", "unsupported"
             props = f"{_num(moduli[0])};{_num(moduli[1])}"
-        el.set("model", spec.get("model") or "LinearElastic")
+        el.set("model", model)
         el.set("materialProperties", props)
     else:
         library = (spec.get("library") or "").strip()

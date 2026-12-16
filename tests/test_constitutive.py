@@ -419,6 +419,35 @@ class MixedRewriteTests(unittest.TestCase):
         self.assertFalse(res.changed)
         self.assertTrue(res.needs_inputs)
 
+    def test_marmot_non_elastic_needs_its_full_property_list(self):
+        # VONMISES is not a 2-value elastic model: mapping the deck's E;nu onto
+        # it (which is what the run would otherwise do) builds a material that
+        # crashes at the first stress update.
+        deck = ('<Problem><Constitutive><ElasticIsotropic name="rock" '
+                'defaultYoungModulus="1.0e9" defaultPoissonRatio="0.2"/>'
+                '</Constitutive></Problem>')
+        res = C.rewrite_deck_mixed(deck, {
+            "rock": {"backend": "marmot", "model": "VONMISES"}})
+        self.assertFalse(res.changed)
+        self.assertTrue(res.needs_inputs)
+        # with the full seven-value set it builds
+        res2 = C.rewrite_deck_mixed(deck, {
+            "rock": {"backend": "marmot", "model": "VONMISES",
+                     "properties": "1.0e9;0.2;6.0e6;10.0;0.0;0.0;2700"}})
+        self.assertTrue(res2.changed)
+        self.assertIn('model="VONMISES"', res2.text)
+        self.assertIn('materialProperties="1.0e9;0.2;6.0e6;10.0;0.0;0.0;2700"',
+                      res2.text)
+
+    def test_marmot_linear_elastic_still_maps_automatically(self):
+        deck = ('<Problem><Constitutive><ElasticIsotropic name="rock" '
+                'defaultYoungModulus="1.0e9" defaultPoissonRatio="0.2"/>'
+                '</Constitutive></Problem>')
+        res = C.rewrite_deck_mixed(deck, {
+            "rock": {"backend": "marmot", "model": "LinearElastic"}})
+        self.assertTrue(res.changed)
+        self.assertIn('materialProperties="1000000000;0.2"', res.text)
+
     def test_no_assignments_is_a_no_op(self):
         res = C.rewrite_deck_mixed(self.LAYERED, {})
         self.assertFalse(res.changed)

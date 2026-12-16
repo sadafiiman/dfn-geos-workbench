@@ -603,13 +603,17 @@ def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
             # The deck already declares <Marmot>/<MFront>: nothing to rewrite,
             # run it as uploaded (the report says which file already had it).
             return result.deck
-        if missing_inputs or result.needs_inputs:
-            raise StageBlocked(BLOCKED_CONFIG, missing_inputs or (
-                "MFront is not ready for this case: "
+        if missing_inputs:
+            raise StageBlocked(BLOCKED_CONFIG, missing_inputs)
+        if result.needs_inputs:
+            raise StageBlocked(
+                BLOCKED_CONFIG,
+                f"{backend_name} is not ready for this case: "
                 + "; ".join(result.needs_inputs)
-                + ". Compile a behaviour on the Materials page, or make sure "
-                "the materials toolchain is available (the dfn-materials "
-                "image, or a native MFront install)."))
+                + ". Give the model its full property list (the panel maps "
+                "only a deck's E;nu onto a linear-elastic Marmot model), or "
+                "compile a behaviour on the Materials page. See "
+                "logs/constitutive.log.")
         if result.skipped:
             # the deck has solids, but not ones this backend can stand in for
             models = "; ".join(f"{name} (<{tag}>)" for name, tag in result.skipped)

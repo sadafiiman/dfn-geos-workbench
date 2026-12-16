@@ -43,16 +43,23 @@ TFEL_MGIS_PAIRING = {
 # priority model of the Task-2 extension.  Compiled independently of OGS:
 # the source is a single self-contained .mfront file.
 # Marmot materials the panel offers in the Quick-process form, with a short
-# property hint.  The solver image must have them registered in the adapter
-# (MarmotSolidModel.cpp:ensureMarmotMaterialsRegistered) -- the dfn-geos-mat
-# image built from the current patch registers these four.  Only LinearElastic
-# takes exactly (E, nu), so only it can be mapped automatically from a deck.
+# property hint.  The names are the ones Marmot registers *natively* (the
+# adapter also aliases "LinearElastic", but the plastic/viscoelastic names are
+# only present in their native uppercase spelling, so use those -- they work in
+# every Marmot-enabled image, old or freshly built).  Only the linear-elastic
+# model takes exactly (E, nu), so only it can be mapped automatically from a
+# deck; the others need their full property list typed in.
 MARMOT_MODELS = {
     "LinearElastic": "elastic — maps the deck's E;nu automatically",
-    "VonMises": "J2 plasticity — E;nu;yieldStress;HLin;deltaYieldStress;delta;density",
-    "RankineSofteningPlasticity": "tension softening — E;nu;…;density (see the docs)",
-    "LinearViscoElasticWiechert": "viscoelastic — E;nu;…;density (see the docs)",
+    "VONMISES": "J2 plasticity — E;nu;yieldStress;HLin;deltaYieldStress;delta;density",
+    "RANKINESOFTENINGPLASTICITY": "tension softening — E;nu;…;density (see the docs)",
+    "LINEARVISCOELASTICWIECHERT": "viscoelastic — E;nu;…;density (see the docs)",
 }
+
+# Marmot models whose (E, nu) a deck's elastic moduli can fill in.  Every other
+# model needs its own, explicit property list (see the panel's guard in
+# constitutive._build_external).
+MARMOT_ELASTIC_MODELS = frozenset({"LinearElastic", "LINEARELASTIC"})
 
 # The OGS Hoek-Brown behaviour is baked into dfn-geos-mat (the setup builders
 # compile it there), so it needs no Materials-page step.  The path constant
