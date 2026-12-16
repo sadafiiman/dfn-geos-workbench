@@ -63,3 +63,14 @@ headings, tables, monospace log blocks, PASS/FAIL chips and the fracture
 previews as *vector* polygons — the exact same shapes `panel.preview`
 renders as SVG).  It exists because the workbench is stdlib-only and
 headless Chrome (used for the tutorial PDF) is not always available.
+
+## Other sample folders
+
+* `external-models/` — self-contained decks that bind a Marmot model or an
+  MFront behaviour (one material point, or the Kirsch / wellbore decks in
+  several constitutive versions).  See `external-models/README.md`.
+* `per-region/` — the **per-region constitutive model** demo: a five-layer,
+  20 m column (`layered_5x4m.xml`, built-in) and the same deck already mixed
+  (`layered_5x4m_mixed.xml`, Marmot + built-in).  Step-by-step in
+  `per-region/README.md`.
+
