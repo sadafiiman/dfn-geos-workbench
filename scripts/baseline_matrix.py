@@ -94,7 +94,7 @@ def runnable_decks(inputs: Path) -> list[Path]:
 
 
 # Bump when the harness's run semantics change, so stale cache rows are ignored.
-HARNESS_VERSION = 2
+HARNESS_VERSION = 3
 
 _REF_RE = re.compile(
     r'\b(?:file|files|tableFiles|rockTableFiles|fluidTableFiles|voxelFile|'

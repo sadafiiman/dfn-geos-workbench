@@ -778,6 +778,20 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
         else:
             xml = _prepare_external_deck(config, params, case_dir, xml,
                                          backend_name, docker=(backend == "docker"))
+    else:
+        # Built-in GEOS: the constitutive block is untouched, but the deck is
+        # still prepared so every successful run writes VTK ParaView can read
+        # and any stale <VTKMesh useGlobalIds="1"> is repaired.
+        res = WCONV.convert_case(case_dir, xml, CONST.BUILTIN)
+        xml = res.deck
+        if res.report:
+            logs = Path(case_dir) / "logs"
+            logs.mkdir(parents=True, exist_ok=True)
+            with open(logs / "constitutive.log", "a", encoding="utf-8") as fh:
+                fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] builtin "
+                         f"prep {xml.name}\n")
+                for line in res.report:
+                    fh.write(f"  {line}\n")
     missing = _missing_input_files(xml, case_dir)
     if missing:
         raise StageBlocked(BLOCKED_FILES,
