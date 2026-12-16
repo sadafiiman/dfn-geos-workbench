@@ -93,6 +93,47 @@ def runnable_decks(inputs: Path) -> list[Path]:
     return [p for p in decks if p.resolve() not in fragments]
 
 
+# Bump when the harness's run semantics change, so stale cache rows are ignored.
+HARNESS_VERSION = 2
+
+_REF_RE = re.compile(
+    r'\b(?:file|files|tableFiles|rockTableFiles|fluidTableFiles|voxelFile|'
+    r'coordinateFiles|particleFile|OBLOperatorsTableFile)\s*=\s*"([^"]*)"',
+    re.I)
+_INC_RE = re.compile(r'<File\b[^>]*\bname\s*=\s*"([^"]+)"')
+
+
+def _referenced_files(deck: Path) -> list[str]:
+    """Relative file= / tableFiles= / include refs of a deck (+ its includes)."""
+    refs: list[str] = []
+    seen: set[Path] = set()
+
+    def scan(path: Path) -> None:
+        try:
+            rp = path.resolve()
+        except OSError:
+            return
+        if rp in seen or not path.is_file():
+            return
+        seen.add(rp)
+        try:
+            text = path.read_text(errors="ignore")
+        except OSError:
+            return
+        for value in _REF_RE.findall(text):
+            for name in re.split(r"[,\s]+", value.strip().strip("{}'\" ")):
+                if name:
+                    refs.append(name)
+        for ref in _INC_RE.findall(text):
+            ref = ref.strip()
+            if ref.lower().endswith(".xml"):
+                refs.append(ref)
+                scan(path.parent / ref)
+
+    scan(deck)
+    return refs
+
+
 def _cache_key(deck: Path, family: str, params: dict, image: str,
                tools: dict) -> str:
     try:
@@ -100,7 +141,8 @@ def _cache_key(deck: Path, family: str, params: dict, image: str,
     except OSError:
         text = ""
     blob = json.dumps({"deck": text, "family": family, "params": params,
-                       "image": image, "tools": tools}, sort_keys=True)
+                       "image": image, "tools": tools,
+                       "harness": HARNESS_VERSION}, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()[:32]
 
 
@@ -278,18 +320,42 @@ class Headless:
 _SKIP_DIRS = {".git", "__pycache__"}
 
 
-def copy_sample(deck: Path, dest: Path) -> None:
-    """Copy the deck and its sibling files (and referenced subdirs) into dest."""
-    dest.mkdir(parents=True, exist_ok=True)
+def copy_sample(deck: Path, inputs: Path, case_dir: Path) -> Path:
+    """Mirror the corpus layout under *case_dir*, so relative refs resolve.
+
+    Copies the deck's directory to ``case_dir/<deck dir relative to inputs>``
+    and then any ``file=``/``tableFiles=``/include targets that live in a
+    sibling or ancestor directory (``../../MESH/x.vtm``), preserving the
+    relative layout.  Returns the run-relative path of the deck.
+    """
+    rel_dir = deck.parent.relative_to(inputs)
+    dest_dir = case_dir / rel_dir
+    dest_dir.mkdir(parents=True, exist_ok=True)
     for p in sorted(deck.parent.iterdir()):
         if p.name in _SKIP_DIRS:
             continue
-        target = dest / p.name
+        target = dest_dir / p.name
         if p.is_dir():
-            shutil.copytree(p, target, ignore=shutil.ignore_patterns(
-                *_SKIP_DIRS, "*_restart_*", "*.hdf5"))
+            shutil.copytree(p, target, dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns(
+                                *_SKIP_DIRS, "*_restart_*", "*.hdf5"))
         else:
             shutil.copy2(p, target)
+    for ref in _referenced_files(deck):
+        if ref.startswith(("/", "\\")) or "://" in ref or "$" in ref:
+            continue
+        src = deck.parent / ref
+        if not src.is_file():
+            continue
+        target = dest_dir / ref
+        if target.exists():
+            continue
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, target)
+        except OSError:
+            pass
+    return rel_dir / deck.name
 
 
 def main() -> int:
@@ -373,8 +439,8 @@ def main() -> int:
         for deck, rel, family, params, key in todo:
             case_name = "base_" + hashlib.md5(
                 f"{rel}::{family}".encode()).hexdigest()[:10]
-            futs[ex.submit(_one, config, db, hl, cases_root, deck, rel, family,
-                           params, key, case_name)] = (rel, family)
+            futs[ex.submit(_one, config, db, hl, cases_root, inputs, deck, rel,
+                           family, params, key, case_name)] = (rel, family)
         for fut in as_completed(futs):
             rel, family = futs[fut]
             try:
@@ -399,14 +465,14 @@ def main() -> int:
     return 0
 
 
-def _one(config, db, hl, cases_root, deck, rel, family, params, key,
+def _one(config, db, hl, cases_root, inputs, deck, rel, family, params, key,
          case_name):
     case_dir = cases_root / case_name
     if case_dir.exists():
         shutil.rmtree(case_dir, ignore_errors=True)
-    copy_sample(deck, case_dir)
+    run_rel = copy_sample(deck, inputs, case_dir)
     full = dict(params)
-    full["deck"] = deck.name
+    full["deck"] = run_rel.as_posix()
     # drop any stale case row of the same name, then create
     old = next((c for c in db.list_cases() if c["name"] == case_name), None)
     if old:

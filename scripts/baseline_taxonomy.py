@@ -42,6 +42,11 @@ CATEGORIES = [
     ("mesh-error",
      "Mesh construction or partitioning failed inside GEOS "
      "(e.g. redistributed3D->GetNumberOfCells() == 0)."),
+    ("adapter-crash",
+     "The external-model adapter (<Marmot>/<MFront>) crashed the solver "
+     "(segmentation fault / signal 11 inside MarmotSolidModel / "
+     "MFrontSolidModel, usually in a poroelastic or fractured region). "
+     "Engine defect."),
     ("schema-drift",
      "The sample XML does not match this GEOS version's schema (unknown / "
      "invalid element, deprecated attribute, bad field/set target)."),
@@ -53,13 +58,16 @@ CATEGORIES = [
      "VTK output, so nothing reaches ParaView. Violates the 'every run yields "
      "ParaView output' goal."),
     ("harness-error", "The baseline harness itself failed (a defect)."),
+    ("geos-crash",
+     "GEOS itself crashed (signal / segmentation fault) outside an external "
+     "model adapter."),
     ("unknown", "Unclassified — needs manual triage."),
 ]
 
 _ERROR_NEEDLES = ("***** error", "***** exception", "error:", "runtimeerror",
                   "exception", "abort", "not converge", "nonconverged",
-                  "invalid", "could not open", "cannot open", "not found",
-                  "unrecognized", "failed")
+                  "segmentation fault", "invalid", "could not open",
+                  "cannot open", "not found", "unrecognized", "failed")
 
 
 def _case_log(sample: str, family: str, work: Path) -> str:
@@ -74,8 +82,8 @@ def _case_log(sample: str, family: str, work: Path) -> str:
 def _excerpt(text: str, n: int = 15) -> str:
     lines = text.splitlines()
     strong = [i for i, l in enumerate(lines)
-              if l.strip().startswith("***** Error") or
-              l.strip().startswith("***** Exception")]
+              if l.strip().startswith("*****") and
+              ("rror" in l or "xception" in l)]
     if strong:
         i = strong[0]
     else:
@@ -112,6 +120,12 @@ def categorize(row: dict, logtext: str) -> str:
         return "build-limit"
     if "redistributed3d" in blob:
         return "mesh-error"
+    if any(n in blob for n in ("segmentation fault", "signal encountered",
+                               "signal handler", "externaterror",
+                               "externallerror", "externalerror")):
+        if "marmot" in blob or "mfront" in blob:
+            return "adapter-crash"
+        return "geos-crash"
     for needle in ("could not open", "not a recognized extension",
                    "geosdata", "geosxdata", "multiphase_tables", "table_root",
                    "cannot open file", "no such file or directory"):
@@ -132,7 +146,8 @@ def categorize(row: dict, logtext: str) -> str:
     for needle in ("not a valid", "unexpected element", "parse error",
                    "schema", "unrecognized", "no such attribute",
                    "error parsing", "invalid attribute", "attribute is not",
-                   "error validating", "unknown element"):
+                   "error validating", "unknown element",
+                   "global ids strictly required", "useglobalid"):
         if needle in blob:
             return "schema-drift"
     for needle in ("linear solver", "residual", "diverged", "solver"):
