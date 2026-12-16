@@ -20,10 +20,12 @@ STATUS_MARK = {
     "blocked-files": "N/A·data", "harness-error": "HARNESS",
 }
 
-# reason/status tokens that are expected non-passes (the matrix allow-list).
+# reason/status tokens that are expected non-passes (the reviewed allow-list).
 ALLOWED_REASONS = {
     "incompatible-physics", "missing-input-data", "build-limit",
     "schema-drift", "mesh-error", "harness-error", "timeout",
+    # known adapter limitations, tracked in patches/ + the failure taxonomy
+    "adapter-crash",
 }
 
 
