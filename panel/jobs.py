@@ -18,6 +18,7 @@ from .db import Database
 from . import constitutive as CONST
 from . import regions as RG
 from .ingest import included_deck_names, is_runnable_deck
+from workbench import converter as WCONV
 
 # stage names
 STAGE_DFN_MESH = "dfn_mesh"
@@ -589,7 +590,7 @@ def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
                         "image, or a native MFront install). See "
                         "logs/constitutive.log.")
 
-    result = CONST.prepare_case(case_dir, xml, backend_name, **opts)
+    result = WCONV.convert_case(case_dir, xml, backend_name, **opts)
     logs = Path(case_dir) / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     with open(logs / "constitutive.log", "a", encoding="utf-8") as fh:
@@ -688,7 +689,8 @@ def _prepare_regions_deck(config: Config, params: dict, case_dir: Path,
             spec["library"] = library
             spec["behaviour"] = behaviour
 
-    result = CONST.prepare_case_mixed(case_dir, xml, assignments)
+    result = WCONV.convert_case(case_dir, xml, CONST.BUILTIN,
+                                assignments=assignments)
     _write_regions_report(case_dir, result.deck, "per-region", notes,
                           result.report)
     if not result.changed:

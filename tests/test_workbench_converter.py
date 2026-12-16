@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Unit tests for workbench.converter (solid rewrite, output wiring, repair).
+
+Run from the workbench root:  python3 tests/test_workbench_converter.py
+"""
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from workbench import converter as CV  # noqa: E402
+
+SOLID = """<?xml version="1.0" ?>
+<Problem>
+  <Solvers><SolidMechanicsLagrangianFEM name="mech" targetRegions="{ R }"/></Solvers>
+  <ElementRegions><CellElementRegion name="R" cellBlocks="{ cb }"
+    materialList="{ rock }"/></ElementRegions>
+  <Constitutive>
+    <ElasticIsotropic name="rock" defaultDensity="2700"
+      defaultYoungModulus="1.0e10" defaultPoissonRatio="0.25"/>
+  </Constitutive>
+</Problem>
+"""
+
+PORO = """<?xml version="1.0" ?>
+<Problem>
+  <Constitutive>
+    <PorousElasticIsotropic name="rockPorosity"
+      solidModelName="rock" porosityModelName="rockPorosity"
+      permeabilityModelName="rockPerm"/>
+    <ElasticIsotropic name="rock" defaultDensity="2700"
+      defaultYoungModulus="1.0e10" defaultPoissonRatio="0.25"/>
+    <ConstantPermeability name="rockPerm" permeabilityComponents="{ 1e-15 }"/>
+    <BiotPorosity name="rockPorosity"/>
+  </Constitutive>
+</Problem>
+"""
+
+UNWIRED = """<?xml version="1.0" ?>
+<Problem>
+  <Events maxTime="1.0"/>
+  <Outputs><Restart name="restart"/></Outputs>
+</Problem>
+"""
+
+WIRED = """<?xml version="1.0" ?>
+<Problem>
+  <Events maxTime="1.0">
+    <PeriodicEvent name="o" timeFrequency="1.0" target="/Outputs/vtkOutput"/>
+  </Events>
+  <Outputs><VTK name="vtkOutput"/></Outputs>
+</Problem>
+"""
+
+VTKMESH = """<?xml version="1.0" ?>
+<Problem>
+  <Mesh><VTKMesh name="m" file="mesh.vtm" useGlobalIds="1"/></Mesh>
+</Problem>
+"""
+
+
+def _tags(text):
+    return {e.tag for e in ET.fromstring(text).iter()}
+
+
+class TestRewrite(unittest.TestCase):
+    def test_marmot_replaces_solid(self):
+        r = CV.rewrite_deck(SOLID, "marmot", marmot_model="LinearElastic")
+        self.assertTrue(r.changed)
+        self.assertEqual(r.replaced, ["rock"])
+        self.assertIn("Marmot", _tags(r.text))
+        el = next(ET.fromstring(r.text).iter("Marmot"))
+        self.assertEqual(el.get("name"), "rock")
+        self.assertEqual(el.get("model"), "LinearElastic")
+        self.assertIn("10000000000", el.get("materialProperties"))
+
+    def test_mfront_replaces_solid(self):
+        r = CV.rewrite_deck(SOLID, "mfront",
+                            mfront_library="./libIso.so",
+                            mfront_behaviour="IsotropicLinearElasticity")
+        self.assertIn("MFront", _tags(r.text))
+        el = next(ET.fromstring(r.text).iter("MFront"))
+        self.assertEqual(el.get("behaviour"), "IsotropicLinearElasticity")
+        self.assertIn("YoungModulus:", el.get("materialProperties"))
+
+    def test_porous_wrapper_follows_solid(self):
+        r = CV.rewrite_deck(PORO, "marmot")
+        tags = _tags(r.text)
+        self.assertIn("PorousMarmot", tags)
+        self.assertIn("Marmot", tags)
+        self.assertEqual(r.wrappers, ["rockPorosity"])
+
+    def test_builtin_is_noop(self):
+        r = CV.rewrite_deck(SOLID, "builtin")
+        self.assertFalse(r.changed)
+
+    def test_mixed_assignment(self):
+        r = CV.rewrite_deck_mixed(SOLID, {
+            "rock": {"backend": "marmot", "model": "LinearElastic"}})
+        self.assertIn("Marmot", _tags(r.text))
+
+    def test_non_elastic_solid_without_props_needs_inputs(self):
+        text = SOLID.replace("ElasticIsotropic", "DruckerPrager") \
+                   .replace('defaultYoungModulus="1.0e10" ', "")
+        r = CV.rewrite_deck(text, "marmot", marmot_model="VONMISES")
+        self.assertTrue(r.needs_inputs)
+
+
+class TestOutputWiring(unittest.TestCase):
+    def test_adds_vtk_and_event(self):
+        text, added, note = CV.inject_output(UNWIRED)
+        self.assertTrue(added)
+        tags = _tags(text)
+        self.assertIn("VTK", tags)
+        els = list(ET.fromstring(text).iter("PeriodicEvent"))
+        self.assertTrue(any("/Outputs/vtkOutput" in (e.get("target") or "")
+                            for e in els))
+        self.assertIn("wired", note)
+
+    def test_noop_when_already_wired(self):
+        text, added, note = CV.inject_output(WIRED)
+        self.assertFalse(added)
+        self.assertEqual(text, WIRED)
+
+    def test_keeps_existing_vtk_name(self):
+        text = WIRED.replace("vtkOutput", "myVtk")
+        text, added, _ = CV.inject_output(text)
+        self.assertFalse(added)
+
+
+class TestGlobalIdsRepair(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="wb-gid-"))
+
+    def test_repairs_when_missing(self):
+        (self.tmp / "mesh.vtm").write_text(
+            '<?xml version="1.0"?><VTKFile type="vtkMultiBlockDataSet">'
+            '<vtkMultiBlockDataSet><Block><DataSet file="p.vtu"/></Block>'
+            '</vtkMultiBlockDataSet></VTKFile>')
+        (self.tmp / "p.vtu").write_text(
+            '<?xml version="1.0"?><VTKFile type="UnstructuredGrid">'
+            '<UnstructuredGrid><PointData><DataArray Name="coords"/></PointData>'
+            '</UnstructuredGrid></VTKFile>')
+        text, repaired = CV.repair_global_ids(VTKMESH, self.tmp)
+        self.assertEqual(repaired, ["mesh.vtm"])
+        self.assertIn('useGlobalIds="0"', text)
+
+    def test_leaves_when_present(self):
+        (self.tmp / "mesh.vtm").write_text(
+            '<?xml version="1.0"?><VTKFile><DataSet file="p.vtu"/></VTKFile>')
+        (self.tmp / "p.vtu").write_text(
+            '<?xml version="1.0"?><VTKFile><PointData>'
+            '<DataArray Name="GlobalIds"/></PointData></VTKFile>')
+        text, repaired = CV.repair_global_ids(VTKMESH, self.tmp)
+        self.assertEqual(repaired, [])
+        self.assertIn('useGlobalIds="1"', text)
+
+
+class TestParamMap(unittest.TestCase):
+    def test_maps_e_nu_density(self):
+        props, unmapped = CV.map_properties(
+            {"defaultYoungModulus": "1e10", "defaultPoissonRatio": "0.25",
+             "defaultDensity": "2700"},
+            ["young", "poisson", "density", "yieldStress"])
+        self.assertIn("young:10000000000", props)
+        self.assertIn("density:2700", props)
+        self.assertEqual(unmapped, ["yieldStress"])
+
+    def test_bulk_shear_conversion(self):
+        props, _ = CV.map_properties(
+            {"defaultBulkModulus": "1e10", "defaultShearModulus": "1e10"},
+            ["young", "poisson"])
+        self.assertIn("young:", props)
+        self.assertIn("poisson:", props)
+
+    def test_shear_only_approximation(self):
+        m = CV.elastic_moduli({"defaultShearModulus": "4.302e6"})
+        self.assertIsNotNone(m)
+        self.assertAlmostEqual(m[1], 0.25)
+
+
+class TestConvertCase(unittest.TestCase):
+    def test_wires_output_on_builtin_case(self):
+        tmp = Path(tempfile.mkdtemp(prefix="wb-case-"))
+        (tmp / "deck.xml").write_text(UNWIRED)
+        res = CV.convert_case(tmp, tmp / "deck.xml", "builtin")
+        self.assertTrue(res.output_added)
+        self.assertIn("VTK", _tags((tmp / "deck.xml").read_text()))
+
+    def test_rewrites_include_chain(self):
+        tmp = Path(tempfile.mkdtemp(prefix="wb-case2-"))
+        (tmp / "base.xml").write_text(SOLID)
+        (tmp / "main.xml").write_text(
+            '<?xml version="1.0" ?><Problem>'
+            '<Included><File name="./base.xml"/></Included></Problem>')
+        res = CV.convert_case(tmp, tmp / "main.xml", "marmot")
+        self.assertTrue(res.changed)
+        self.assertTrue((tmp / "base__marmot.xml").is_file())
+        self.assertTrue((tmp / "main__marmot.xml").is_file())
+        self.assertIn("Marmot", _tags((tmp / "base__marmot.xml").read_text()))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
