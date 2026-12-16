@@ -20,6 +20,10 @@ from . import regions as RG
 from .ingest import included_deck_names, is_runnable_deck
 from workbench import converter as WCONV
 
+# Set DFN_WORKBENCH_NO_FIX=1 to bypass the converter's output-wiring and
+# GlobalIds-repair fixes (used to capture a clean pre-fix baseline).
+_NO_FIX = os.environ.get("DFN_WORKBENCH_NO_FIX") == "1"
+
 # stage names
 STAGE_DFN_MESH = "dfn_mesh"
 STAGE_CONVERT = "convert_to_geos"
@@ -590,7 +594,9 @@ def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
                         "image, or a native MFront install). See "
                         "logs/constitutive.log.")
 
-    result = WCONV.convert_case(case_dir, xml, backend_name, **opts)
+    result = WCONV.convert_case(case_dir, xml, backend_name,
+                                wire_output=not _NO_FIX,
+                                fix_global_ids=not _NO_FIX, **opts)
     logs = Path(case_dir) / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     with open(logs / "constitutive.log", "a", encoding="utf-8") as fh:
@@ -690,7 +696,9 @@ def _prepare_regions_deck(config: Config, params: dict, case_dir: Path,
             spec["behaviour"] = behaviour
 
     result = WCONV.convert_case(case_dir, xml, CONST.BUILTIN,
-                                assignments=assignments)
+                                assignments=assignments,
+                                wire_output=not _NO_FIX,
+                                fix_global_ids=not _NO_FIX)
     _write_regions_report(case_dir, result.deck, "per-region", notes,
                           result.report)
     if not result.changed:
@@ -782,7 +790,9 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
         # Built-in GEOS: the constitutive block is untouched, but the deck is
         # still prepared so every successful run writes VTK ParaView can read
         # and any stale <VTKMesh useGlobalIds="1"> is repaired.
-        res = WCONV.convert_case(case_dir, xml, CONST.BUILTIN)
+        res = WCONV.convert_case(case_dir, xml, CONST.BUILTIN,
+                                 wire_output=not _NO_FIX,
+                                 fix_global_ids=not _NO_FIX)
         xml = res.deck
         if res.report:
             logs = Path(case_dir) / "logs"
