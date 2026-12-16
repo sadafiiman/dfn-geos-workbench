@@ -1,0 +1,29 @@
+--- a/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
++++ b/src/coreComponents/constitutive/solid/MarmotSolidModel.cpp
+@@ -435,9 +435,9 @@ void MarmotSolidModel::allocateConstitutiveData( Group & parent,
+   // elastic bulk/shear moduli for the solid-mechanics kernel stabilization,
+   // taken from the material's elastic operator at the (zero) initial state
+-  if( numPts > 0 )
++  if( numPts > 0 && numElem() > 0 && numQuad() > 0 && m_material )
+   {
+     real64 stiffness[6][6];
+     KernelWrapper const updates = createKernelUpdates();
+     updates.getElasticStiffness( 0, 0, stiffness );
+     m_bulkModulus  = ( stiffness[0][0] + stiffness[0][1] + stiffness[0][2] ) / 3.0;
+     m_shearModulus = 0.5 * ( stiffness[0][0] - stiffness[0][1] );
+   }
+--- a/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
++++ b/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp
+@@ -634,9 +634,9 @@ void MFrontSolidModel::allocateConstitutiveData( Group & parent,
+   // The adapter has a single material set, so the operator is element
+   // independent; getElasticStiffness needs the (zero) allocated state and is
+   // therefore called after allocation.
+-  if( numPts > 0 )
++  if( numPts > 0 && numElem() > 0 && numQuad() > 0 )
+   {
+     real64 stiffness[6][6];
+     KernelWrapper const updates = createKernelUpdates();
+     updates.getElasticStiffness( 0, 0, stiffness );
+     m_bulkModulus  = ( stiffness[0][0] + stiffness[0][1] + stiffness[0][2] ) / 3.0;
+     m_shearModulus = 0.5 * ( stiffness[0][0] - stiffness[0][1] );
+   }
