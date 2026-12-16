@@ -1,0 +1,170 @@
+"""Compatibility engine: ``(sample × family × model) → verdict + reason``.
+
+The verdict is decided from the catalog (physics, solid models, wrappers,
+missing data) and the model descriptor (required physics, strain hypothesis) —
+never from a scatter of ``if`` statements in the UI.  Rules live in
+:data:`RULES`, each a small predicate; the first hit wins, so ordering encodes
+precedence.
+
+Verdicts
+--------
+``compatible``   the pair runs as-is (or with a value-preserving mapping).
+``limited``      the pair runs with a *labelled* approximation (e.g. an elastic
+                 stand-in for a plastic model; only ``E;nu`` mapped).
+``incompatible`` the pair cannot run; ``reason`` says why.
+
+Every non-``compatible`` verdict carries a machine-stable ``reason`` token
+(``incompatible.fluid-only`` …) and a human ``message``.  The tokens are the
+allow-list the test matrix gates on.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from . import catalog as cat_mod
+from .descriptors import ModelDescriptor
+
+FAMILIES = ("builtin", "marmot", "mfront")
+
+# Solvers whose external-model adapter is known to crash or mis-handle the
+# region (a defect to fix, surfaced rather than hidden).  Keyed by solver tag
+# prefix; value is the reason token.
+ADAPTER_UNSAFE_SOLVERS = {
+    "SolidMechanicsLagrangeContact": "limited.adapter-crash",
+    "SolidMechanicsAugmentedLagrangianContact": "limited.adapter-crash",
+    "OneWayCoupledFractureFlowContactMechanics": "limited.adapter-crash",
+    "Hydrofracture": "limited.adapter-nonconvergence",
+}
+
+# Wrappers with an external-model counterpart (plain `Porous<Solid>`).
+POROUS_WRAPPER_PREFIX = "Porous"
+
+
+@dataclass
+class CompatResult:
+    verdict: str
+    reason: str = ""
+    message: str = ""
+    details: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return self.verdict == "compatible"
+
+    def to_dict(self) -> dict:
+        return {"verdict": self.verdict, "reason": self.reason,
+                "message": self.message, "details": self.details}
+
+
+# ---------------------------------------------------------------- helpers ----
+def _porous_wrappers(catalog: cat_mod.Catalog) -> dict[str, str]:
+    """``solid_name -> wrapper_tag`` for every porous wrapper in the deck."""
+    out: dict[str, str] = {}
+    for c in catalog.constitutive:
+        if c.tag.startswith(POROUS_WRAPPER_PREFIX):
+            solid = c.params.get("solidModelName")
+            if solid:
+                out[solid] = c.tag
+    return out
+
+
+def _solver_unsafe(catalog: cat_mod.Catalog) -> str:
+    for tag in catalog.solvers:
+        for prefix, reason in ADAPTER_UNSAFE_SOLVERS.items():
+            if tag.startswith(prefix):
+                return reason
+    return ""
+
+
+# ------------------------------------------------------------------ rules ----
+def _builtin(catalog, model, ctx) -> CompatResult | None:
+    if catalog.missing_files:
+        return CompatResult(
+            "incompatible", "inputs.missing-data",
+            "The deck references files the corpus does not ship: "
+            + ", ".join(catalog.missing_files[:4])
+            + ("…" if len(catalog.missing_files) > 4 else ""),
+            [f"missing: {m}" for m in catalog.missing_files])
+    if catalog.errors:
+        return CompatResult("incompatible", "parse.error",
+                            "The deck is not valid XML: " + "; ".join(catalog.errors),
+                            list(catalog.errors))
+    return CompatResult("compatible", "ok",
+                        "Built-in GEOS: the deck runs as uploaded.")
+
+
+def _external(catalog, model, ctx) -> CompatResult | None:
+    family = ctx["family"]
+    if catalog.missing_files:
+        return CompatResult(
+            "incompatible", "inputs.missing-data",
+            "Missing input data: " + ", ".join(catalog.missing_files[:4]), [])
+    if catalog.errors:
+        return CompatResult("incompatible", "parse.error",
+                            "; ".join(catalog.errors), list(catalog.errors))
+    if not catalog.has_solid_physics:
+        return CompatResult(
+            "incompatible", "incompatible.fluid-only",
+            f"The deck is {', '.join(catalog.physics) or 'flow-only'}: there is "
+            f"no solid for {family} to stand in for. Choose built-in GEOS.")
+    if not catalog.solid_models:
+        tags = sorted({c.tag for c in catalog.constitutive})
+        return CompatResult(
+            "incompatible", "incompatible.solid",
+            f"No replaceable solid model; the deck's solids are "
+            f"{', '.join(tags) or 'none'}.",
+            [f"<{t}>" for t in tags])
+    # a porous wrapper with no external counterpart (e.g. Carman-Kozeny)
+    wrappers = _porous_wrappers(catalog)
+    bad = [f"{s} (<{w}>)" for s, w in wrappers.items()
+           if w != f"Porous{s}" and "CarmanKozeny" in w]
+    if bad:
+        return CompatResult(
+            "limited", "limited.wrapper",
+            "Porous wrapper has no external form; that solid is left built-in: "
+            + ", ".join(bad), bad)
+    unsafe = _solver_unsafe(catalog)
+    if unsafe:
+        return CompatResult(
+            "limited", unsafe,
+            f"The {family} adapter is not yet reliable for this solver "
+            f"({', '.join(catalog.solvers)}); the run may crash or fail to "
+            "converge. Treat as experimental.", [unsafe])
+    # model-specific
+    if model is not None:
+        if model.required_physics and catalog.physics and \
+                not (set(model.required_physics) & set(catalog.physics)):
+            return CompatResult(
+                "limited", "limited.physics",
+                f"{model.id} is for {', '.join(model.required_physics)} but the "
+                f"deck is {', '.join(catalog.physics)}.", [])
+        if family == "marmot" and not getattr(model, "_elastic_mapped", False) \
+                and not ctx.get("has_properties"):
+            return CompatResult(
+                "limited", "limited.properties",
+                f"Marmot {model.id} needs its full property list; only a "
+                "linear-elastic model can be mapped from the deck's E;nu "
+                "automatically.", [])
+    return CompatResult("compatible", "ok",
+                        f"{family}: the deck's solid is replaced and it runs.")
+
+
+RULES = (_builtin, _external)
+
+
+def evaluate(catalog: cat_mod.Catalog, family: str,
+             model: ModelDescriptor | None = None, **options) -> CompatResult:
+    """Decide the verdict for *catalog* under *family* with optional *model*."""
+    family = (family or "builtin").lower()
+    if family not in FAMILIES:
+        return CompatResult("incompatible", "incompatible.family",
+                            f"Unknown family '{family}'.")
+    ctx = {"family": family, **options}
+    if family == "builtin":
+        return _builtin(catalog, model, ctx) or CompatResult("compatible", "ok")
+    return _external(catalog, model, ctx) or CompatResult("compatible", "ok")
+
+
+def is_allowed_reason(reason: str, allowlist: set[str]) -> bool:
+    """True when a non-pass ``reason`` is on the reviewed allow-list."""
+    return reason in allowlist

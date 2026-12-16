@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Unit tests for the workbench core: loader, catalog, registries, compat.
+
+Run from the workbench root:  python3 tests/test_workbench_core.py
+"""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from workbench import (loader, catalog as C, compat,  # noqa: E402
+                       registries as R, descriptors as D)
+
+XSD = ROOT.parent / "GEOS" / "src" / "coreComponents" / "schema" / "schema.xsd"
+
+BASE = """<?xml version="1.0" ?>
+<Problem>
+  <Mesh>
+    <InternalMesh name="mesh" elementTypes="{ C3D8 }"
+      xCoords="{ 0, 1 }" yCoords="{ 0, 1 }" zCoords="{ 0, 1 }"
+      nx="{ 2 }" ny="{ 2 }" nz="{ 2 }" cellBlockNames="{ cb0 }"/>
+  </Mesh>
+  <Solvers>
+    <SolidMechanicsLagrangianFEM name="mech" targetRegions="{ Region }"/>
+  </Solvers>
+  <ElementRegions>
+    <CellElementRegion name="Region" cellBlocks="{ cb0 }"
+      materialList="{ rock }"/>
+  </ElementRegions>
+  <Constitutive>
+    <ElasticIsotropic name="rock" defaultDensity="2700"
+      defaultYoungModulus="1.0e10" defaultPoissonRatio="0.25"/>
+  </Constitutive>
+</Problem>
+"""
+
+MAIN = """<?xml version="1.0" ?>
+<Problem>
+  <Included><File name="./base.xml"/></Included>
+  <Events maxTime="1.0">
+    <PeriodicEvent name="out" timeFrequency="1.0" target="/Outputs/vtkOutput"/>
+  </Events>
+  <Outputs><VTK name="vtkOutput"/></Outputs>
+</Problem>
+"""
+
+FLUID = """<?xml version="1.0" ?>
+<Problem>
+  <Solvers><CompositionalMultiphaseFVM name="flow"/></Solvers>
+  <Constitutive>
+    <CompositionalMultiphaseFluid name="fluid"/>
+  </Constitutive>
+</Problem>
+"""
+
+PARAMS = """<?xml version="1.0" ?>
+<Problem>
+  <Parameters><Parameter name="E" value="7.5e9"/></Parameters>
+  <Constitutive>
+    <ElasticIsotropic name="rock" defaultYoungModulus="$E$"
+      defaultPoissonRatio="0.2" defaultDensity="2500"/>
+  </Constitutive>
+</Problem>
+"""
+
+
+class TestLoader(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="wb-core-"))
+
+    def _write(self, name, text):
+        p = self.tmp / name
+        p.write_text(text)
+        return p
+
+    def test_includes_merge(self):
+        self._write("base.xml", BASE)
+        deck = self._write("main.xml", MAIN)
+        ld = loader.load(deck)
+        self.assertEqual([f.name for f in ld.files], ["main.xml", "base.xml"])
+        self.assertIn("ElasticIsotropic", {e.tag for e in ld.iter("ElasticIsotropic")})
+        self.assertIn("VTK", {e.tag for e in ld.iter("VTK")})
+
+    def test_parameter_substitution(self):
+        deck = self._write("p.xml", PARAMS)
+        ld = loader.load(deck)
+        el = next(ld.iter("ElasticIsotropic"))
+        self.assertEqual(el.get("defaultYoungModulus"), "7.5e9")
+        self.assertEqual(ld.params, {"E": "7.5e9"})
+        self.assertEqual(ld.unresolved, [])
+
+    def test_unresolved_parameter_is_reported(self):
+        deck = self._write("p.xml", PARAMS.replace(
+            '<Parameter name="E" value="7.5e9"/>', ""))
+        ld = loader.load(deck)
+        self.assertIn("E", ld.unresolved)
+
+    def test_parse_error_recorded_not_raised(self):
+        deck = self._write("bad.xml", "<Problem><Mesh></Problem>")
+        ld = loader.load(deck)
+        self.assertTrue(ld.errors)
+        self.assertIsNotNone(ld.tree)
+
+
+class TestCatalog(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="wb-cat-"))
+
+    def _cat(self, name, text):
+        p = self.tmp / name
+        p.write_text(text)
+        ld = loader.load(p)
+        return C.build(ld, sample=name, base=self.tmp)
+
+    def test_solid_deck(self):
+        c = self._cat("solid.xml", BASE)
+        self.assertIn("SolidMechanicsLagrangianFEM", c.solvers)
+        self.assertEqual(c.physics, ["solid-mechanics"])
+        self.assertTrue(c.has_solid_physics)
+        self.assertEqual(c.solid_models, ["ElasticIsotropic"])
+        self.assertEqual([r.name for r in c.regions], ["Region"])
+        self.assertEqual(c.mesh["cell_blocks"], ["cb0"])
+
+    def test_fluid_deck(self):
+        c = self._cat("fluid.xml", FLUID)
+        self.assertFalse(c.has_solid_physics)
+        self.assertEqual(c.solid_models, [])
+
+    def test_output_wiring(self):
+        self._write_base = (self.tmp / "base.xml").write_text(BASE)
+        c = self._cat("main.xml", MAIN)
+        self.assertTrue(c.vtk_wired)
+        self.assertIn("VTK", c.outputs)
+
+    def test_includes_contribute_constitutive(self):
+        (self.tmp / "base.xml").write_text(BASE)
+        c = self._cat("main.xml", MAIN)
+        self.assertEqual(c.solid_models, ["ElasticIsotropic"])
+
+
+class TestRegistries(unittest.TestCase):
+    def test_builtin_from_schema(self):
+        if not XSD.is_file():
+            self.skipTest("schema.xsd not available")
+        reg = R.builtin_registry(XSD)
+        ids = {d.id for d in reg}
+        self.assertIn("ElasticIsotropic", ids)
+        self.assertIn("DruckerPrager", ids)
+        ei = next(d for d in reg if d.id == "ElasticIsotropic")
+        self.assertIn("defaultYoungModulus", ei.param_names())
+        for d in reg:
+            self.assertEqual(D.validate_descriptor(d.to_dict()), [])
+
+    def test_marmot_registry(self):
+        reg = R.marmot_registry()
+        self.assertIn("LinearElastic", {d.id for d in reg})
+        self.assertIn("LinearElastic", R.marmot_elastic_models())
+
+    def test_mfront_registry_catalog(self):
+        class B:
+            name = "IsotropicLinearElasticity"
+            properties = ("YoungModulus", "PoissonRatio")
+            elastic = True
+        reg = R.mfront_registry(behaviours={"IsotropicLinearElasticity": B})
+        d = next(x for x in reg if x.id == "IsotropicLinearElasticity")
+        self.assertEqual(d.param_names(), ["YoungModulus", "PoissonRatio"])
+        self.assertEqual(D.validate_descriptor(d.to_dict()), [])
+
+
+class TestCompat(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="wb-compat-"))
+
+    def _cat(self, name, text):
+        p = self.tmp / name
+        p.write_text(text)
+        return C.build(loader.load(p), sample=name, base=self.tmp)
+
+    def test_builtin_compatible(self):
+        c = self._cat("solid.xml", BASE)
+        self.assertEqual(compat.evaluate(c, "builtin").verdict, "compatible")
+
+    def test_external_on_fluid_is_incompatible(self):
+        c = self._cat("fluid.xml", FLUID)
+        r = compat.evaluate(c, "marmot")
+        self.assertEqual(r.verdict, "incompatible")
+        self.assertEqual(r.reason, "incompatible.fluid-only")
+
+    def test_external_on_solid_is_compatible(self):
+        c = self._cat("solid.xml", BASE)
+        self.assertEqual(compat.evaluate(c, "marmot").verdict, "compatible")
+        self.assertEqual(compat.evaluate(c, "mfront").verdict, "compatible")
+
+    def test_missing_data_is_incompatible(self):
+        text = BASE.replace(
+            "<Constitutive>",
+            "<Mesh><VTKMesh name=\"m\" file=\"missing.vtm\"/></Mesh>"
+            "<Constitutive>")
+        c = self._cat("m.xml", text)
+        r = compat.evaluate(c, "builtin")
+        self.assertEqual(r.verdict, "incompatible")
+        self.assertEqual(r.reason, "inputs.missing-data")
+
+    def test_unsafe_solver_is_limited(self):
+        text = BASE.replace("SolidMechanicsLagrangianFEM",
+                            "SolidMechanicsLagrangeContact")
+        c = self._cat("c.xml", text)
+        r = compat.evaluate(c, "marmot")
+        self.assertEqual(r.verdict, "limited")
+        self.assertTrue(r.reason.startswith("limited."))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
