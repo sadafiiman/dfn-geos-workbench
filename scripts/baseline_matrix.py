@@ -94,7 +94,9 @@ def runnable_decks(inputs: Path) -> list[Path]:
 
 
 # Bump when the harness's run semantics change, so stale cache rows are ignored.
-HARNESS_VERSION = 3
+# v4: the run stage now refuses MFront on the embedded-fracture solver before it
+#     starts, so earlier MFront rows for those decks are stale.
+HARNESS_VERSION = 4
 
 _REF_RE = re.compile(
     r'\b(?:file|files|tableFiles|rockTableFiles|fluidTableFiles|voxelFile|'
