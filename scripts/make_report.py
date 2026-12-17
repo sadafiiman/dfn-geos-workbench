@@ -24,8 +24,6 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--matrix", default=str(ROOT / "docs" / "refactor" /
                                             "baseline" / "matrix.jsonl"))
-    ap.add_argument("--census", default=str(ROOT / "docs" / "refactor" /
-                                            "baseline" / "census.json"))
     ap.add_argument("--taxonomy", default=str(ROOT / "docs" / "refactor" /
                                               "baseline" / "taxonomy.json"))
     ap.add_argument("--baseline", default="",
@@ -38,12 +36,10 @@ def main() -> int:
         print(f"no matrix at {matrix} — run scripts/baseline_matrix.py first")
         return 2
     runs = reporter.load_runs(matrix)
-    census = reporter.load_census(Path(args.census)) \
-        if Path(args.census).is_file() else {}
     taxonomy = json.loads(Path(args.taxonomy).read_text()) \
         if Path(args.taxonomy).is_file() else None
 
-    md = reporter.render_markdown(runs, census, taxonomy)
+    md = reporter.render_markdown(runs, taxonomy)
     if args.baseline and Path(args.baseline).is_file():
         md += "\n" + reporter.compare(reporter.load_runs(Path(args.baseline)),
                                        runs)

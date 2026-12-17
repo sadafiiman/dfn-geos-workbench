@@ -1,9 +1,9 @@
 """Report generation from the local test matrix results.
 
-Turns ``census.json`` + ``matrix.jsonl`` (+ ``taxonomy.json``) into
-``REPORT.md`` / ``REPORT.csv`` / ``REPORT.html``: per-family pass rates, the
-full compatibility matrix, per-case status/runtime/metrics/ParaView paths, and
-a baseline-vs-final comparison.  Pure standard library.
+Turns ``matrix.jsonl`` (+ ``taxonomy.json``) into ``REPORT.md`` /
+``REPORT.csv`` / ``REPORT.html``: per-family pass rates, the full compatibility
+matrix, per-case status/runtime/metrics/ParaView paths, and a
+baseline-vs-final comparison.  Pure standard library.
 """
 from __future__ import annotations
 
@@ -43,11 +43,6 @@ def load_runs(path: Path) -> list[dict]:
     for r in rows:
         seen[(r.get("sample"), r.get("model_family"))] = r
     return list(seen.values())
-
-
-def load_census(path: Path) -> dict:
-    data = json.loads(Path(path).read_text())
-    return {r["sample"]: r for r in data.get("decks", [])}
 
 
 def summarize(runs: list[dict]) -> dict:
@@ -98,7 +93,7 @@ def unmatched_non_passes(runs: list[dict],
     return out
 
 
-def render_markdown(runs: list[dict], census: dict, taxonomy: dict | None,
+def render_markdown(runs: list[dict], taxonomy: dict | None,
                     *, title: str = "dfn–GEOS Workbench — run report") -> str:
     s = summarize(runs)
     out = io.StringIO()

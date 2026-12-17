@@ -95,7 +95,7 @@ class TestReporterContract(unittest.TestCase):
         self.assertEqual(s["per_family"]["builtin"]["pass"], 1)
 
     def test_markdown_and_csv_html(self):
-        md = reporter.render_markdown(self._runs(), {}, None)
+        md = reporter.render_markdown(self._runs(), None)
         self.assertIn("Per-family pass rates", md)
         self.assertIn("Compatibility matrix", md)
         self.assertIn("sample", reporter.render_csv(self._runs()))
@@ -111,26 +111,22 @@ class TestReporterContract(unittest.TestCase):
         out = reporter.compare(self._runs(), self._runs())
         self.assertIn("Baseline vs final", out)
 
-    def test_load_runs_and_census(self):
+    def test_load_runs(self):
         import json
         import tempfile
         tmp = Path(tempfile.mkdtemp())
         (tmp / "m.jsonl").write_text(
             json.dumps({"sample": "a", "model_family": "builtin",
                         "status": "pass"}) + "\n" + "garbage\n")
-        (tmp / "c.json").write_text(json.dumps(
-            {"decks": [{"sample": "a", "physics": ["solid-mechanics"]}]}))
         runs = reporter.load_runs(tmp / "m.jsonl")
         self.assertEqual(len(runs), 1)
-        census = reporter.load_census(tmp / "c.json")
-        self.assertIn("a", census)
 
     def test_markdown_lists_defects(self):
         runs = self._runs()
         tax = {"summary": {"by_category": {"solver-failure": 1}},
                "runs": [{"sample": "a/x.xml", "model_family": "mfront",
                          "category": "unknown"}]}
-        md = reporter.render_markdown(runs, {}, tax)
+        md = reporter.render_markdown(runs, tax)
         self.assertIn("Unexplained non-passes", md)
         self.assertIn("Root-cause categories", md)
 

@@ -109,8 +109,9 @@ All local, no CI:
 python3 tests/run_all.py              # every unit module
 python3 tests/run_all.py materials    # modules whose name matches
 
-# Phase-0 baseline tools (also the seed of the Phase-4 matrix runner)
-python3 scripts/baseline_census.py                        # static census, seconds
+# Phase-0 / Phase-1 static tools
+python3 scripts/generate_catalogs.py    # catalog.json for every sample
+python3 scripts/generate_compat.py      # the (deck × family) compatibility matrix
 python3 scripts/baseline_matrix.py --sample smoke --jobs 6 # runtime matrix
 ```
 

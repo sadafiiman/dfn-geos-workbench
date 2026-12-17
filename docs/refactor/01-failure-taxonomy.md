@@ -1,7 +1,7 @@
 # 01 — Failure taxonomy (Phase 0 baseline + fixes)
 
-> Evidence: a static census of every runnable deck
-> (`docs/refactor/baseline/census.json`) and a runtime matrix of the smoke
+> Evidence: a static record of every runnable deck
+> (`docs/refactor/baseline/catalog.json`) and a runtime matrix of the smoke
 > decks × {builtin, marmot, mfront} (`matrix.jsonl`, clustered by
 > `scripts/baseline_taxonomy.py` into `taxonomy.json`). The full 635-deck
 > matrix is run by `make test-matrix`; the numbers below are the Phase-0

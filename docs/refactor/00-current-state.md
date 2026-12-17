@@ -4,8 +4,12 @@
 > log of `feat/per-region-constitutive`, and the GEOS sample corpus
 > (`GEOS/inputFiles`, 927 XML files → **635 runnable decks**). No app code was
 > changed to produce this document; the only additions are
-> `scripts/setup.sh`, `scripts/baseline_census.py`, `scripts/baseline_matrix.py`
+> `scripts/setup.sh`, `scripts/baseline_matrix.py`, `scripts/generate_catalogs.py`
 > and `docs/BUILD.md`.
+>
+> **This is the pre-refactor snapshot.** The refactor that followed is
+> described in `docs/ARCHITECTURE.md`; the measured improvement is in
+> `01-failure-taxonomy.md` §7 and `report/REPORT.md`.
 
 ## 1. What the app is
 

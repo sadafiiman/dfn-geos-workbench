@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Cluster the Phase-0 baseline results into a root-cause taxonomy.
 
-Reads ``docs/refactor/baseline/census.json`` and ``matrix.jsonl`` (and, when
-present, the per-run logs under ``docs/refactor/baseline/work/cases/*`` to
-recover the GEOS error text), assigns each run a root-cause category, and writes
-``taxonomy.json`` plus a Markdown summary.  This is the evidence behind
+Reads ``matrix.jsonl`` (and, when present, the per-run logs under
+``docs/refactor/baseline/work/cases/*`` to recover the GEOS error text),
+assigns each run a root-cause category, and writes ``taxonomy.json`` plus a
+Markdown summary.  This is the evidence behind
 ``docs/refactor/01-failure-taxonomy.md``.
 
 Usage
@@ -159,8 +159,6 @@ def categorize(row: dict, logtext: str) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--census", default=str(ROOT / "docs" / "refactor" /
-                                            "baseline" / "census.json"))
     ap.add_argument("--matrix", default=str(ROOT / "docs" / "refactor" /
                                             "baseline" / "matrix.jsonl"))
     ap.add_argument("--work", default=str(ROOT / "docs" / "refactor" /
@@ -169,8 +167,6 @@ def main() -> int:
                                          "baseline" / "taxonomy.json"))
     args = ap.parse_args()
 
-    census_data = json.load(open(args.census))
-    census = {r["sample"]: r for r in census_data["decks"]}
     work = Path(args.work)
 
     rows: list[dict] = []
