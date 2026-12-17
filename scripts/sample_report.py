@@ -54,15 +54,15 @@ def reconcile(verdict: str, reason: str, run: str,
 
     The engine predicts; the local matrix observes.  A family the engine calls
     ``compatible``/``limited`` but that actually failed (or was refused) at
-    runtime is reported as ``incompatible`` with a ``runtime.*`` reason — the
-    readiness report must not claim "compatible" for a deck that does not run.
-    A ``pass`` (or no run yet) keeps the engine's verdict.
+    runtime is reported as ``incompatible`` with a ``incompatible.runtime.*``
+    reason — the readiness report must not claim "compatible" for a deck that
+    does not run.  A ``pass`` (or no run yet) keeps the engine's verdict.
     """
     if verdict == "incompatible" or run in ("", "pass"):
         return verdict, reason
     if run.startswith("blocked"):
-        return "incompatible", "runtime.blocked"
-    return "incompatible", f"runtime.{stage or _RUNTIME_STAGE.get(run, 'solver')}"
+        return "incompatible", "incompatible.runtime.blocked"
+    return "incompatible", f"incompatible.runtime.{stage or _RUNTIME_STAGE.get(run, 'solver')}"
 
 
 def _badge(verdict: str) -> str:

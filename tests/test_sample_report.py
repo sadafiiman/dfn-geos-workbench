@@ -27,17 +27,17 @@ class TestReconcile(unittest.TestCase):
     def test_observed_failure_overrides_a_compatible_verdict(self):
         v, r = SR.reconcile("compatible", "ok", "fail", "solver")
         self.assertEqual(v, "incompatible")
-        self.assertEqual(r, "runtime.solver")
+        self.assertEqual(r, "incompatible.runtime.solver")
 
     def test_timeout_and_default_stage(self):
         self.assertEqual(SR.reconcile("limited", "x", "timeout"),
-                         ("incompatible", "runtime.timeout"))
+                         ("incompatible", "incompatible.runtime.timeout"))
         self.assertEqual(SR.reconcile("compatible", "ok", "fail"),
-                         ("incompatible", "runtime.solver"))
+                         ("incompatible", "incompatible.runtime.solver"))
 
     def test_blocked_run_is_reported_as_runtime_blocked(self):
         self.assertEqual(SR.reconcile("compatible", "ok", "blocked-unsupported"),
-                         ("incompatible", "runtime.blocked"))
+                         ("incompatible", "incompatible.runtime.blocked"))
 
     def test_static_incompatible_is_never_downgraded(self):
         v, r = SR.reconcile("incompatible", "incompatible.fluid-only", "pass")
