@@ -613,6 +613,26 @@ GET /api/registry            # every model (built-in/Marmot/MFront), with parame
 GET /api/catalog?case=<id>   # the deck catalog + per-family verdicts
 ```
 
+### Verdicts that come from measurement, not just rules
+
+Besides the hand-written rules above, the engine also consults
+**`workbench/compat_observed.json`** — a file `scripts/learn_compat.py`
+derives from the local runtime matrix (`make learn`). It keys a
+*(family, primary solver, physics)* signature and says, from measurement:
+
+* **every observed run failed** → 🔴 `incompatible.runtime.<stage>` — the run
+  stage refuses it up front. With the current matrix that is 32 decks' worth of
+  `MFront` combinations (e.g. `SinglePhaseFVM` on a *contact + poromechanics*
+  deck: 23 of 23 runs failed).
+* **some runs passed, some failed** → 🟡 `limited.runtime.<stage>` — still
+  offered, but the badge says it only sometimes works (e.g. `MFront` on
+  `SolidMechanicsLagrangianFEM`: 28 of 41 passed).
+
+Because a rule keys on the solver and the physics — not on a deck path — it
+applies to any deck the panel sees, uploaded or from the corpus. Re-running a
+deck after a fix and re-learning clears the refusal, so the file is evidence,
+not a permanent verdict.
+
 ## 9. ParaView output is always wired
 
 A sample deck that never wrote VTK is prepared so every successful run produces
