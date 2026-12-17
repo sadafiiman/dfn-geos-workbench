@@ -110,6 +110,56 @@ class RoundTripTests(unittest.TestCase):
         self.assertNotIn("Traceback", err.getvalue())
 
 
+class UploadSubdirTests(unittest.TestCase):
+    """'Upload input files' honours the sub-directory for every file."""
+
+    def _handler(self, panel, body, ctype):
+        handler = Handler.__new__(Handler)
+        handler.server = type("S", (), {"panel": panel})()
+        handler.headers = {"Content-Type": ctype}
+        handler._body = lambda: body
+        return handler
+
+    def test_files_land_in_the_named_subdir(self):
+        panel = Panel(Path(tempfile.mkdtemp(prefix="wb-up-")))
+        cid = panel.db.create_case("u", "", {})
+        b = "----b"
+        def part(name, fn=None, data=b""):
+            cd = f'name="{name}"' + (f'; filename="{fn}"' if fn else "")
+            return (f"--{b}\r\nContent-Disposition: form-data; {cd}\r\n\r\n"
+                    .encode() + data + b"\r\n")
+        body = (part("subdir", data=b"geos_case")
+                + part("files", "a.xml", b"<A/>")
+                + part("files", "b.xml", b"<B/>")
+                + f"--{b}--\r\n".encode())
+        redirects = []
+        handler = self._handler(panel, body,
+                                f"multipart/form-data; boundary={b}")
+        handler._redirect = lambda p: redirects.append(p)
+        handler.action_upload(cid)
+        cdir = panel.case_dir(panel.db.get_case(cid))
+        self.assertTrue((cdir / "geos_case" / "a.xml").is_file())
+        self.assertTrue((cdir / "geos_case" / "b.xml").is_file())   # both files
+        self.assertFalse((cdir / "a.xml").exists())
+        self.assertEqual(redirects, [f"/case/{cid}"])
+
+    def test_upload_without_subdir_lands_in_the_root(self):
+        panel = Panel(Path(tempfile.mkdtemp(prefix="wb-up2-")))
+        cid = panel.db.create_case("u", "", {})
+        b = "----b"
+        body = (f"--{b}\r\nContent-Disposition: form-data; name=\"subdir\""
+                "\r\n\r\n\r\n".encode()
+                + f"--{b}\r\nContent-Disposition: form-data; name=\"files\";"
+                ' filename="x.xml"\r\n\r\n<x/>\r\n'.encode()
+                + f"--{b}--\r\n".encode())
+        handler = self._handler(panel, body,
+                                f"multipart/form-data; boundary={b}")
+        handler._redirect = lambda p: None
+        handler.action_upload(cid)
+        cdir = panel.case_dir(panel.db.get_case(cid))
+        self.assertTrue((cdir / "x.xml").is_file())
+
+
 class QuickProcessTests(unittest.TestCase):
     """The Quick-process upload: the constitutive choice reaches the case."""
 

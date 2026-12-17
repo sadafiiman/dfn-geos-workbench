@@ -2701,6 +2701,8 @@ class Handler(BaseHTTPRequestHandler):
         body = self._body()
         saved = 0
         uploaded: list[str] = []
+        subdir = ""
+        files: list[tuple[str, bytes]] = []
         for part in body.split(b"--" + boundary):
             part = part.strip(b"\r\n")
             if not part or part == b"--":
@@ -2710,24 +2712,22 @@ class Handler(BaseHTTPRequestHandler):
             head_part, data = part.split(b"\r\n\r\n", 1)
             headers = head_part.decode("utf-8", "replace")
             if 'name="subdir"' in headers:
-                self._pending_subdir = data.decode("utf-8", "replace").strip()
+                subdir = data.decode("utf-8", "replace").strip()
                 continue
             fn = _re.search(r'filename="([^"]*)"', headers)
             if not fn or not fn.group(1):
                 continue
-            filename = os.path.basename(fn.group(1).replace("\\", "/"))
-            target_dir = panel.case_dir(case)
-            rel = filename
-            sub_m = None
-            # look ahead: subdir field part appears before files in the form
-            if self._pending_subdir:
-                sub = self._pending_subdir
-                if sub:
-                    target_dir = panel.case_dir(case) / sub
-                    rel = f"{sub}/{filename}"
-                self._pending_subdir = ""
+            files.append((os.path.basename(fn.group(1).replace("\\", "/")), data))
+
+        # the sub-directory applies to EVERY file of this request (so a deck and
+        # its includes land together); ".." segments are dropped.
+        sub = "/".join(p for p in subdir.replace("\\", "/").split("/")
+                       if p and p != "..")
+        target_dir = panel.case_dir(case) / sub if sub else panel.case_dir(case)
+        for filename, data in files:
             target_dir.mkdir(parents=True, exist_ok=True)
             (target_dir / filename).write_bytes(data)
+            rel = f"{sub}/{filename}" if sub else filename
             panel.db.add_artifact(case_id, "input", rel, len(data))
             uploaded.append(rel)
             saved += 1

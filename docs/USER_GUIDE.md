@@ -142,7 +142,7 @@ The working screen, top to bottom:
 | **Results** | **one row per successful GEOS run**, by model (`Built-in` · `Marmot · …` · `MFront · …` · `Mixed`): the ParaView `.pvd`, output count, when, the job log and `run_geos.sh`, plus **⬇ Download results (.zip)**. With no run yet but a deck present, it shows the ready state and an **⬇ Inputs (.zip)** button. |
 | **Constitutive model / Compatibility / review** | the active family + each family's saved settings, the up-front verdicts, and the per-region review |
 | **Parameters (JSON)** *(collapsed)* | the full case parameters |
-| **Upload input files** *(collapsed)* | send files into the case |
+| **Upload input files** *(collapsed)* | send files into the case — a **sub-directory** keeps a deck and its includes together (every file of the request lands in it); a dfnGen `.dat` deck pre-fills the DFN editor, a GEOS XML deck becomes the stage-3 default |
 | **Files** *(collapsed)* | the complete case tree with preview / `raw` download / `del` |
 | **Fracture network preview** | the network as SVG (XY / XZ / YZ) |
 
