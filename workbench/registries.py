@@ -156,6 +156,19 @@ MARMOT_MODELS: dict[str, dict] = {
 # Marmot model class headers we can drive (non-AD); used to discover extra
 # models from a prefix and to filter the header listing.
 _MARMOT_HEADER_HINT = re.compile(r"^[A-Z][A-Za-z0-9]+$")
+# Header names that are plumbing, not constitutive models.
+_MARMOT_NOT_MODEL = (
+    "STEPPER", "INTEGRATOR", "CHECKER", "MANAGER", "REGISTRATION",
+    "KINEMATIC", "CONSTANTS", "TRAITS", "CONCEPT", "ELEMENT", "PARTICLE",
+    "NEWMARK", "SECTION", "GEOMETR", "ASSEMBL", "DAMPING", "SOLVER",
+    "UTILITIES", "MESHFREE", "LOCALIZATION", "PEREZFOUGET", "DRIVER",
+    "PREDICTOR", "INTERNALS", "STIFFNESS", "GLOSSARY",
+)
+
+
+def _looks_like_marmot_model(stem: str) -> bool:
+    up = stem.upper()
+    return not any(bad in up for bad in _MARMOT_NOT_MODEL)
 
 
 def marmot_registry(prefix: Path | str | None = None) -> list[ModelDescriptor]:
@@ -169,7 +182,8 @@ def marmot_registry(prefix: Path | str | None = None) -> list[ModelDescriptor]:
                 if stem.startswith(("AD", "Marmot", "Displacement",
                                     "Embedded", "Beam", "Corotational")):
                     continue
-                if _MARMOT_HEADER_HINT.match(stem):
+                if _MARMOT_HEADER_HINT.match(stem) \
+                        and _looks_like_marmot_model(stem):
                     found.setdefault(stem.upper(), str(p))
     out: list[ModelDescriptor] = []
     seen: set[str] = set()
@@ -186,7 +200,8 @@ def marmot_registry(prefix: Path | str | None = None) -> list[ModelDescriptor]:
             continue
         out.append(ModelDescriptor(
             id=up, family="marmot", label=up, parameters=[],
-            strain="", source=src, notes="discovered (property list unknown)"))
+            strain="", source=str(src),
+            notes="discovered (property list unknown)"))
     return out
 
 

@@ -159,6 +159,20 @@ class TestRegistries(unittest.TestCase):
         self.assertIn("LinearElastic", {d.id for d in reg})
         self.assertIn("LinearElastic", R.marmot_elastic_models())
 
+    def test_marmot_discovery_skips_plumbing(self):
+        tmp = Path(tempfile.mkdtemp()) / "include" / "Marmot"
+        tmp.mkdir(parents=True)
+        (tmp / "B4.h").write_text("// real model")
+        (tmp / "AdaptiveSubstepper.h").write_text("// plumbing")
+        (tmp / "NewmarkBetaIntegrator.h").write_text("// plumbing")
+        (tmp / "MarmotUtils.h").write_text("// plumbing")
+        reg = R.marmot_registry(tmp.parent.parent)
+        ids = {d.id for d in reg}
+        self.assertIn("B4", ids)
+        self.assertNotIn("ADAPTIVESUBSTEPPER", ids)
+        self.assertNotIn("NEWMARKBETAINTEGRATOR", ids)
+        self.assertNotIn("MARMOTUTILS", ids)
+
     def test_mfront_registry_catalog(self):
         class B:
             name = "IsotropicLinearElasticity"

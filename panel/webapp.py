@@ -530,6 +530,20 @@ def _list_compiled_libraries(root: Path) -> list[tuple[str, str]]:
     return out
 
 
+def _discovered_behaviours(c: Config, exclude=()) -> list[tuple[str, str]]:
+    """Behaviour libraries the active backend can load (minus *exclude*).
+
+    ``exclude`` is a list of ``(name, path)`` already listed (the compiled
+    ones), so the dropdown does not repeat them.
+    """
+    skip = {path for _n, path in (exclude or [])}
+    try:
+        found = MAT.list_prefix_libraries_in(_materials_backend(c), limit=200)
+    except Exception:  # noqa: BLE001 - a probe failure must not break a page
+        return []
+    return [(n, p) for n, p in found if p not in skip]
+
+
 def _env_rows_html(env: dict) -> str:
     def ok(cell):     return f"<span class='badge badge-done'>{cell}</span>"
     def warn(cell):   return f"<span class='warn'>⚠ {cell}</span>"
@@ -1203,7 +1217,10 @@ class Handler(BaseHTTPRequestHandler):
         lib_pairs = [("", "built-in linear-elastic (automatic)"),
                      (MAT.HOEK_BROWN_LIBRARY_IN_IMAGE,
                       "Hoek–Brown C2 (in the solver image)")] + \
-                    [(path, f"{name} — {Path(path).name}") for name, path in libs]
+                    [(path, f"{name} — {Path(path).name} (compiled)")
+                     for name, path in libs] + \
+                    [(path, f"{name} — {Path(path).name}")
+                     for name, path in _discovered_behaviours(panel.config, libs)]
 
         def opts(pairs, current):
             return "".join(
@@ -1332,17 +1349,49 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 geos_note = ("yes (native binary <code>%s</code>)"
                              % R.esc(panel.config["geos_exe"]))
-        # external constitutive models: the compiled behaviour libraries the
-        # Materials page produced, and the OGS Hoek-Brown preset.
-        libs = _list_compiled_libraries(panel.materials_root)
+        # external constitutive models: the full unified registry (every Marmot
+        # model and every MFront behaviour we can find) + the compiled
+        # libraries the Materials page produced and the OGS Hoek-Brown preset.
+        reg = unified_registry(panel.config)
+        marmot_descs = [d for d in reg if d.family == CONST.MARMOT]
+        _supported = [d for d in marmot_descs if d.source == "marmot"]
+        _discovered = [d for d in marmot_descs if d.source != "marmot"]
+
+        def _mopt(d, extra=""):
+            label = d.id + (f" — {d.label}" if d.label and d.label != d.id
+                            else "") + extra
+            return (f'<option value="{R.esc(d.id)}">{R.esc(label)}</option>')
+
+        marmot_options = ""
+        if _supported:
+            marmot_options += ('<optgroup label="Supported (small-strain)">'
+                               + "".join(_mopt(d) for d in _supported)
+                               + '</optgroup>')
+        if _discovered:
+            marmot_options += (
+                f'<optgroup label="Discovered in the Marmot install '
+                f'({len(_discovered)}) — experimental">'
+                + "".join(_mopt(d, " · may not be supported")
+                          for d in _discovered) + '</optgroup>')
+        compiled = _list_compiled_libraries(panel.materials_root)
+        discovered = _discovered_behaviours(panel.config, compiled)
+        seen_paths: set[str] = set()
+        lib_pairs: list[tuple[str, str, str]] = []      # (path, name, label)
+        for name, path in compiled:
+            seen_paths.add(path)
+            lib_pairs.append((path, name, f"{name} — {Path(path).name} (compiled)"))
+        for name, path in discovered:
+            if path in seen_paths:
+                continue
+            seen_paths.add(path)
+            lib_pairs.append((path, name, f"{name} — {Path(path).name}"))
         lib_options = "".join(
             f'<option value="{R.esc(path)}" data-behaviour="{R.esc(name)}">'
-            f'{R.esc(name)} — {R.esc(Path(path).name)}</option>'
-            for name, path in libs)
-        marmot_options = "".join(
-            f'<option value="{R.esc(model)}">{R.esc(model)} — '
-            f'{R.esc(hint)}</option>'
-            for model, hint in MAT.MARMOT_MODELS.items())
+            f'{R.esc(label)}</option>' for path, name, label in lib_pairs)
+        # every MFront behaviour name (registry) as a datalist for the field
+        mfront_names = "".join(
+            f'<option value="{R.esc(d.id)}"></option>'
+            for d in reg if d.family == CONST.MFRONT)
         mat_ready = panel.config.geos_mat_ready()
         mat_image = panel.config.geos_mat_image()
         if mat_ready:
@@ -1387,7 +1436,7 @@ class Handler(BaseHTTPRequestHandler):
              to it. The fields below are optional overrides.</p>
           <fieldset id="marmot-fields" hidden class="stack sub">
             <legend>Marmot — optional</legend>
-            <label>Model
+            <label>Model <span class="muted">({len(marmot_descs)} available)</span>
               <select name="marmot_model">
                 {marmot_options}
               </select></label>
@@ -1397,14 +1446,17 @@ class Handler(BaseHTTPRequestHandler):
           </fieldset>
           <fieldset id="mfront-fields" hidden class="stack sub">
             <legend>MFront — optional</legend>
-            <label>Behaviour
+            <label>Behaviour library
+              <span class="muted">({len(lib_pairs) + 2} options)</span>
               <select name="mfront_library" id="mfront-library">
                 <option value="" data-behaviour="" selected>built-in linear-elastic (automatic)</option>
                 <option value="{R.esc(MAT.HOEK_BROWN_LIBRARY_IN_IMAGE)}" data-behaviour="{R.esc(MAT.HOEK_BROWN['behaviour'])}">Hoek–Brown C2 (in the solver image)</option>
                 {lib_options}
               </select></label>
             <label>Behaviour name — filled in by the library you pick
-              <input name="mfront_behaviour" placeholder="automatic"></label>
+              <input name="mfront_behaviour" list="behaviour-list"
+                     placeholder="automatic"></label>
+            <datalist id="behaviour-list">{mfront_names}</datalist>
             <label>Material properties — leave blank to use the deck's moduli
               <input name="mfront_properties"
                      placeholder="automatic (YoungModulus;PoissonRatio)"></label>
