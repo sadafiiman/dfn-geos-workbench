@@ -2,6 +2,7 @@
 #
 #   make setup        check + write config.json for this machine
 #   make catalog      regenerate catalog.json + compat_matrix.json (static)
+#   make samples      regenerate docs/SAMPLE_READINESS.md (per-deck readiness)
 #   make test-fast    unit + contract tests (seconds)
 #   make test-smoke   one tiny deck per family through GEOS (minutes)
 #   make test-matrix  FULL sample x model matrix (slow, resumable)
@@ -35,7 +36,7 @@ ifeq ($(FAILED_ONLY),1)
 EXTRA += --failed-only
 endif
 
-.PHONY: help setup catalog test test-fast test-smoke test-matrix test-ui coverage report clean
+.PHONY: help setup catalog samples test test-fast test-smoke test-matrix test-ui coverage report clean
 
 help:
 	@grep -E '^#   ' $(MAKEFILE_LIST) | sed 's/^#   //'
@@ -48,6 +49,10 @@ catalog:
 		--out $(BASELINE)/catalog.json
 	$(PY) scripts/generate_compat.py --inputs $(INPUTS) \
 		--out $(BASELINE)/compat_matrix.json
+
+samples:
+	$(PY) scripts/sample_report.py --inputs $(INPUTS) \
+		--out docs/SAMPLE_READINESS.md
 
 # --------------------------------------------------------------- fast tier --
 test-fast:

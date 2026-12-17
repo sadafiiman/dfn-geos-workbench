@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Per-sample readiness report from ``GEOS/inputFiles``.
+
+For every runnable deck it answers three questions:
+
+1. **What does it depend on?** — the ``<Included>`` XML fragments and the
+   external mesh/table files it points at (present or missing).
+2. **Can the panel's Quick process start it?** — yes as a single XML, yes if
+   the listed files are uploaded together, or no (data the repo does not ship).
+3. **What can each constitutive family do?** — per (builtin / marmot / mfront)
+   the compatibility verdict + reason, and the observed runtime result when a
+   matrix has been run.
+
+Writes ``docs/SAMPLE_READINESS.md`` (+ ``.csv`` and ``.json``).
+
+    python3 scripts/sample_report.py
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from workbench import catalog as C, compat, loader, registries as R  # noqa: E402
+from scripts.baseline_matrix import runnable_decks  # noqa: E402
+
+FAMILIES = ("builtin", "marmot", "mfront")
+_FILE_RE = re.compile(
+    r'\b(file|files|tableFiles|rockTableFiles|fluidTableFiles|voxelFile|'
+    r'coordinateFiles|particleFile|OBLOperatorsTableFile)\s*=\s*"([^"]*)"', re.I)
+_INCLUDE_RE = re.compile(r'<File\b[^>]*\bname\s*=\s*"([^"]+)"')
+
+_BADGE = {"compatible": "pass", "limited": "limited", "incompatible": "no"}
+
+
+def _split_refs(value: str) -> list[str]:
+    return [x.strip().strip("'\"")
+            for x in re.split(r"[,\s]+", (value or "").strip().strip("{}"))
+            if x.strip()]
+
+
+def dependencies(deck: Path, inputs: Path) -> dict:
+    ld = loader.load(deck)
+    base = deck.parent
+    includes = sorted({f.name for f in ld.files
+                       if f.resolve() != deck.resolve()})
+    refs: list[str] = []
+    for f in ld.files:
+        try:
+            text = f.read_text(errors="ignore")
+        except OSError:
+            continue
+        for _a, value in _FILE_RE.findall(text):
+            refs.extend(_split_refs(value))
+    needed, missing = [], []
+    seen: set[str] = set()
+    for ref in refs:
+        if not ref or ref in seen or ref.startswith(("/", "\\")) or "://" in ref:
+            continue
+        if ref.lower().endswith(".xml"):
+            continue                 # an include, listed separately
+        seen.add(ref)
+        if "$" in ref:
+            missing.append(ref)
+        elif (base / ref).is_file() or (inputs / ref).is_file():
+            needed.append(ref)
+        else:
+            missing.append(ref)
+    return {"includes": includes, "data": sorted(needed),
+            "missing": sorted(missing),
+            "unresolved_params": ld.unresolved}
+
+
+def readiness(deps: dict) -> str:
+    if deps["missing"]:
+        return f"no — missing data: {', '.join(deps['missing'][:3])}"
+    extra = len(deps["includes"]) + len(deps["data"])
+    if extra == 0:
+        return "yes — single XML"
+    return f"yes — upload the XML + {extra} file(s)"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--inputs", default=str(ROOT.parent / "GEOS" / "inputFiles"))
+    ap.add_argument("--matrix", default=str(ROOT / "docs" / "refactor" /
+                                            "baseline" / "matrix.jsonl"))
+    ap.add_argument("--out", default=str(ROOT / "docs" / "SAMPLE_READINESS.md"))
+    args = ap.parse_args()
+
+    inputs = Path(args.inputs).resolve()
+    marmot = {d.id: d for d in R.marmot_registry()}
+    mfront = {}
+    try:
+        from panel import mfront_catalog as CAT
+        mfront = {d.id: d for d in R.mfront_registry(behaviours=CAT.CATALOG)}
+    except Exception:  # noqa: BLE001
+        pass
+
+    # observed runtime results, when a matrix exists
+    observed: dict[tuple, dict] = {}
+    if Path(args.matrix).is_file():
+        for line in Path(args.matrix).read_text(errors="ignore").splitlines():
+            try:
+                r = json.loads(line)
+                observed[(r["sample"], r["model_family"])] = r
+            except (ValueError, KeyError):
+                pass
+
+    rows = []
+    for deck in runnable_decks(inputs):
+        sample = str(deck.relative_to(inputs))
+        deps = dependencies(deck, inputs)
+        cat = C.build(loader.load(deck), sample=sample, base=deck.parent)
+        row = {"sample": sample, "family": sample.split("/")[0],
+               "physics": ",".join(cat.physics),
+               "solid": ",".join(cat.solid_models) or "none",
+               "deps_xml": len(deps["includes"]),
+               "deps_data": len(deps["data"]),
+               "upload": deps["includes"] + deps["data"],
+               "missing": deps["missing"],
+               "quick_process": readiness(deps),
+               }
+        for fam in FAMILIES:
+            model = marmot.get("LinearElastic") if fam == "marmot" else (
+                mfront.get("IsotropicLinearElasticity") if fam == "mfront"
+                else None)
+            v = compat.evaluate(cat, fam, model)
+            row[f"{fam}_verdict"] = v.verdict
+            row[f"{fam}_reason"] = v.reason
+            obs = observed.get((sample, fam))
+            row[f"{fam}_run"] = obs["status"] if obs else ""
+        rows.append(row)
+
+    # ---- markdown ------------------------------------------------------
+    quickable = sum(1 for r in rows if r["quick_process"].startswith("yes"))
+    single = sum(1 for r in rows if r["quick_process"] == "yes — single XML")
+    blocked = len(rows) - quickable
+    by_family = defaultdict(Counter)
+    for r in rows:
+        for fam in FAMILIES:
+            by_family[fam][r[f"{fam}_verdict"]] += 1
+
+    def last_run(r: dict) -> str:
+        cells = []
+        for fam in FAMILIES:
+            st = r.get(f"{fam}_run") or "—"
+            cells.append({"pass": "✓", "fail": "✗", "timeout": "t"}.get(st, st[:4]))
+        return "/".join(cells)
+
+    out = io.StringIO()
+    w = out.write
+    w("# GEOS `inputFiles` — sample readiness report\n\n")
+    w(f"Every runnable deck under `GEOS/inputFiles` ({len(rows)}), with its "
+      "dependencies, whether the panel's **Quick process** can start it, and "
+      "what **built-in GEOS / Marmot / MFront** can do.\n\n")
+    w("**How to read it**\n\n")
+    w("- **Quick process** — `yes — single XML` (drop just the deck), "
+      "`yes — upload the XML + N file(s)` (upload the listed files with it), or "
+      "`no — missing data` (the corpus omits a mesh/table).\n")
+    w("- **Verdict** — `compatible` (green) runs as-is; `limited` (amber) runs "
+      "with a labelled approximation; `incompatible` (red) cannot run for that "
+      "family (the reason is shown).\n")
+    w("- **run (b/m/f)** — the observed runtime status from the last local "
+      "matrix: `✓` pass · `✗` fail · `t` timeout · `bloc…` blocked · `—` not "
+      "run yet. `SAMPLE_READINESS.csv` has the full per-family detail.\n\n")
+
+    w("## Summary\n\n")
+    w(f"* decks: **{len(rows)}**  ·  quick-process-able: **{quickable}** "
+      f"(**{single}** as a single XML)  ·  blocked (missing data): "
+      f"**{blocked}**\n\n")
+    w("| family | compatible | limited | incompatible |\n|---|---:|---:|---:|\n")
+    for fam in FAMILIES:
+        c = by_family[fam]
+        w(f"| {fam} | {c.get('compatible', 0)} | {c.get('limited', 0)} | "
+          f"{c.get('incompatible', 0)} |\n")
+    w("\n## Per-deck detail\n\n")
+    w("| deck | deps | quick process | built-in | marmot | mfront | "
+      "run (b/m/f) | marmot/mfront reason |\n|---|---:|---|---|---|---|---|---|\n")
+    for r in sorted(rows, key=lambda x: x["sample"]):
+        deps = f"{r['deps_xml']} xml, {r['deps_data']} data"
+        if r["missing"]:
+            deps += f", **{len(r['missing'])} missing**"
+        reason = (r["marmot_reason"] if r["marmot_verdict"] != "compatible"
+                  else r["mfront_reason"])
+        w(f"| `{r['sample']}` | {deps} | {r['quick_process']} | "
+          f"{r['builtin_verdict']} | {r['marmot_verdict']} | "
+          f"{r['mfront_verdict']} | {last_run(r)} | {reason} |\n")
+
+    Path(args.out).write_text(out.getvalue())
+    print(f"wrote {args.out}")
+
+    csv_path = Path(args.out).with_suffix(".csv")
+    cols = ["sample", "family", "physics", "solid", "quick_process",
+            "builtin_verdict", "marmot_verdict", "marmot_reason",
+            "mfront_verdict", "mfront_reason", "builtin_run", "marmot_run",
+            "mfront_run", "upload", "missing"]
+    with csv_path.open("w", newline="") as fh:
+        wr = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
+        wr.writeheader()
+        for r in rows:
+            rr = dict(r)
+            rr["upload"] = ";".join(r["upload"])
+            rr["missing"] = ";".join(r["missing"])
+            wr.writerow(rr)
+    print(f"wrote {csv_path}")
+
+    json_path = Path(args.out).with_suffix(".json")
+    json_path.write_text(json.dumps(
+        {"summary": {"decks": len(rows), "quick_process_able": quickable,
+                     "single_xml": single, "blocked": blocked,
+                     "verdicts": {f: dict(by_family[f]) for f in FAMILIES}},
+         "decks": rows}, indent=2))
+    print(f"wrote {json_path}")
+    print(f"decks={len(rows)}  quick-process-able={quickable}  "
+          f"blocked={blocked}")
+    for fam in FAMILIES:
+        c = by_family[fam]
+        print(f"  {fam:8s} compatible={c.get('compatible',0)} "
+              f"limited={c.get('limited',0)} incompatible={c.get('incompatible',0)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
