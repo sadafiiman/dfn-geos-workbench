@@ -48,6 +48,24 @@ UNSUPPORTED_SOLVERS = {
     "TriaxialDriver": "incompatible.solver",
 }
 
+# Solvers whose constitutive pass-through cannot host an MFront behaviour: the
+# generic MFront interface does not supply the coupling/tangent the
+# embedded-fracture solver needs, so the coupled solid residual stalls just
+# above tolerance and GEOS aborts with "Nonconverged solutions not allowed".
+# Not a general "external model" limit -- built-in GEOS *and* Marmot converge on
+# the very same deck (verified on efemFractureMechanics benchmarks), so the
+# block is MFront-specific.  Keyed by solver-tag prefix; value is the reason.
+MFRONT_INCOMPATIBLE_SOLVERS = {
+    "SolidMechanicsEmbeddedFractures": "incompatible.mfront-embedded-fracture",
+}
+
+# Reasons the run stage refuses up front (the rewrite step cannot detect them).
+GUARDED_REASONS = frozenset({
+    "incompatible.solver",
+    "incompatible.marmot-params",
+    "incompatible.mfront-embedded-fracture",
+})
+
 # Wrappers with an external-model counterpart (plain `Porous<Solid>`).
 POROUS_WRAPPER_PREFIX = "Porous"
 
@@ -96,6 +114,14 @@ def _solver_unsupported(catalog: cat_mod.Catalog) -> str:
     return ""
 
 
+def _solver_mfront_incompatible(catalog: cat_mod.Catalog) -> str:
+    for tag in catalog.solvers:
+        for prefix, reason in MFRONT_INCOMPATIBLE_SOLVERS.items():
+            if tag.startswith(prefix):
+                return reason
+    return ""
+
+
 # ------------------------------------------------------------------ rules ----
 def _builtin(catalog, model, ctx) -> CompatResult | None:
     if catalog.missing_files:
@@ -122,6 +148,18 @@ def _external(catalog, model, ctx) -> CompatResult | None:
     if catalog.errors:
         return CompatResult("incompatible", "parse.error",
                             "; ".join(catalog.errors), list(catalog.errors))
+    # Checked before the "already declares an external solid" pass-through, so a
+    # deck prepared for MFront on an embedded-fracture solver is still refused.
+    if family == "mfront":
+        mf = _solver_mfront_incompatible(catalog)
+        if mf:
+            return CompatResult(
+                "incompatible", mf,
+                "The MFront generic interface is not supported by the deck's "
+                f"solver ({', '.join(catalog.solvers)}): the coupled "
+                "solid/fracture residual stalls just above tolerance and GEOS "
+                "aborts with 'Nonconverged solutions not allowed'. Built-in GEOS "
+                "and Marmot run this deck -- choose one of those.", [])
     if family in catalog.external_models:
         return CompatResult(
             "compatible", "ok",

@@ -224,6 +224,34 @@ class TestCompat(unittest.TestCase):
         self.assertEqual(r.verdict, "limited")
         self.assertTrue(r.reason.startswith("limited."))
 
+    def test_mfront_on_the_embedded_fracture_solver_is_incompatible(self):
+        text = BASE.replace("SolidMechanicsLagrangianFEM",
+                            "SolidMechanicsEmbeddedFractures")
+        c = self._cat("ef.xml", text)
+        r = compat.evaluate(c, "mfront")
+        self.assertEqual(r.verdict, "incompatible")
+        self.assertEqual(r.reason, "incompatible.mfront-embedded-fracture")
+        self.assertIn("Nonconverged", r.message)
+        self.assertIn(r.reason, compat.GUARDED_REASONS)
+
+    def test_builtin_and_marmot_on_the_embedded_fracture_solver_are_ok(self):
+        text = BASE.replace("SolidMechanicsLagrangianFEM",
+                            "SolidMechanicsEmbeddedFractures")
+        c = self._cat("ef.xml", text)
+        self.assertEqual(compat.evaluate(c, "builtin").verdict, "compatible")
+        self.assertEqual(compat.evaluate(c, "marmot").verdict, "compatible")
+
+    def test_a_deck_already_declaring_mfront_is_still_refused(self):
+        """The pass-through for an existing <MFront> must not hide the block."""
+        text = BASE.replace("SolidMechanicsLagrangianFEM",
+                            "SolidMechanicsEmbeddedFractures").replace(
+            "<ElasticIsotropic", "<MFront").replace(
+            'defaultYoungModulus="1.0e10" defaultPoissonRatio="0.25"',
+            'library="./lib.so" behaviour="B"')
+        c = self._cat("efm.xml", text)
+        self.assertEqual(compat.evaluate(c, "mfront").reason,
+                         "incompatible.mfront-embedded-fracture")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
