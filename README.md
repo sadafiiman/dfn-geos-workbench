@@ -106,6 +106,9 @@ New here? **`docs/QUICKSTART.md`** has a step-by-step guide for Windows and for
 this machine, and **`docs/SAMPLE_READINESS.md`** lists every sample with its
 dependencies, whether Quick process can start it, and what
 built-in / Marmot / MFront can do (`make samples` regenerates it).
+**`docs/models/README.md`** is the inverse — one document per constitutive
+model listing the corpus decks it is compatible with, with the configuration
+(`make models` regenerates it).
 
 *Simplest workflow — upload in, ZIP out:* open the panel → **Quick process** →
 drop a single GEOS XML deck, a `dfnWorks` output ZIP, or a few loose files →
