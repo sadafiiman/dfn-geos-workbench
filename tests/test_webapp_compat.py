@@ -116,6 +116,30 @@ class TestCompatCard(unittest.TestCase):
         html = webapp.compat_card(case, deck, [])
         self.assertIsInstance(html, str)
 
+    def test_embedded_fracture_deck_marks_mfront_incompatible(self):
+        ef = ("<Problem><Solvers>"
+              "<SolidMechanicsEmbeddedFractures name='m'/>"
+              "</Solvers><Constitutive>"
+              "<ElasticIsotropic name='rock' defaultYoungModulus='1e9' "
+              "defaultPoissonRatio='0.2'/></Constitutive></Problem>")
+        case = {"name": "ef", "params": {"deck": "deck.xml"}}
+        cid, deck = self._case_with_deck("ef", ef)
+        html = webapp.compat_card(case, deck,
+                                  webapp.unified_registry(self.panel.config))
+        self.assertIn("incompatible.mfront-embedded-fracture", html)
+
+    def test_region_backend_pairs_disable_mfront_when_incompatible(self):
+        class _V:
+            verdict = "incompatible"
+            reason = "incompatible.mfront-embedded-fracture"
+        pairs = webapp._region_backend_pairs(_V())
+        by_value = {p[0]: p for p in pairs}
+        self.assertEqual(by_value["mfront"][2], True)          # disabled
+        self.assertIn("incompatible.mfront-embedded-fracture",
+                      by_value["mfront"][1])
+        # and enabled when there is no verdict / a passing one
+        self.assertEqual(len(webapp._region_backend_pairs(None)[2]), 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -416,6 +416,22 @@ def compat_card(case: dict, deck: Path | None,
             f'</table></div>')
 
 
+def _region_backend_pairs(mfront_verdict) -> list:
+    """The per-region backend <select> options (``(value, label[, disabled])``).
+
+    MFront is shown disabled with the reason when the deck's solver cannot host
+    an MFront behaviour, so the choice is never offered and then fails mid-run.
+    """
+    pairs = [(CONST.BUILTIN, "built-in GEOS"),
+             (CONST.MARMOT, "Marmot"),
+             (CONST.MFRONT, "MFront")]
+    if mfront_verdict is not None and mfront_verdict.verdict == "incompatible":
+        pairs[2] = (CONST.MFRONT,
+                    "MFront — not available for this deck "
+                    f"({mfront_verdict.reason})", True)
+    return pairs
+
+
 def _snippet_request(form: dict) -> dict:
     """Validate the "GEOS deck section" form (MFront behaviour, or Marmot).
 
@@ -1177,7 +1193,10 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001 - the card must never break the page
             compat_html = ""
         regions_html = (self._regions_form_html(case_id, RG.analyze_deck(deck),
-                                                params.get("regions") or {})
+                                                params.get("regions") or {},
+                                                mfront_verdict=(
+                                                    self._family_verdict(
+                                                        deck, CONST.MFRONT)))
                         if deck else "")
         net_html = PV.case_preview_html(cdir, params) or \
             PV.params_preview_html(params)
@@ -1229,7 +1248,15 @@ class Handler(BaseHTTPRequestHandler):
         """
         self._html(200, case["name"], body, active="")
 
-    def _regions_form_html(self, case_id: int, model, saved: dict) -> str:
+    def _family_verdict(self, deck, family: str):
+        """``compat.evaluate(deck, family)`` or ``None`` when it cannot load."""
+        try:
+            return WCOMPAT.evaluate(WCAT.load_catalog(deck), family)
+        except Exception:  # noqa: BLE001 - a badge must never break the page
+            return None
+
+    def _regions_form_html(self, case_id: int, model, saved: dict,
+                           mfront_verdict=None) -> str:
         """The editable per-region assignment table: one row per solid.
 
         Every assignable solid (a replaceable built-in model, or an existing
@@ -1245,9 +1272,12 @@ class Handler(BaseHTTPRequestHandler):
         by_tag = {d.id: d for d in unified_registry(panel.config)
                   if d.family == CONST.BUILTIN}
         libs = _list_compiled_libraries(panel.materials_root)
-        backend_pairs = [(CONST.BUILTIN, "built-in GEOS"),
-                         (CONST.MARMOT, "Marmot"),
-                         (CONST.MFRONT, "MFront")]
+        # When the deck's solver cannot host an MFront behaviour (e.g. the
+        # embedded-fracture solver), the option is shown disabled with the short
+        # reason instead of being offered and then failing mid-run.
+        mfront_blocked = (mfront_verdict is not None
+                          and mfront_verdict.verdict == "incompatible")
+        backend_pairs = _region_backend_pairs(mfront_verdict)
         # Marmot models come from the unified registry; the ones the panel
         # cannot auto-map (registered but no property spec) are shown disabled.
         marmot_pairs = [(d.id,
@@ -1340,10 +1370,16 @@ class Handler(BaseHTTPRequestHandler):
               <td>{params_cell}</td>
             </tr>""")
 
+        mfront_note_html = ""
+        if mfront_blocked:
+            mfront_note_html = (
+                '<p class="warn">MFront is disabled for this deck: '
+                f'{R.esc(mfront_verdict.message)}</p>')
         return f"""<div class="card"><div class="card-head">
           <h3>Assign constitutive model per region</h3>
           <span class="muted">edit each layer's model and its parameters — the
           GEOS stage applies them</span></div>
+        {mfront_note_html}
         <form method="post" action="/case/{case_id}/regions" class="stack">
           <table class="assign"><thead><tr><th>Solid</th><th>Used by</th>
             <th>Backend</th><th>Model / behaviour</th><th>Properties</th>
@@ -1355,7 +1391,7 @@ class Handler(BaseHTTPRequestHandler):
                     onclick="assignAll('builtin')">All built-in</button>
             <button class="btn" type="button"
                     onclick="assignAll('marmot')">All Marmot</button>
-            <button class="btn" type="button"
+            <button class="btn" type="button"{' disabled' if mfront_blocked else ''}
                     onclick="assignAll('mfront')">All MFront</button>
           </div>
           <p class="muted">Saved choices are applied when the GEOS stage runs:
