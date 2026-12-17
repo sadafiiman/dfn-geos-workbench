@@ -141,5 +141,66 @@ class TestCompatCard(unittest.TestCase):
         self.assertEqual(len(webapp._region_backend_pairs(None)[2]), 2)
 
 
+_EF_DECK = ("<Problem><Solvers>"
+            "<SolidMechanicsEmbeddedFractures name='m'/>"
+            "</Solvers><Constitutive>"
+            "<ElasticIsotropic name='rock' defaultYoungModulus='1e9' "
+            "defaultPoissonRatio='0.2'/></Constitutive></Problem>")
+
+
+class TestRegionProblems(unittest.TestCase):
+    """Per-solid problems are detected when the assignments are saved."""
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="wb-prob-"))
+        self.panel = webapp.Panel(self.home)
+        self.registry = webapp.unified_registry(self.panel.config)
+
+    def _deck(self, text):
+        d = self.home / "deck.xml"
+        d.write_text(text)
+        return d
+
+    def test_plastic_marmot_on_an_embedded_fracture_deck_is_a_problem(self):
+        deck = self._deck(_EF_DECK)
+        problems = webapp._region_problems(
+            deck, {"rock": {"backend": "marmot", "model": "VONMISES"}},
+            self.registry)
+        self.assertIn("rock", problems)
+        self.assertIn("incompatible.marmot-embedded-fracture",
+                      problems["rock"])
+
+    def test_mfront_on_an_embedded_fracture_deck_is_a_problem(self):
+        deck = self._deck(_EF_DECK)
+        problems = webapp._region_problems(
+            deck, {"rock": {"backend": "mfront", "library": "", "behaviour": ""}},
+            self.registry)
+        self.assertIn("rock", problems)
+        self.assertIn("incompatible.mfront-embedded-fracture",
+                      problems["rock"])
+
+    def test_a_fine_assignment_has_no_problems(self):
+        deck = self._deck(_EF_DECK)
+        self.assertEqual(webapp._region_problems(
+            deck, {"rock": {"backend": "builtin"}}, self.registry), {})
+        self.assertEqual(webapp._region_problems(
+            deck, {"rock": {"backend": "marmot", "model": "LinearElastic"}},
+            self.registry), {})
+
+    def test_marmot_needing_a_property_list_is_not_a_problem(self):
+        deck = self._deck("<Problem><Constitutive>"
+                          "<ElasticIsotropic name='rock'/></Constitutive>"
+                          "</Problem>")
+        self.assertEqual(webapp._region_problems(
+            deck, {"rock": {"backend": "marmot", "model": "B4"}},
+            self.registry), {})
+
+    def test_no_deck_or_no_assignments_is_clean(self):
+        self.assertEqual(webapp._region_problems(None, {"a": {}},
+                                                 self.registry), {})
+        self.assertEqual(webapp._region_problems(
+            self._deck(_EF_DECK), {}, self.registry), {})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

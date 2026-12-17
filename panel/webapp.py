@@ -427,6 +427,40 @@ def _hoek_brown_properties(exclude_elastic: bool = False) -> str:
     return MAT.hoek_brown_properties_string(exclude_elastic)
 
 
+def _region_problems(deck, assignments: dict, registry=None) -> dict:
+    """Per-solid problems in the assignments the user is about to save/run.
+
+    Runs the same compatibility engine the badges and the run stage use, once
+    per assigned solid, so a broken assignment is visible on the case page the
+    moment it is saved -- not only when the GEOS stage blocks.
+
+    Returns ``{solid_name: message}``, empty when everything is fine.
+    """
+    if not deck or not Path(deck).is_file() or not assignments:
+        return {}
+    try:
+        cat = WCAT.load_catalog(deck)
+    except Exception:  # noqa: BLE001 - never break the page
+        return {}
+    by_id = {d.id: d for d in (registry or [])}
+    problems: dict[str, str] = {}
+    for name, spec in (assignments or {}).items():
+        backend = (spec.get("backend") or "").strip().lower()
+        if backend not in (CONST.MARMOT, CONST.MFRONT):
+            continue
+        if backend == CONST.MARMOT:
+            model = by_id.get(spec.get("model") or "LinearElastic")
+            verdict = WCOMPAT.evaluate(cat, backend, model)
+        else:
+            verdict = WCOMPAT.evaluate(cat, backend)
+        if verdict.verdict != "incompatible":
+            continue
+        if verdict.reason == "incompatible.marmot-params":
+            continue          # a property list the user may still supply
+        problems[name] = f"{verdict.reason} — {verdict.message}"
+    return problems
+
+
 def _region_backend_pairs(mfront_verdict) -> list:
     """The per-region backend <select> options (``(value, label[, disabled])``).
 
@@ -1203,15 +1237,13 @@ class Handler(BaseHTTPRequestHandler):
             compat_html = compat_card(case, deck, unified_registry(panel.config))
         except Exception:  # noqa: BLE001 - the card must never break the page
             compat_html = ""
-        regions_html = (self._regions_form_html(case_id, RG.analyze_deck(deck),
-                                                params.get("regions") or {},
-                                                mfront_verdict=(
-                                                    self._family_verdict(
-                                                        deck, CONST.MFRONT)),
-                                                marmot_elastic_only=(
-                                                    self._deck_elastic_only(
-                                                        deck)))
-                        if deck else "")
+        regions_html = (self._regions_form_html(
+            case_id, RG.analyze_deck(deck), params.get("regions") or {},
+            mfront_verdict=(self._family_verdict(deck, CONST.MFRONT)),
+            marmot_elastic_only=(self._deck_elastic_only(deck)),
+            problems=_region_problems(deck, params.get("regions") or {},
+                                      unified_registry(panel.config)))
+            if deck else "")
         net_html = PV.case_preview_html(cdir, params) or \
             PV.params_preview_html(params)
         params_json = R.esc(json.dumps(params, indent=2))
@@ -1278,7 +1310,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _regions_form_html(self, case_id: int, model, saved: dict,
                            mfront_verdict=None,
-                           marmot_elastic_only: bool = False) -> str:
+                           marmot_elastic_only: bool = False,
+                           problems: dict | None = None) -> str:
         """The editable per-region assignment table: one row per solid.
 
         Every assignable solid (a replaceable built-in model, or an existing
@@ -1407,8 +1440,12 @@ class Handler(BaseHTTPRequestHandler):
                     f'value="{R.esc(saved_params.get(k, v))}"></label>')
             params_cell = ('<div class="params">' + "".join(inputs) + '</div>'
                            if inputs else '<span class="muted">—</span>')
+            problem = (problems or {}).get(entry.name)
+            warn_html = (f'<div class="warn" title="{R.esc(problem)}">'
+                         f'⚠ {R.esc(problem[:160])}</div>' if problem else "")
             rows.append(f"""<tr>
-              <td><code>{n}</code><div class="muted">{R.esc(entry.tag)}</div></td>
+              <td><code>{n}</code><div class="muted">{R.esc(entry.tag)}</div>
+                {warn_html}</td>
               <td class="muted">{R.esc(used_label)}</td>
               <td>{backend_cell}</td>
               <td>{model_cell}</td>
@@ -1421,6 +1458,12 @@ class Handler(BaseHTTPRequestHandler):
             mfront_note_html = (
                 '<p class="warn">MFront is disabled for this deck: '
                 f'{R.esc(mfront_verdict.message)}</p>')
+        if problems:
+            names = ", ".join(f"<code>{R.esc(k)}</code>" for k in problems)
+            mfront_note_html += (
+                f'<p class="warn">These assignments will not run: {names}. '
+                "See the reason under each solid below — the GEOS stage will "
+                "refuse them.</p>")
         return f"""<div class="card"><div class="card-head">
           <h3>Assign constitutive model per region</h3>
           <span class="muted">edit each layer's model and its parameters — the
