@@ -654,14 +654,20 @@ needs `…;tensileStrength;…`.
 You do **not** have to type them all: when you leave **Material properties**
 blank the panel maps what the deck provides (`young`, `poisson`, `density`) and
 fills the rest from each property's **registry default**, which is **flagged in
-the report**:
+the report**. Strength defaults scale with the deck's stiffness
+(`yieldStress`/`tensileStrength = E/1000`) so a plastic model is physically
+plausible and converges:
 
 ```
 logs/constitutive.log:
-  rock: Marmot defaults used (yieldStress=1.0e6, HLin=0.0, deltaYieldStress=0.0, delta=1.0e-3)
+  rock: Marmot defaults used (yieldStress=2.5e7, HLin=0.0, deltaYieldStress=0.0, delta=1.0e-3)
 ```
 
 To set real values instead, type them in model order, e.g.
 `2.5e10;0.25;3.0e7;1.0e9;0.0;1.0e-3;2700`. The property order (and each
 default) is shown in the **Marmot property order** reference on the Quick page
 and under the per-region table on the case page.
+
+> If a plastic run still prints *“Nonconverged solutions not allowed”*, the
+> yield strength is too low for the load step — set a larger `yieldStress`, or
+> reduce the load step (`forceDt`/`maxEventDt` in the deck's `<Events>`).

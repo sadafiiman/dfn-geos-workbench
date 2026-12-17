@@ -119,6 +119,7 @@ class TestRewrite(unittest.TestCase):
         vals = el.get("materialProperties").split(";")
         self.assertEqual(len(vals), 7)
         self.assertIn("10000000000", vals[0])          # young from the deck
+        self.assertEqual(vals[2], "10000000")          # yieldStress = E*1e-3
         self.assertIn("defaults used", "; ".join(r.notes))
 
 

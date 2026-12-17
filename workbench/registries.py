@@ -132,13 +132,13 @@ MARMOT_MODELS: dict[str, dict] = {
         "props": ["young", "poisson", "yieldStress", "HLin",
                   "deltaYieldStress", "delta", "density"],
         "units": ["Pa", "-", "Pa", "Pa", "Pa", "-", "kg/m^3"],
-        "defaults": [None, None, "1.0e6", "0.0", "0.0", "1.0e-3", None],
+        "defaults": [None, None, "E*1e-3", "0.0", "0.0", "1.0e-3", None],
         "label": "J2 (von Mises) plasticity"},
     "RANKINESOFTENINGPLASTICITY": {
         "props": ["young", "poisson", "tensileStrength", "beta",
                   "HLin", "delta", "density"],
         "units": ["Pa", "-", "Pa", "-", "Pa", "-", "kg/m^3"],
-        "defaults": [None, None, "1.0e6", "0.0", "0.0", "1.0e-3", None],
+        "defaults": [None, None, "E*1e-3", "0.0", "0.0", "1.0e-3", None],
         "label": "Rankine tension-softening"},
     "LINEARVISCOELASTICWIECHERT": {
         "props": ["young", "poisson", "density"],

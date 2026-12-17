@@ -179,8 +179,13 @@ def _marmot_properties(model: str, attrib) -> tuple[str | None, list[str]]:
         elif low in ("density", "massdensity", "rho") and density:
             vals.append(str(density))
         elif dflt is not None:
-            vals.append(str(dflt))
-            defaulted.append(f"{nm}={dflt}")
+            value = dflt
+            if isinstance(dflt, str) and dflt.startswith("E*"):
+                # a strength default scaled to the deck's stiffness
+                factor = float(dflt[2:])
+                value = _num(moduli[0] * factor) if moduli else "1.0e6"
+            vals.append(str(value))
+            defaulted.append(f"{nm}={value}")
         else:
             return None, []
     return ";".join(vals), defaulted
