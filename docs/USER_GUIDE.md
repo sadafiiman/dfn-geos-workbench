@@ -575,7 +575,7 @@ Open a case that has a GEOS deck. The **Compatibility** card lists three rows �
 |---|---|---|
 | **compatible** (green) | runs as-is, or with a value-preserving mapping | `ok` |
 | **limited** (amber) | runs with a *labelled* approximation | `limited.properties` (only E;nu mapped), `limited.wrapper`, `limited.adapter-crash` |
-| **incompatible** (red) | cannot run; the reason says why | `incompatible.fluid-only`, `inputs.missing-data` |
+| **incompatible** (red) | cannot run; the reason says why | `incompatible.fluid-only`, `incompatible.mfront-embedded-fracture`, `inputs.missing-data` |
 
 Examples:
 
@@ -587,6 +587,14 @@ Examples:
 * a **solid** deck: all three are compatible; Marmot maps the deck's `E;nu`
   automatically, other Marmot models show **limited** until you give their full
   property list.
+* an **embedded-fracture** solid deck (`SolidMechanicsEmbeddedFractures`):
+  Built-in GEOS and Marmot are compatible, but **MFront** is
+  `incompatible.mfront-embedded-fracture` — the MFront generic interface does
+  not supply the coupling the embedded-fracture solver needs, so the coupled
+  residual stalls just above tolerance and GEOS aborts with *“Nonconverged
+  solutions not allowed”*. The per-region table shows the MFront option
+  **disabled** with that reason, and the run stage refuses it **before**
+  starting, so a deck like this never burns ten minutes to a non-convergence.
 
 The verdicts come from the same engine the run uses (`workbench.compat`), so the
 badge and the run can never disagree. The panel also exposes them as JSON:
