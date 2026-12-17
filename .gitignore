@@ -45,3 +45,7 @@ Thumbs.db
 
 # --- amd64 toolchain/GEOS build trees (container builds, verification) ---
 external-amd64/
+
+# --- IDE / stray local files ---
+.openidea/
+/*.jpg
