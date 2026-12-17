@@ -3,12 +3,12 @@
     "decks": 635,
     "verdicts": {
       "builtin:compatible": 617,
-      "marmot:incompatible": 325,
-      "mfront:incompatible": 325,
-      "marmot:compatible": 155,
-      "mfront:compatible": 155,
+      "marmot:incompatible": 331,
+      "mfront:incompatible": 331,
       "marmot:limited": 155,
       "mfront:limited": 155,
+      "marmot:compatible": 149,
+      "mfront:compatible": 149,
       "builtin:incompatible": 18
     },
     "reasons": {
@@ -17,6 +17,7 @@
       "incompatible.solid": 138,
       "limited.adapter-nonconvergence": 78,
       "inputs.missing-data": 54,
+      "incompatible.solver": 12,
       "limited.wrapper": 4
     }
   },
@@ -3655,15 +3656,15 @@
         "details": []
       },
       "marmot": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "marmot: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (SeismicityRate, SinglePhaseFVM, SinglePhasePoromechanics, SinglePhasePoromechanicsInitialization, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "mfront: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (SeismicityRate, SinglePhaseFVM, SinglePhasePoromechanics, SinglePhasePoromechanicsInitialization, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -3675,15 +3676,15 @@
         "details": []
       },
       "marmot": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "marmot: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (SeismicityRate, SinglePhaseFVM, SinglePhasePoromechanics, SinglePhasePoromechanicsInitialization, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "mfront: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (SeismicityRate, SinglePhaseFVM, SinglePhasePoromechanics, SinglePhasePoromechanicsInitialization, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -4575,15 +4576,15 @@
         "details": []
       },
       "marmot": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "marmot: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (SolidMechanics_MPM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "mfront: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (SolidMechanics_MPM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -4595,15 +4596,15 @@
         "details": []
       },
       "marmot": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "marmot: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (SolidMechanics_MPM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "mfront: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (SolidMechanics_MPM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -4615,15 +4616,15 @@
         "details": []
       },
       "marmot": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "marmot: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (SolidMechanics_MPM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "mfront: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (SolidMechanics_MPM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -4987,15 +4988,15 @@
         "details": []
       },
       "marmot": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "marmot: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
-        "verdict": "compatible",
-        "reason": "ok",
-        "message": "mfront: the deck's solid is replaced and it runs.",
+        "verdict": "incompatible",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },

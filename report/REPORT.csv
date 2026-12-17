@@ -1,0 +1,937 @@
+sample,geos_family,model_family,model,status,rc,seconds,stage,outputs,error_excerpt
+compositionalMultiphaseFlow/benchmarks/buckleyLeverettProblem/buckleyLeverett_smoke.xml,compositionalMultiphaseFlow,mfront,mfront,blocked-unsupported,-3,2.15,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'compositionalMultiphaseFlow/benchmarks/buckleyLeverettProblem/buckleyLeverett_smoke.xml' has no solid model to replace (buckleyLeverett_base.xml: nothing to rewrite; buckleyLeverett_smoke.xml: no <Constitutive> block in this file; buckleyLeverett_smoke.xml: wired /Outputs/vtkOutput @ 1.0). See logs/constitutive.log."
+compositionalMultiphaseFlow/benchmarks/buckleyLeverettProblem/buckleyLeverett_smoke.xml,compositionalMultiphaseFlow,marmot,LinearElastic,blocked-unsupported,-3,2.18,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'compositionalMultiphaseFlow/benchmarks/buckleyLeverettProblem/buckleyLeverett_smoke.xml' has no solid model to replace (buckleyLeverett_base.xml: nothing to rewrite; buckleyLeverett_smoke.xml: no <Constitutive> block in this file; buckleyLeverett_smoke.xml: wired /Outputs/vtkOutput @ 1.0). See logs/constitutive.log."
+compositionalMultiphaseWell/dome_kvalue_smoke.xml,compositionalMultiphaseWell,marmot,LinearElastic,blocked-unsupported,-3,2.23,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'compositionalMultiphaseWell/dome_kvalue_smoke.xml' has no solid model to replace (dome_properties.xml: no <Constitutive> block in this file; dome_kvalue_base.xml: nothing to rewrite; dome_mesh_smoke.xml: no <Constitutive> block in this file; dome_kvalue_smoke.xml: no <Constitutive> block in this file; dome_kvalue_base.xml: VTK output already wired). See logs/constitutive.log."
+compositionalMultiphaseWell/dome_kvalue_smoke.xml,compositionalMultiphaseWell,mfront,mfront,blocked-unsupported,-3,2.24,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'compositionalMultiphaseWell/dome_kvalue_smoke.xml' has no solid model to replace (dome_properties.xml: no <Constitutive> block in this file; dome_kvalue_base.xml: nothing to rewrite; dome_mesh_smoke.xml: no <Constitutive> block in this file; dome_kvalue_smoke.xml: no <Constitutive> block in this file; dome_kvalue_base.xml: VTK output already wired). See logs/constitutive.log."
+constitutiveDriver/triaxialDriver_ModifiedCamClay.xml,constitutiveDriver,marmot,LinearElastic,pass,0,6.06,postprocess,vtkOutput.pvd,"
+Cleaning up events
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |   15.1 KB |        0.0 % |   15.1 KB |        0.0 % |   15.1 KB |        0.0 % |   15.1 KB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:38:18.110653765
+total time            00h00m02s (2.160145394 s)
+initialization time   00h00m00s (0.282791608 s)
+run time              00h00m00s (0.052413499 s)"
+constitutiveDriver/triaxialDriver_ModifiedCamClay.xml,constitutiveDriver,mfront,mfront,pass,0,3.94,postprocess,vtkOutput.pvd,"
+Cleaning up events
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |   15.2 KB |        0.0 % |   15.2 KB |        0.0 % |   15.2 KB |        0.0 % |   15.2 KB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:38:18.143240724
+total time            00h00m02s (2.192699312 s)
+initialization time   00h00m00s (0.320983655 s)
+run time              00h00m00s (0.04768432 s)"
+constitutiveDriver/triaxialDriver_ModifiedCamClay.xml,constitutiveDriver,builtin,builtin,pass,0,6.1,postprocess,vtkOutput.pvd,"
+Cleaning up events
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |   15.1 KB |        0.0 % |   15.1 KB |        0.0 % |   15.1 KB |        0.0 % |   15.1 KB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:38:18.118203134
+total time            00h00m02s (2.167676847 s)
+initialization time   00h00m00s (0.324985964 s)
+run time              00h00m00s (0.054570067 s)"
+compositionalMultiphaseWell/dome_kvalue_smoke.xml,compositionalMultiphaseWell,builtin,builtin,fail,1,8.1,model-load,compositionalMultiphaseWell/staircase3d_tet_with_properties.vtu,"
+***** Error
+***** LOCATION: /work/GEOS/src/coreComponents/mesh/generators/VTKUtilities.cpp:2463
+***** Error cause: redistributed3D->GetNumberOfCells() == 0
+***** Rank 0
+***** Message :
+Rank has no cells after initial redistribution.
+
+***** StackTrace of 21 frames
+  - Frame  0:  geos::vtk::redistributeMeshes(int, vtkSmartPointer<vtkDataSet>, geos::internal::StdMapWrapper<std::map<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, vtkSmartPointer<vtkDataSet>, std::less<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >, std::allocator<std::pair<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const, vtkSmartPointer<vtkDataSet> > > >, false>&, ompi_communicator_t*, geos::vtk::PartitionMethod, int, int, int, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, int) 
+  - Frame  1:  geos::VTKMeshGenerator::fillCellBlockManager(geos::CellBlockManager&, geos::SpatialPartition&) 
+  - Frame  2:  geos::MeshGeneratorBase::generateMesh(geos::dataRepository::Group&, geos::SpatialPartition&) 
+  - Frame  3:  geos::MeshManager::generateMeshes(geos::DomainPartition&) 
+  - Frame  4:  geos::ProblemManager::generateMesh() 
+  - Frame  5:  geos::ProblemManager::problemSetup() "
+efemFractureMechanics/Sneddon_embeddedFracShapes_smoke.xml,efemFractureMechanics,mfront,mfront,fail,1,6.52,solver,,"Convergence not achieved.
+***** Error
+***** LOCATION: /work/GEOS/src/coreComponents/physicsSolvers/PhysicsSolverBase.cpp:961
+***** Rank 0
+***** Message from mechSolve (Sneddon_embeddedFracShapes_base__mfront.xml, l.6):
+Nonconverged solutions not allowed. Terminating...
+
+***** StackTrace of 19 frames
+  - Frame  0:  geos::PhysicsSolverBase::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  1:  geos::SolidMechanicsLagrangianFEM::solverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  2:  geos::PhysicsSolverBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  3:  geos::EventBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  4:  geos::EventManager::run(geos::DomainPartition&) 
+  - Frame  5:  geos::GeosxState::run() 
+  - Frame  6:  main "
+immiscibleMultiphaseFlow/immiscibleTwoPhase_SPE10_layer84/immiscibleTwoPhase_SPE10_layer84_benchmark_direct.xml,immiscibleMultiphaseFlow,marmot,LinearElastic,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'immiscibleMultiphaseFlow/immiscibleTwoPhase_SPE10_layer84/immiscibleTwoPhase_SPE10_layer84_benchmark_direct.xml' has no solid model to replace (immiscibleTwoPhase_SPE10_layer84_base_direct.xml: nothing to rewrite; immiscibleTwoPhase_SPE10_layer84_benchmark_direct.xml: no <Constitutive> block in this file; immiscibleTwoPhase_SPE10_layer84_base_direct.xml: VTK output already wired). See logs/constitutive.log."
+immiscibleMultiphaseFlow/immiscibleTwoPhase_SPE10_layer84/immiscibleTwoPhase_SPE10_layer84_benchmark_direct.xml,immiscibleMultiphaseFlow,mfront,mfront,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'immiscibleMultiphaseFlow/immiscibleTwoPhase_SPE10_layer84/immiscibleTwoPhase_SPE10_layer84_benchmark_direct.xml' has no solid model to replace (immiscibleTwoPhase_SPE10_layer84_base_direct.xml: nothing to rewrite; immiscibleTwoPhase_SPE10_layer84_benchmark_direct.xml: no <Constitutive> block in this file; immiscibleTwoPhase_SPE10_layer84_base_direct.xml: VTK output already wired). See logs/constitutive.log."
+efemFractureMechanics/Sneddon_embeddedFracShapes_smoke.xml,efemFractureMechanics,marmot,LinearElastic,pass,0,6.64,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000000/mesh1/Level0/Fracture/rank_0.vtu;vtkOutput/000001/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000001/mesh1/Level0/Fracture/rank_0.vtu,"        ( Rsolid ) = ( 1.68e-15 )        ( RFracture ) = ( 4.62e-16 )        ( R ) = ( 1.74e-15 )
+---------- Configuration did not converge. Testing new configuration. ----------
+  Number of element for each fracture state: stick =            0 | new slip =            0 | slip =             0 | open =             1
+  Attempt:  0, ConfigurationIter:  1, NewtonIter:  0
+        ( Rsolid ) = ( 1.68e-15 )        ( RFracture ) = ( 4.62e-16 )        ( R ) = ( 1.74e-15 )
+        Linear Solver | Success | Iterations: 1 | Final Rel Res: 3.286786972765466e-15 | Setup Time: 0.332457749 s | Solve Time: 0.017749762 s
+        Linear solve: ( iter, res ) = (   1, 3.29e-15 )
+        mechSolve: Global solution scaling factor = 1
+  Attempt:  0, ConfigurationIter:  1, NewtonIter:  1
+        ( Rsolid ) = ( 1.25e-15 )        ( RFracture ) = ( 1.84e-18 )        ( R ) = ( 1.25e-15 )
+mechSolve: next time step based on state change = 1.7976931348623157e+308
+mechSolve: time-step required will be kept the same based on number of iterations.
+
+##  - Cycle        : 0                                                                            ##
+##  - N substeps   : 1                                                                            ##"
+inducedSeismicity/SeismicityRate_poromechanics_smoke.xml,inducedSeismicity,marmot,LinearElastic,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The deck's solver (SeismicityRate, SinglePhaseFVM, SinglePhasePoromechanics, SinglePhasePoromechanicsInitialization, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS."
+inducedSeismicity/SeismicityRate_poromechanics_smoke.xml,inducedSeismicity,mfront,mfront,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The deck's solver (SeismicityRate, SinglePhaseFVM, SinglePhasePoromechanics, SinglePhasePoromechanicsInitialization, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS."
+efemFractureMechanics/Sneddon_embeddedFracShapes_smoke.xml,efemFractureMechanics,builtin,builtin,pass,0,6.95,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000000/mesh1/Level0/Fracture/rank_0.vtu;vtkOutput/000001/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000001/mesh1/Level0/Fracture/rank_0.vtu,"
+ElasticIsotropic 'rock': per-cell E/nu conversion — 1581 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 1 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h00m01s (0% completed)                                     ##
+##                  0 s / 1 s                                                                     ##
+##  - Delta Time  : 00h00m01s (1 s)                                                               ##
+##  - Cycle       : 0                                                                             ##
+
+
+-------------------------------------------------------
+|     The summary of declared fields and coupling     |"
+compositionalMultiphaseFlow/benchmarks/buckleyLeverettProblem/buckleyLeverett_smoke.xml,compositionalMultiphaseFlow,builtin,builtin,pass,0,11.76,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh/Level0/region/rank_0.vtu;vtkOutput/000016/mesh/Level0/region/rank_0.vtu,"compflow: step setup time = 0.38397775 s (min), 0.38397775 s (max)
+compflow: update state time = 0.52821829 s (min), 0.52821829 s (max)
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   651.8 KB |       0.0 % |   651.8 KB |       0.0 % |   651.8 KB |       0.0 % |   651.8 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:38:23.936435511
+total time            00h00m07s (7.985923932 s)
+initialization time   00h00m01s (1.216476554 s)
+run time              00h00m04s (4.970904504 s)"
+initialization/userdefinedStress_initialization_smoke.xml,initialization,marmot,LinearElastic,pass,0,5.38,postprocess,vtkOutput.pvd;vtkOutput/000001/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000002/mesh1/Level0/Domain/rank_0.vtu,"poroSolve: update state time = 0.016317521 s (min), 0.016317521 s (max)
+Rank 0: Writing out restart file at ./userdefinedStress_initialization_smoke__marmot_restart_000000002/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   944.3 KB |       0.0 % |   944.3 KB |       0.0 % |   944.3 KB |       0.0 % |   944.3 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:38:26.720711832
+total time            00h00m04s (4.355321233 s)
+initialization time   00h00m01s (1.097026153 s)
+run time              00h00m02s (2.078376168 s)"
+initialization/userdefinedStress_initialization_smoke.xml,initialization,builtin,builtin,pass,0,5.52,postprocess,vtkOutput.pvd;vtkOutput/000001/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000002/mesh1/Level0/Domain/rank_0.vtu,"
+ElasticIsotropic 'rockSolid': per-cell E/nu conversion — 16 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'rockSolid': per-cell E/nu conversion — 16 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: -1.00e+10 s, dt: 10000000000 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : -(316y, 324d, 02h39m28s) out of 00h00m10s (0% completed)                      ##
+##                  -10000000000 s / 10 s                                                         ##
+##  - Delta Time  : 316y, 324d, 02h39m28s (10000000000 s)                                         ##
+##  - Cycle       : 0                                                                             ##
+
+Task `singlephasePoromechanicsPreEquilibrationStep`: at time -10000000000s, physics solver `poroSolve` is set to perform stress initialization during the next time step(s)
+Task `singlephasePoromechanicsPreEquilibrationStep`: at time -10000000000s, physics solver `lagsolve` is resetting total displacement and velocity to zero"
+initialization/userdefinedStress_initialization_smoke.xml,initialization,mfront,mfront,pass,0,5.1,postprocess,vtkOutput.pvd;vtkOutput/000001/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000002/mesh1/Level0/Domain/rank_0.vtu,"poroSolve: update state time = 0.015118861 s (min), 0.015118861 s (max)
+Rank 0: Writing out restart file at ./userdefinedStress_initialization_smoke__mfront_restart_000000002/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   956.3 KB |       0.0 % |   956.3 KB |       0.0 % |   956.3 KB |       0.0 % |   956.3 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:38:29.069565186
+total time            00h00m04s (4.092702328 s)
+initialization time   00h00m01s (1.107911456 s)
+run time              00h00m02s (2.115105599 s)"
+lagrangianContactMechanics/ALM_slippingFault_vertical_smoke.xml,lagrangianContactMechanics,marmot,LinearElastic,fail,1,3.56,solver,lagrangianContactMechanics/crackInPlane_benchmark.vtu;lagrangianContactMechanics/crackInPlane_smoke.vtu;lagrangianContactMechanics/domain_id.vtu;lagrangianContactMechanics/fracture_id_new.vtu;lagrangianContactMechanics/passingCrack_smoke.vtu,"Marmot model 'rock': material 'LinearElastic' created (2 properties, 0 state scalars)
+***** ExternalError
+***** Rank 0
+***** Message from Signal (detected from Signal Handler):
+Signal encountered (no. 11): Segmentation fault
+
+***** StackTrace of 13 frames
+  - Frame  0:  /lib/x86_64-linux-gnu/libc.so.6 
+  - Frame  1:  geos::constitutive::MarmotSolidModelUpdates::computePoint(double, double const (&) [6], double (&) [6], double (&) [6][6], bool, int, int) const 
+  - Frame  2:  geos::constitutive::MarmotSolidModelUpdates::getElasticStiffness(int, int, double (&) [6][6]) const 
+  - Frame  3:  geos::constitutive::MarmotSolidModel::allocateConstitutiveData(geos::dataRepository::Group&, int) 
+  - Frame  4:  geos::constitutive::ConstitutiveManager::hangConstitutiveRelation(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, geos::dataRepository::Group*, int) const 
+  - Frame  5:  geos::ProblemManager::setRegionQuadrature(geos::dataRepository::Group&, geos::constitutive::ConstitutiveManager const&, geos::mapBase<std::tuple<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >, int, std::integral_constant<bool, true> > const&) 
+  - Frame  6:  geos::ProblemManager::applyNumericalMethods() 
+  - Frame  7:  geos::ProblemManager::problemSetup() "
+lagrangianContactMechanics/ALM_slippingFault_vertical_smoke.xml,lagrangianContactMechanics,mfront,mfront,fail,1,4.05,solver,lagrangianContactMechanics/crackInPlane_benchmark.vtu;lagrangianContactMechanics/crackInPlane_smoke.vtu;lagrangianContactMechanics/domain_id.vtu;lagrangianContactMechanics/fracture_id_new.vtu;lagrangianContactMechanics/passingCrack_smoke.vtu,"MFront model 'rock': behaviour 'IsotropicLinearElasticity' loaded from './libIsotropicLinearElasticity.so' (2 material properties, 6 internal state scalars, hypothesis 3D)
+***** ExternalError
+***** Rank 0
+***** Message from Signal (detected from Signal Handler):
+Signal encountered (no. 11): Segmentation fault
+
+***** StackTrace of 13 frames
+  - Frame  0:  /lib/x86_64-linux-gnu/libc.so.6 
+  - Frame  1:  memcpy 
+  - Frame  2:  geos::constitutive::MFrontSolidModelUpdates::getElasticStiffness(int, int, double (&) [6][6]) const 
+  - Frame  3:  geos::constitutive::MFrontSolidModel::allocateConstitutiveData(geos::dataRepository::Group&, int) 
+  - Frame  4:  geos::constitutive::ConstitutiveManager::hangConstitutiveRelation(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, geos::dataRepository::Group*, int) const 
+  - Frame  5:  geos::ProblemManager::setRegionQuadrature(geos::dataRepository::Group&, geos::constitutive::ConstitutiveManager const&, geos::mapBase<std::tuple<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >, int, std::integral_constant<bool, true> > const&) 
+  - Frame  6:  geos::ProblemManager::applyNumericalMethods() 
+  - Frame  7:  geos::ProblemManager::problemSetup() "
+materialPointMethod/singleParticle/mpm_singleParticle.xml,materialPointMethod,marmot,LinearElastic,blocked-unsupported,-3,2.3,,,BLOCKED (unsupported): The deck's solver (SolidMechanics_MPM) does not accept an external solid model; use built-in GEOS.
+materialPointMethod/singleParticle/mpm_singleParticle.xml,materialPointMethod,mfront,mfront,blocked-unsupported,-3,0.0,,,BLOCKED (unsupported): The deck's solver (SolidMechanics_MPM) does not accept an external solid model; use built-in GEOS.
+materialPointMethod/singleParticle/mpm_singleParticle.xml,materialPointMethod,builtin,builtin,pass,0,6.27,postprocess,vtkOutput.pvd;vtkOutput/000000/backgroundGrid/Level0/CellRegion1/rank_0.vtu;vtkOutput/000000/particles/Level0/ParticleRegion1/rank_0.vtu;vtkOutput/000098/backgroundGrid/Level0/CellRegion1/rank_0.vtu;vtkOutput/000098/particles/Level0/ParticleRegion1/rank_0.vtu,"
+ElasticIsotropic 'null': per-cell E/nu conversion — 27 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 1e-16 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h00m00s (0% completed)                                     ##
+##                  0 s / 0.1 s                                                                   ##
+##  - Delta Time  : 00h00m00s (1e-16 s)                                                           ##
+##  - Cycle       : 0                                                                             ##
+
+Rank 0: Writing out restart file at ./mpm_singleParticle_restart_000000000/rank_0000000.hdf5
+Time: 1.00e-16 s, dt: 0.00010350983390135312 s, Cycle: 1
+"
+meshGeneration/multiBodyMeshGen_smoke.xml,meshGeneration,builtin,builtin,pass,0,6.62,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000000/mesh2/Level0/Region2/rank_0.vtu;vtkOutput/000010/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000010/mesh2/Level0/Region2/rank_0.vtu,"
+ElasticIsotropic 'shale': per-cell E/nu conversion — 8 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'shale': per-cell E/nu conversion — 64 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 1 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h00m10s (0% completed)                                     ##
+##                  0 s / 10 s                                                                    ##
+##  - Delta Time  : 00h00m01s (1 s)                                                               ##
+##  - Cycle       : 0                                                                             ##
+
+
+##  - Cycle        : 0                                                                            ##"
+lagrangianContactMechanics/ALM_slippingFault_vertical_smoke.xml,lagrangianContactMechanics,builtin,builtin,pass,0,15.87,postprocess,faultSlip_vertical.pvd;faultSlip_vertical/000000/mesh1/Level0/Fracture/rank_0.vtu;faultSlip_vertical/000000/mesh1/Level0/Region/rank_0.vtu;faultSlip_vertical/000001/mesh1/Level0/Fracture/rank_0.vtu;faultSlip_vertical/000001/mesh1/Level0/Region/rank_0.vtu,"
+ElasticIsotropic 'rock': per-cell E/nu conversion — 800 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 0.1 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h00m01s (0% completed)                                     ##
+##                  0 s / 1 s                                                                     ##
+##  - Delta Time  : 00h00m00s (0.1 s)                                                             ##
+##  - Cycle       : 0                                                                             ##
+
+SurfaceGenerator: Mesh splitting completed.
+  Number of nodes split:                           105
+  New fracture elements:                            72"
+meshGeneration/multiBodyMeshGen_smoke.xml,meshGeneration,marmot,LinearElastic,pass,0,6.11,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000000/mesh2/Level0/Region2/rank_0.vtu;vtkOutput/000010/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000010/mesh2/Level0/Region2/rank_0.vtu,"
+Rank 0: Writing out restart file at ./multiBodyMeshGen_smoke__marmot_restart_000000010/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   254.2 KB |       0.0 % |   254.2 KB |       0.0 % |   254.2 KB |       0.0 % |   254.2 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:38:42.837220063
+total time            00h00m04s (4.952515872 s)
+initialization time   00h00m00s (0.949107096 s)
+run time              00h00m03s (3.132743676 s)"
+multiphaseFlowFractures/deadOil_fractureMatrixFlow_edfm_horizontalFrac_smoke.xml,multiphaseFlowFractures,marmot,LinearElastic,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'multiphaseFlowFractures/deadOil_fractureMatrixFlow_edfm_horizontalFrac_smoke.xml' has no solid model to replace (deadOil_fractureMatrixFlow_edfm_base.xml: nothing to rewrite; deadOil_fractureMatrixFlow_edfm_horizontalFrac_smoke.xml: no <Constitutive> block in this file; deadOil_fractureMatrixFlow_edfm_base.xml: wired /Outputs/vtkOutput @ 1e4). See logs/constitutive.log."
+multiphaseFlowFractures/deadOil_fractureMatrixFlow_edfm_horizontalFrac_smoke.xml,multiphaseFlowFractures,mfront,mfront,blocked-unsupported,-3,0.01,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'multiphaseFlowFractures/deadOil_fractureMatrixFlow_edfm_horizontalFrac_smoke.xml' has no solid model to replace (deadOil_fractureMatrixFlow_edfm_base.xml: nothing to rewrite; deadOil_fractureMatrixFlow_edfm_horizontalFrac_smoke.xml: no <Constitutive> block in this file; deadOil_fractureMatrixFlow_edfm_base.xml: wired /Outputs/vtkOutput @ 1e4). See logs/constitutive.log."
+hydraulicFracturing/kgdEdgeBased_C3D6_smoke.xml,hydraulicFracturing,mfront,mfront,fail,1,24.82,solver,,"Convergence not achieved.
+***** Error
+***** LOCATION: /work/GEOS/src/coreComponents/physicsSolvers/PhysicsSolverBase.cpp:961
+***** Rank 0
+***** Message from hydrofracture (kgdEdgeBased_C3D6_base__mfront.xml, l.8):
+Nonconverged solutions not allowed. Terminating...
+
+***** StackTrace of 23 frames
+  - Frame  0:  geos::PhysicsSolverBase::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  1:  geos::CoupledSolver<geos::SinglePhaseBase, geos::SolidMechanicsLagrangianFEM>::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  2:  geos::HydrofractureSolver<geos::SinglePhasePoromechanics<geos::SinglePhaseBase, geos::SolidMechanicsLagrangianFEM> >::fullyCoupledSolverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  3:  geos::CoupledSolver<geos::SinglePhaseBase, geos::SolidMechanicsLagrangianFEM>::solverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  4:  geos::PhysicsSolverBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  5:  geos::EventBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  6:  geos::EventManager::run(geos::DomainPartition&) "
+meshGeneration/multiBodyMeshGen_smoke.xml,meshGeneration,mfront,mfront,pass,0,6.44,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000000/mesh2/Level0/Region2/rank_0.vtu;vtkOutput/000010/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000010/mesh2/Level0/Region2/rank_0.vtu,"
+Rank 0: Writing out restart file at ./multiBodyMeshGen_smoke__mfront_restart_000000010/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   308.2 KB |       0.0 % |   308.2 KB |       0.0 % |   308.2 KB |       0.0 % |   308.2 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:38:48.571738309
+total time            00h00m05s (5.028049305 s)
+initialization time   00h00m00s (0.947787272 s)
+run time              00h00m03s (3.202436188 s)"
+multipleMeshBodies/testMultipleBodies.xml,multipleMeshBodies,builtin,builtin,pass,0,6.02,postprocess,VTKplot_files.pvd;VTKplot_files/000000/body1/Level0/body1_cer/rank_0.vtu;VTKplot_files/000000/body2/Level0/body2_cer/rank_0.vtu;VTKplot_files/000001/body1/Level0/body1_cer/rank_0.vtu;VTKplot_files/000001/body2/Level0/body2_cer/rank_0.vtu,"
+ElasticIsotropic 'shale': per-cell E/nu conversion — 25 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'shale': per-cell E/nu conversion — 9 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 1 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h00m02s (0% completed)                                     ##
+##                  0 s / 2 s                                                                     ##
+##  - Delta Time  : 00h00m01s (1 s)                                                               ##
+##  - Cycle       : 0                                                                             ##
+
+
+-------------------------------------------------------"
+multipleMeshBodies/testMultipleBodies.xml,multipleMeshBodies,marmot,LinearElastic,pass,0,5.91,postprocess,VTKplot_files.pvd;VTKplot_files/000000/body1/Level0/body1_cer/rank_0.vtu;VTKplot_files/000000/body2/Level0/body2_cer/rank_0.vtu;VTKplot_files/000001/body1/Level0/body1_cer/rank_0.vtu;VTKplot_files/000001/body2/Level0/body2_cer/rank_0.vtu,"SolidMechSolveBody2: update state time = 1.291e-06 s (min), 1.291e-06 s (max)
+Rank 0: Writing out restart file at ./testMultipleBodies__marmot_restart_000000002/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |    1.4 MB |        0.0 % |    1.4 MB |        0.0 % |    1.4 MB |        0.0 % |    1.4 MB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:38:49.092338980
+total time            00h00m04s (4.806410639 s)
+initialization time   00h00m01s (1.035087088 s)
+run time              00h00m02s (2.84102179 s)"
+multiscalePreconditioner/singlePhaseFlow/cube_amg.xml,multiscalePreconditioner,marmot,LinearElastic,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'multiscalePreconditioner/singlePhaseFlow/cube_amg.xml' has no solid model to replace (cube_base.xml: nothing to rewrite; cube_amg.xml: no <Constitutive> block in this file; cube_base.xml: VTK output already wired). See logs/constitutive.log."
+multiscalePreconditioner/singlePhaseFlow/cube_amg.xml,multiscalePreconditioner,mfront,mfront,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'multiscalePreconditioner/singlePhaseFlow/cube_amg.xml' has no solid model to replace (cube_base.xml: nothing to rewrite; cube_amg.xml: no <Constitutive> block in this file; cube_base.xml: VTK output already wired). See logs/constitutive.log."
+multipleMeshBodies/testMultipleBodies.xml,multipleMeshBodies,mfront,mfront,pass,0,6.2,postprocess,VTKplot_files.pvd;VTKplot_files/000000/body1/Level0/body1_cer/rank_0.vtu;VTKplot_files/000000/body2/Level0/body2_cer/rank_0.vtu;VTKplot_files/000001/body1/Level0/body1_cer/rank_0.vtu;VTKplot_files/000001/body2/Level0/body2_cer/rank_0.vtu,"SolidMechSolveBody2: update state time = 1.708e-06 s (min), 1.708e-06 s (max)
+Rank 0: Writing out restart file at ./testMultipleBodies__mfront_restart_000000002/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |    1.5 MB |        0.0 % |    1.5 MB |        0.0 % |    1.5 MB |        0.0 % |    1.5 MB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:38:54.914158501
+total time            00h00m04s (4.901705446 s)
+initialization time   00h00m00s (0.95761971 s)
+run time              00h00m02s (2.90933527 s)"
+phaseField/benchmark/threePointsBending/PhaseFieldFracture_ThreePointsBending_smoke.xml,phaseField,marmot,LinearElastic,blocked-unsupported,-3,2.31,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'phaseField/benchmark/threePointsBending/PhaseFieldFracture_ThreePointsBending_smoke.xml' has no solid model to replace (PhaseFieldFracture_ThreePointsBending_base.xml: nothing to rewrite; PhaseFieldFracture_ThreePointsBending_smoke.xml: no <Constitutive> block in this file; PhaseFieldFracture_ThreePointsBending_smoke.xml: VTK output already wired). See logs/constitutive.log."
+phaseField/benchmark/threePointsBending/PhaseFieldFracture_ThreePointsBending_smoke.xml,phaseField,mfront,mfront,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'phaseField/benchmark/threePointsBending/PhaseFieldFracture_ThreePointsBending_smoke.xml' has no solid model to replace (PhaseFieldFracture_ThreePointsBending_base.xml: nothing to rewrite; PhaseFieldFracture_ThreePointsBending_smoke.xml: no <Constitutive> block in this file; PhaseFieldFracture_ThreePointsBending_smoke.xml: VTK output already wired). See logs/constitutive.log."
+phaseField/benchmark/threePointsBending/PhaseFieldFracture_ThreePointsBending_smoke.xml,phaseField,builtin,builtin,pass,0,10.39,postprocess,phaseField/benchmark/threePointsBending/mesh/threePointsBendingSingleNotchCoarse.vtu;threePointsBending.pvd;threePointsBending/000000/ThreePointsBending/Level0/Region1/rank_0.vtu;threePointsBending/000006/ThreePointsBending/Level0/Region1/rank_0.vtu;threePointsBending/000012/ThreePointsBending/Level0/Region1/rank_0.vtu,"
+ElasticIsotropic 'concrete': per-cell E/nu conversion — 800 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 50 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h10m00s (0% completed)                                     ##
+##                  0 s / 600 s                                                                   ##
+##  - Delta Time  : 00h00m50s (50 s)                                                              ##
+##  - Cycle       : 0                                                                             ##
+
+
+-------------------------------------------------------
+|     The summary of declared fields and coupling     |"
+multiscalePreconditioner/singlePhaseFlow/cube_amg.xml,multiscalePreconditioner,builtin,builtin,pass,0,13.21,postprocess,cube_flow.pvd;cube_flow/000000/mesh/Level0/region/rank_0.vtu;cube_flow/000001/mesh/Level0/region/rank_0.vtu;cube_flow/000002/mesh/Level0/region/rank_0.vtu;cube_flow/000003/mesh/Level0/region/rank_0.vtu,"    relaxation: 
+      type: 8 <-- * INVALID KEY *
+      weight: 1
+      down_type: l1-hsgs
+      up_type: l1-hsgs
+      coarse_type: ge
+      num_sweeps: 1
+---------------------------------------------------------------------------------------
+Warning: flowSolver: the installed hypredrive library does not expose the global AMG relaxation setting; falling back to the legacy hypre solver
+        Linear Solver | Success | Unknowns: 27,000 | Nonzeros: 183,600 | Iterations: 8 | Final Rel Res: 1.6087e-09 | Setup Time: 0.165 s | Solve Time: 0.065 s
+        Linear solve: ( iter, res ) = (   8, 1.61e-09 )
+        flowSolver: Max pressure change = 719530.843 Pa (before scaling)
+        flowSolver: Min pressure scaling factor = 1
+        flowSolver: Global solution scaling factor = 1
+        flowSolver: 4085 negative pressure values encountered. Minimum value: -656235.299 [Pa]."
+hydraulicFracturing/kgdEdgeBased_C3D6_smoke.xml,hydraulicFracturing,marmot,LinearElastic,pass,0,47.22,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000000/mesh1/Level0/Fracture/rank_0.vtu;vtkOutput/000050/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000050/mesh1/Level0/Fracture/rank_0.vtu,"
+Rank 0: Writing out restart file at ./kgdEdgeBased_C3D6_smoke__marmot_restart_000000050/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |    2.8 MB |        0.0 % |    2.8 MB |        0.0 % |    2.8 MB |        0.0 % |    2.8 MB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:05.502470334
+total time            00h00m45s (45.930728787 s)
+initialization time   00h00m02s (2.144490995 s)
+run time              00h00m42s (42.59324867 s)"
+poromechanics/PoroDelftEggWellbore_smoke.xml,poromechanics,builtin,builtin,pass,0,8.25,postprocess,poromechanics/faultMesh.vtu;poromechanics/faultMesh_smoke.vtk;poromechanics/mandel_prism6_0115_cells.vtk;vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Omega/rank_0.vtu,"
+ElasticIsotropic 'rock': per-cell E/nu conversion — 20 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'rock': per-cell E/nu conversion — 20 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 10 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h01m20s (0% completed)                                     ##
+##                  0 s / 80 s                                                                    ##
+##  - Delta Time  : 00h00m10s (10 s)                                                              ##
+##  - Cycle       : 0                                                                             ##
+
+Rank 0: Writing out restart file at ./PoroDelftEggWellbore_smoke_restart_000000000/rank_0000000.hdf5
+"
+poromechanics/PoroDelftEggWellbore_smoke.xml,poromechanics,marmot,LinearElastic,pass,0,7.95,postprocess,poromechanics/faultMesh.vtu;poromechanics/faultMesh_smoke.vtk;poromechanics/mandel_prism6_0115_cells.vtk;vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Omega/rank_0.vtu,"PoromechanicsSolver: step setup time = 0.303126477 s (min), 0.303126477 s (max)
+PoromechanicsSolver: update state time = 0.093815859 s (min), 0.093815859 s (max)
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   482.0 KB |       0.0 % |   482.0 KB |       0.0 % |   482.0 KB |       0.0 % |   482.0 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:07.542273331
+total time            00h00m06s (6.75842249 s)
+initialization time   00h00m01s (1.088675413 s)
+run time              00h00m04s (4.782313419 s)"
+poromechanicsFractures/EDFM/PoroElastic_efem-edfm_inclinedFrac_smoke.xml,poromechanicsFractures,builtin,builtin,pass,0,11.63,postprocess,PoroElastic_efem-edfm_inclinedFrac.pvd;PoroElastic_efem-edfm_inclinedFrac/000000/mesh1/Level0/Domain/rank_0.vtu;PoroElastic_efem-edfm_inclinedFrac/000000/mesh1/Level0/Fracture/rank_0.vtu;PoroElastic_efem-edfm_inclinedFrac/000010/mesh1/Level0/Domain/rank_0.vtu;PoroElastic_efem-edfm_inclinedFrac/000010/mesh1/Level0/Fracture/rank_0.vtu,"
+ElasticIsotropic 'rock': per-cell E/nu conversion — 50 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'rock': per-cell E/nu conversion — 50 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 10 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h01m40s (0% completed)                                     ##
+##                  0 s / 100 s                                                                   ##
+##  - Delta Time  : 00h00m10s (10 s)                                                              ##
+##  - Cycle       : 0                                                                             ##
+
+
+----------------------------------------------------------"
+poromechanicsFractures/EDFM/PoroElastic_efem-edfm_inclinedFrac_smoke.xml,poromechanicsFractures,marmot,LinearElastic,pass,0,11.63,postprocess,PoroElastic_efem-edfm_inclinedFrac.pvd;PoroElastic_efem-edfm_inclinedFrac/000000/mesh1/Level0/Domain/rank_0.vtu;PoroElastic_efem-edfm_inclinedFrac/000000/mesh1/Level0/Fracture/rank_0.vtu;PoroElastic_efem-edfm_inclinedFrac/000010/mesh1/Level0/Domain/rank_0.vtu;PoroElastic_efem-edfm_inclinedFrac/000010/mesh1/Level0/Fracture/rank_0.vtu,"poroSolver: update state time = 1.024466159 s (min), 1.024466159 s (max)
+Rank 0: Writing out restart file at ./PoroElastic_efem-edfm_inclinedFrac_smoke__marmot_restart_000000010/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   998.1 KB |       0.0 % |   998.1 KB |       0.0 % |   998.1 KB |       0.0 % |   998.1 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:17.031153653
+total time            00h00m10s (10.27824444 s)
+initialization time   00h00m01s (1.559210071 s)
+run time              00h00m07s (7.690655946 s)"
+inducedSeismicity/SeismicityRate_poromechanics_smoke.xml,inducedSeismicity,builtin,builtin,pass,0,58.98,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000001/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000002/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000003/mesh1/Level0/Domain/rank_0.vtu,"
+ElasticIsotropic 'skeleton': per-cell E/nu conversion — 1331 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'skeleton': per-cell E/nu conversion — 1331 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Functions: adding TableFunction equil_cb1_table
+Time: 0.00e+00 s, dt: 86400 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 30d, 00h00m00s (0% completed)                                ##
+##                  0 s / 2592000 s                                                               ##
+##  - Delta Time  : 1d, 00h00m00s (86400 s)                                                       ##
+##  - Cycle       : 0                                                                             ##
+
+Task `singlePhasePoroelasticityEquilibrationStep`: at time 0s, physics solver `PoroelasticitySolver` is set to perform stress initialization during the next time step(s)"
+proppant/FlowProppantTransport2d_smoke.xml,proppant,marmot,LinearElastic,blocked-unsupported,-3,2.82,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'proppant/FlowProppantTransport2d_smoke.xml' has no solid model to replace (FlowProppantTransport2d_base.xml: nothing to rewrite; FlowProppantTransport2d_smoke.xml: no <Constitutive> block in this file; FlowProppantTransport2d_smoke.xml: wired /Outputs/vtkOutput @ 10). See logs/constitutive.log."
+proppant/FlowProppantTransport2d_smoke.xml,proppant,mfront,mfront,blocked-unsupported,-3,1.11,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'proppant/FlowProppantTransport2d_smoke.xml' has no solid model to replace (FlowProppantTransport2d_base.xml: nothing to rewrite; FlowProppantTransport2d_smoke.xml: no <Constitutive> block in this file; FlowProppantTransport2d_smoke.xml: wired /Outputs/vtkOutput @ 10). See logs/constitutive.log."
+simplePDE/hybridHexPrism_LaplaceVEM_smoke.xml,simplePDE,marmot,LinearElastic,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'simplePDE/hybridHexPrism_LaplaceVEM_smoke.xml' has no solid model to replace (Laplace_base.xml: nothing to rewrite; hybridHexPrism_LaplaceVEM_smoke.xml: no <Constitutive> block in this file; Laplace_base.xml: VTK output already wired). See logs/constitutive.log."
+simplePDE/hybridHexPrism_LaplaceVEM_smoke.xml,simplePDE,mfront,mfront,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'simplePDE/hybridHexPrism_LaplaceVEM_smoke.xml' has no solid model to replace (Laplace_base.xml: nothing to rewrite; hybridHexPrism_LaplaceVEM_smoke.xml: no <Constitutive> block in this file; Laplace_base.xml: VTK output already wired). See logs/constitutive.log."
+hydraulicFracturing/kgdEdgeBased_C3D6_smoke.xml,hydraulicFracturing,builtin,builtin,pass,0,66.7,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000000/mesh1/Level0/Fracture/rank_0.vtu;vtkOutput/000050/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000050/mesh1/Level0/Fracture/rank_0.vtu,"
+ElasticIsotropic 'rock': per-cell E/nu conversion — 300 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'rock': per-cell E/nu conversion — 300 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 1 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h00m50s (0% completed)                                     ##
+##                  0 s / 50 s                                                                    ##
+##  - Delta Time  : 00h00m01s (1 s)                                                               ##
+##  - Cycle       : 0                                                                             ##
+
+SurfaceGenerator: Mesh splitting completed.
+  Number of nodes split:                             2"
+singlePhaseFlow/FieldCaseTutorial3_Thermal_smoke.xml,singlePhaseFlow,marmot,LinearElastic,blocked-unsupported,-3,0.01,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'singlePhaseFlow/FieldCaseTutorial3_Thermal_smoke.xml' has no solid model to replace (FieldCaseTutorial3_Thermal_base.xml: nothing to rewrite; FieldCaseTutorial3_Thermal_smoke.xml: no <Constitutive> block in this file; FieldCaseTutorial3_Thermal_smoke.xml: wired /Outputs/vtkOutput @ 100.0e6). See logs/constitutive.log."
+singlePhaseFlow/FieldCaseTutorial3_Thermal_smoke.xml,singlePhaseFlow,mfront,mfront,blocked-unsupported,-3,0.01,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'singlePhaseFlow/FieldCaseTutorial3_Thermal_smoke.xml' has no solid model to replace (FieldCaseTutorial3_Thermal_base.xml: nothing to rewrite; FieldCaseTutorial3_Thermal_smoke.xml: no <Constitutive> block in this file; FieldCaseTutorial3_Thermal_smoke.xml: wired /Outputs/vtkOutput @ 100.0e6). See logs/constitutive.log."
+simplePDE/hybridHexPrism_LaplaceVEM_smoke.xml,simplePDE,builtin,builtin,pass,0,5.07,postprocess,singlePhaseFlow/pebi3d_with_properties.vtu;vtkOutput.pvd;vtkOutput/000000/mesh/Level0/Domain/rank_0.vtu;vtkOutput/000001/mesh/Level0/Domain/rank_0.vtu;vtkOutput/000002/mesh/Level0/Domain/rank_0.vtu,"
+Rank 0: Writing out restart file at ./hybridHexPrism_LaplaceVEM_smoke_restart_000000002/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |   15.2 MB |        0.2 % |   15.2 MB |        0.2 % |   15.2 MB |        0.2 % |   15.2 MB |        0.2 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:25.237643133
+total time            00h00m03s (3.842779968 s)
+initialization time   00h00m01s (1.017655578 s)
+run time              00h00m01s (1.985080806 s)"
+singlePhaseFlowFractures/impermeableFault_conforming_smoke.xml,singlePhaseFlowFractures,marmot,LinearElastic,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'singlePhaseFlowFractures/impermeableFault_conforming_smoke.xml' has no solid model to replace (impermeableFault_conforming_base.xml: nothing to rewrite; impermeableFault_conforming_smoke.xml: no <Constitutive> block in this file; impermeableFault_conforming_smoke.xml: wired /Outputs/vtkOutput @ None). See logs/constitutive.log."
+singlePhaseFlowFractures/impermeableFault_conforming_smoke.xml,singlePhaseFlowFractures,mfront,mfront,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'singlePhaseFlowFractures/impermeableFault_conforming_smoke.xml' has no solid model to replace (impermeableFault_conforming_base.xml: nothing to rewrite; impermeableFault_conforming_smoke.xml: no <Constitutive> block in this file; impermeableFault_conforming_smoke.xml: wired /Outputs/vtkOutput @ None). See logs/constitutive.log."
+multiphaseFlowFractures/deadOil_fractureMatrixFlow_edfm_horizontalFrac_smoke.xml,multiphaseFlowFractures,builtin,builtin,pass,0,51.59,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000000/mesh1/Level0/Fracture/rank_0.vtu;vtkOutput/000007/mesh1/Level0/Domain/rank_0.vtu;vtkOutput/000007/mesh1/Level0/Fracture/rank_0.vtu,"compflow: step setup time = 3.009451503 s (min), 3.009451503 s (max)
+compflow: update state time = 4.725427659 s (min), 4.725427659 s (max)
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |   25.0 MB |        0.3 % |   25.0 MB |        0.3 % |   25.0 MB |        0.3 % |   25.0 MB |        0.3 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:34.101453743
+total time            00h00m50s (50.233788644 s)
+initialization time   00h00m01s (1.61497788 s)
+run time              00h00m47s (47.707363468 s)"
+singlePhaseReactiveTransport/ChainSerial_1DAllKinetic_smoke.xml,singlePhaseReactiveTransport,marmot,LinearElastic,blocked-unsupported,-3,0.01,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'singlePhaseReactiveTransport/ChainSerial_1DAllKinetic_smoke.xml' has no solid model to replace (ChainSerial_base.xml: no <Constitutive> block in this file; ChainSerial_1DAllKinetic_base.xml: nothing to rewrite; ChainSerial_initialAggregate.xml: no <Constitutive> block in this file; ChainSerial_initialLogConc.xml: no <Constitutive> block in this file; ChainSerial_logConc.xml: no <Constitutive> block in this file; ChainSerial_1DAllKinetic_smoke.xml: no <Constitutive> block in this file; ChainSerial_1DAllKinetic_smoke.xml: wired /Outputs/vtkOutput @ 5). See logs/constitutive.log."
+singlePhaseFlowFractures/impermeableFault_conforming_smoke.xml,singlePhaseFlowFractures,builtin,builtin,pass,0,9.19,postprocess,fractureMatrixFlow_impermeableFault.pvd;fractureMatrixFlow_impermeableFault/000000/mesh1/Level0/Fracture/rank_0.vtu;fractureMatrixFlow_impermeableFault/000000/mesh1/Level0/RockMatrix/rank_0.vtu;fractureMatrixFlow_impermeableFault/000001/mesh1/Level0/Fracture/rank_0.vtu;fractureMatrixFlow_impermeableFault/000001/mesh1/Level0/RockMatrix/rank_0.vtu,"SinglePhaseFlow: update state time = 0.251588975 s (min), 0.251588975 s (max)
+Rank 0: Writing out restart file at ./impermeableFault_conforming_smoke_restart_000000006/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   498.0 KB |       0.0 % |   498.0 KB |       0.0 % |   498.0 KB |       0.0 % |   498.0 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:34.344314857
+total time            00h00m08s (8.101879566 s)
+initialization time   00h00m01s (1.649299329 s)
+run time              00h00m05s (5.576981795 s)"
+singlePhaseReactiveTransport/ChainSerial_1DAllKinetic_smoke.xml,singlePhaseReactiveTransport,mfront,mfront,blocked-unsupported,-3,0.01,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'singlePhaseReactiveTransport/ChainSerial_1DAllKinetic_smoke.xml' has no solid model to replace (ChainSerial_base.xml: no <Constitutive> block in this file; ChainSerial_1DAllKinetic_base.xml: nothing to rewrite; ChainSerial_initialAggregate.xml: no <Constitutive> block in this file; ChainSerial_initialLogConc.xml: no <Constitutive> block in this file; ChainSerial_logConc.xml: no <Constitutive> block in this file; ChainSerial_1DAllKinetic_smoke.xml: no <Constitutive> block in this file; ChainSerial_1DAllKinetic_smoke.xml: wired /Outputs/vtkOutput @ 5). See logs/constitutive.log."
+singlePhaseWell/staircase_single_phase_wells_3d.xml,singlePhaseWell,marmot,LinearElastic,blocked-unsupported,-3,0.01,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'singlePhaseWell/staircase_single_phase_wells_3d.xml' has no solid model to replace (staircase_single_phase_wells_3d_base.xml: nothing to rewrite; staircase_single_phase_wells_3d.xml: no <Constitutive> block in this file; staircase_single_phase_wells_3d_base.xml: wired /Outputs/vtkOutput @ 5e4). See logs/constitutive.log."
+singlePhaseWell/staircase_single_phase_wells_3d.xml,singlePhaseWell,mfront,mfront,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'singlePhaseWell/staircase_single_phase_wells_3d.xml' has no solid model to replace (staircase_single_phase_wells_3d_base.xml: nothing to rewrite; staircase_single_phase_wells_3d.xml: no <Constitutive> block in this file; staircase_single_phase_wells_3d_base.xml: wired /Outputs/vtkOutput @ 5e4). See logs/constitutive.log."
+poromechanicsFractures/EDFM/PoroElastic_efem-edfm_inclinedFrac_smoke.xml,poromechanicsFractures,mfront,mfront,fail,1,29.56,solver,PoroElastic_efem-edfm_inclinedFrac.pvd;PoroElastic_efem-edfm_inclinedFrac/000000/mesh1/Level0/Domain/rank_0.vtu;PoroElastic_efem-edfm_inclinedFrac/000000/mesh1/Level0/Fracture/rank_0.vtu,"Convergence not achieved.
+***** Error
+***** LOCATION: /work/GEOS/src/coreComponents/physicsSolvers/PhysicsSolverBase.cpp:961
+***** Rank 0
+***** Message from poroSolver (PoroElastic_efem-edfm_direct__mfront.xml, l.8):
+Nonconverged solutions not allowed. Terminating...
+
+***** StackTrace of 23 frames
+  - Frame  0:  geos::PhysicsSolverBase::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  1:  geos::CoupledSolver<geos::SinglePhaseBase, geos::SolidMechanicsEmbeddedFractures>::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  2:  geos::PhysicsSolverBase::solverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  3:  geos::CoupledSolver<geos::SinglePhaseBase, geos::SolidMechanicsEmbeddedFractures>::solverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  4:  geos::PhysicsSolverBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  5:  geos::EventBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  6:  geos::EventManager::run(geos::DomainPartition&) "
+solidMechanics/elasticHollowCylinder_isotropic_smoke.xml,solidMechanics,builtin,builtin,pass,0,5.41,postprocess,solidMechanics/hybridHexPrismMesh.vtk;vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000001/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000002/mesh1/Level0/Region1/rank_0.vtu,"
+ElasticIsotropic 'isotropicMaterial': per-cell E/nu conversion — 64 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 1 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h00m05s (0% completed)                                     ##
+##                  0 s / 5 s                                                                     ##
+##  - Delta Time  : 00h00m01s (1 s)                                                               ##
+##  - Cycle       : 0                                                                             ##
+
+
+-------------------------------------------------------
+|     The summary of declared fields and coupling     |"
+solidMechanics/elasticHollowCylinder_isotropic_smoke.xml,solidMechanics,marmot,LinearElastic,pass,0,5.18,postprocess,solidMechanics/hybridHexPrismMesh.vtk;vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000001/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000002/mesh1/Level0/Region1/rank_0.vtu,"
+Rank 0: Writing out restart file at ./elasticHollowCylinder_isotropic_smoke__marmot_restart_000000005/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |    2.3 MB |        0.0 % |    2.3 MB |        0.0 % |    2.3 MB |        0.0 % |    2.3 MB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:42.445363387
+total time            00h00m04s (4.108720268 s)
+initialization time   00h00m00s (0.801117168 s)
+run time              00h00m02s (2.467255848 s)"
+solidMechanics/elasticHollowCylinder_isotropic_smoke.xml,solidMechanics,mfront,mfront,pass,0,7.6,postprocess,solidMechanics/hybridHexPrismMesh.vtk;vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000001/mesh1/Level0/Region1/rank_0.vtu;vtkOutput/000002/mesh1/Level0/Region1/rank_0.vtu,"
+Rank 0: Writing out restart file at ./elasticHollowCylinder_isotropic_smoke__mfront_restart_000000005/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |    2.3 MB |        0.0 % |    2.3 MB |        0.0 % |    2.3 MB |        0.0 % |    2.3 MB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:47.429380599
+total time            00h00m04s (4.118213332 s)
+initialization time   00h00m00s (0.770215449 s)
+run time              00h00m02s (2.424952285 s)"
+proppant/FlowProppantTransport2d_smoke.xml,proppant,builtin,builtin,pass,0,31.27,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Fracture/rank_0.vtu;vtkOutput/000000/mesh1/Level0/region/rank_0.vtu;vtkOutput/000010/mesh1/Level0/Fracture/rank_0.vtu;vtkOutput/000010/mesh1/Level0/region/rank_0.vtu,"+------------+-------------+-------------+-------------+------------+------------+--------+
+
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |    6.2 MB |        0.1 % |    6.2 MB |        0.1 % |    6.2 MB |        0.1 % |    6.2 MB |        0.1 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:48.590030843
+total time            00h00m28s (28.346765272 s)
+initialization time   00h00m07s (7.333366023 s)
+run time              00h00m20s (20.102314577 s)"
+surfaceGeneration/DryFrac_ThreeNodesPinched_HorizontalFrac.xml,surfaceGeneration,builtin,builtin,pass,0,6.37,postprocess,surfaceGeneration/cube_8.vtu;vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Fracture/rank_0.vtu;vtkOutput/000000/mesh1/Level0/Region2/rank_0.vtu;vtkOutput/000002/mesh1/Level0/Fracture/rank_0.vtu,"
+ElasticIsotropic 'granite': per-cell E/nu conversion — 64 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 0.5 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 00h00m01s (0% completed)                                     ##
+##                  0 s / 1 s                                                                     ##
+##  - Delta Time  : 00h00m00s (0.5 s)                                                             ##
+##  - Cycle       : 0                                                                             ##
+
+
+-------------------------------------------------------
+|     The summary of declared fields and coupling     |"
+singlePhaseFlow/FieldCaseTutorial3_Thermal_smoke.xml,singlePhaseFlow,builtin,builtin,pass,0,30.66,postprocess,singlePhaseFlow/pebi3d_with_properties.vtu;singlePhaseFlow/polyhedralDiscretizations/hybrid_mesh_l_0.vtu;singlePhaseFlow/polyhedralDiscretizations/polyhedral_voronoi_lattice.vtu;singlePhaseFlow/reservoir_with_properties.pvd;singlePhaseFlow/reservoir_with_properties/000000/SyntheticMesh/Level0/Burden/rank_0.vtu,"    relaxation: 
+      type: 8 <-- * INVALID KEY *
+      weight: 1
+      down_type: l1-hsgs
+      up_type: l1-hsgs
+      coarse_type: ge
+      num_sweeps: 1
+---------------------------------------------------------------------------------------
+Warning: SinglePhaseFlow: the installed hypredrive library does not expose the global AMG relaxation setting; falling back to the legacy hypre solver
+        Linear Solver | Success | Unknowns: 271,914 | Nonzeros: 2,679,884 | Iterations: 6 | Final Rel Res: 3.6901e-07 | Setup Time: 1.341 s | Solve Time: 0.628 s
+        Linear solve: ( iter, res ) = (   6, 3.69e-07 )
+        SinglePhaseFlow: Max pressure change = 4336795.114 Pa (before scaling)
+        SinglePhaseFlow: Min pressure scaling factor = 1
+        SinglePhaseFlow: Max temperature change = 35.670 K (before scaling)
+        SinglePhaseFlow: Min temperature scaling factor = 1"
+thermalMultiphaseFlow/co2_thermal_2d_iterative.xml,thermalMultiphaseFlow,marmot,LinearElastic,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'thermalMultiphaseFlow/co2_thermal_2d_iterative.xml' has no solid model to replace (co2_thermal_2d_base.xml: nothing to rewrite; co2_thermal_2d_iterative.xml: no <Constitutive> block in this file; co2_thermal_2d_base.xml: VTK output already wired). See logs/constitutive.log."
+thermalMultiphaseFlow/co2_thermal_2d_iterative.xml,thermalMultiphaseFlow,mfront,mfront,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'thermalMultiphaseFlow/co2_thermal_2d_iterative.xml' has no solid model to replace (co2_thermal_2d_base.xml: nothing to rewrite; co2_thermal_2d_iterative.xml: no <Constitutive> block in this file; co2_thermal_2d_base.xml: VTK output already wired). See logs/constitutive.log."
+surfaceGeneration/DryFrac_ThreeNodesPinched_HorizontalFrac.xml,surfaceGeneration,marmot,LinearElastic,pass,0,4.96,postprocess,surfaceGeneration/cube_8.vtu;vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Fracture/rank_0.vtu;vtkOutput/000000/mesh1/Level0/Region2/rank_0.vtu;vtkOutput/000002/mesh1/Level0/Fracture/rank_0.vtu,"
+Rank 0: Writing out restart file at ./DryFrac_ThreeNodesPinched_HorizontalFrac__marmot_restart_000000002/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |    2.0 MB |        0.0 % |    2.0 MB |        0.0 % |    2.0 MB |        0.0 % |    2.0 MB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:52.506412226
+total time            00h00m03s (3.918218996 s)
+initialization time   00h00m00s (0.882571814 s)
+run time              00h00m02s (2.112975332 s)"
+thermalSinglePhaseFlowFractures/fractureMatrixThermalFlow_conforming_smoke.xml,thermalSinglePhaseFlowFractures,marmot,LinearElastic,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'thermalSinglePhaseFlowFractures/fractureMatrixThermalFlow_conforming_smoke.xml' has no solid model to replace (fractureMatrixThermalFlow_base.xml: nothing to rewrite; fractureMatrixThermalFlow_conforming_base.xml: no <Constitutive> block in this file; fractureMatrixThermalFlow_conforming_bc.xml: no <Constitutive> block in this file; fractureMatrixThermalFlow_conforming_smoke.xml: no <Constitutive> block in this file; fractureMatrixThermalFlow_conforming_smoke.xml: wired /Outputs/vtkOutput @ None). See logs/constitutive.log."
+thermalSinglePhaseFlowFractures/fractureMatrixThermalFlow_conforming_smoke.xml,thermalSinglePhaseFlowFractures,mfront,mfront,blocked-unsupported,-3,0.0,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'thermalSinglePhaseFlowFractures/fractureMatrixThermalFlow_conforming_smoke.xml' has no solid model to replace (fractureMatrixThermalFlow_base.xml: nothing to rewrite; fractureMatrixThermalFlow_conforming_base.xml: no <Constitutive> block in this file; fractureMatrixThermalFlow_conforming_bc.xml: no <Constitutive> block in this file; fractureMatrixThermalFlow_conforming_smoke.xml: no <Constitutive> block in this file; fractureMatrixThermalFlow_conforming_smoke.xml: wired /Outputs/vtkOutput @ None). See logs/constitutive.log."
+surfaceGeneration/DryFrac_ThreeNodesPinched_HorizontalFrac.xml,surfaceGeneration,mfront,mfront,pass,0,4.98,postprocess,surfaceGeneration/cube_8.vtu;vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Fracture/rank_0.vtu;vtkOutput/000000/mesh1/Level0/Region2/rank_0.vtu;vtkOutput/000002/mesh1/Level0/Fracture/rank_0.vtu,"
+Rank 0: Writing out restart file at ./DryFrac_ThreeNodesPinched_HorizontalFrac__mfront_restart_000000002/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |    2.0 MB |        0.0 % |    2.0 MB |        0.0 % |    2.0 MB |        0.0 % |    2.0 MB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:53.701503875
+total time            00h00m03s (3.929812588 s)
+initialization time   00h00m00s (0.854479327 s)
+run time              00h00m02s (2.161135115 s)"
+singlePhaseWell/staircase_single_phase_wells_3d.xml,singlePhaseWell,builtin,builtin,pass,0,24.02,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Barrier/rank_0.vtu;vtkOutput/000000/mesh1/Level0/Channel/rank_0.vtu;vtkOutput/000000/mesh1/Level0/wellRegion1/rank_0.vtu;vtkOutput/000000/mesh1/Level0/wellRegion2/rank_0.vtu,"reservoirSystem: update state time = 1.616427065 s (min), 1.616427065 s (max)
+Rank 0: Writing out restart file at ./staircase_single_phase_wells_3d_restart_000000010/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |    3.0 MB |        0.0 % |    3.0 MB |        0.0 % |    3.0 MB |        0.0 % |    3.0 MB |        0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:39:58.377778917
+total time            00h00m22s (22.714378953 s)
+initialization time   00h00m03s (3.6854131 s)
+run time              00h00m17s (17.924869246 s)"
+thermalMultiphaseFlow/co2_thermal_2d_iterative.xml,thermalMultiphaseFlow,builtin,builtin,pass,0,17.31,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/region/rank_0.vtu;vtkOutput/000005/mesh1/Level0/region/rank_0.vtu;vtkOutput/000007/mesh1/Level0/region/rank_0.vtu;vtkOutput/000009/mesh1/Level0/region/rank_0.vtu,"+------------+-------------+-------------+-------------+------------+------------+--------+
+
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   699.8 KB |       0.0 % |   699.8 KB |       0.0 % |   699.8 KB |       0.0 % |   699.8 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:40:06.225099539
+total time            00h00m16s (16.285117537 s)
+initialization time   00h00m01s (1.646443377 s)
+run time              00h00m13s (13.738828737 s)"
+thermalSinglePhaseFlowFractures/fractureMatrixThermalFlow_conforming_smoke.xml,thermalSinglePhaseFlowFractures,builtin,builtin,pass,0,17.29,postprocess,fractureMatrixThermalFlow_conforming.pvd;fractureMatrixThermalFlow_conforming/000000/mesh1/Level0/Fracture/rank_0.vtu;fractureMatrixThermalFlow_conforming/000000/mesh1/Level0/RockMatrix/rank_0.vtu;fractureMatrixThermalFlow_conforming/000001/mesh1/Level0/Fracture/rank_0.vtu;fractureMatrixThermalFlow_conforming/000001/mesh1/Level0/RockMatrix/rank_0.vtu,"SinglePhaseFlow: update state time = 0.688125241 s (min), 0.688125241 s (max)
+Rank 0: Writing out restart file at ./fractureMatrixThermalFlow_conforming_smoke_restart_000000010/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   656.3 KB |       0.0 % |   656.3 KB |       0.0 % |   656.3 KB |       0.0 % |   656.3 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:40:09.474549613
+total time            00h00m16s (16.205039116 s)
+initialization time   00h00m02s (2.625924074 s)
+run time              00h00m12s (12.718999158 s)"
+poromechanics/PoroDelftEggWellbore_smoke.xml,poromechanics,mfront,mfront,fail,1,78.24,solver,poromechanics/faultMesh.vtu;poromechanics/faultMesh_smoke.vtk;poromechanics/mandel_prism6_0115_cells.vtk;vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Omega/rank_0.vtu,"Convergence not achieved.
+***** Error
+***** LOCATION: /work/GEOS/src/coreComponents/physicsSolvers/PhysicsSolverBase.cpp:961
+***** Rank 0
+***** Message from PoromechanicsSolver (PoroDelftEggWellbore_base__mfront.xml, l.27):
+Nonconverged solutions not allowed. Terminating...
+
+***** StackTrace of 23 frames
+  - Frame  0:  geos::PhysicsSolverBase::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  1:  geos::CoupledSolver<geos::SinglePhaseBase, geos::SolidMechanicsLagrangianFEM>::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  2:  geos::PhysicsSolverBase::solverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  3:  geos::CoupledSolver<geos::SinglePhaseBase, geos::SolidMechanicsLagrangianFEM>::solverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  4:  geos::PhysicsSolverBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  5:  geos::EventBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  6:  geos::EventManager::run(geos::DomainPartition&) "
+thermoPoromechanicsFractures/ThermoPoroElastic_conforming_smoke.xml,thermoPoromechanicsFractures,mfront,mfront,fail,1,8.67,solver,ThermoPoroElastic_conforming_verticalFrac.pvd;ThermoPoroElastic_conforming_verticalFrac/000000/mesh1/Level0/Fracture/rank_0.vtu;ThermoPoroElastic_conforming_verticalFrac/000000/mesh1/Level0/RockMatrix/rank_0.vtu,"  Attempt:  0, ConfigurationIter:  0, NewtonIter:  1
+***** Error
+***** LOCATION: /work/GEOS/src/coreComponents/constitutive/solid/MFrontSolidModel.cpp:249
+***** Error cause: !ok
+***** Rank 0
+***** Message :
+MFront behaviour 'IsotropicLinearElasticity' failed to integrate the increment at element 154 quadrature 0 (dt=100000)
+
+***** StackTrace of 13 frames
+  - Frame  0:  geos::constitutive::MFrontSolidModelUpdates::smallStrainUpdate(int, int, double const&, double const (&) [6], double (&) [6], double (&) [6][6]) const 
+  - Frame  1:  geos::constitutive::MFrontSolidModelUpdates::smallStrainUpdate(int, int, double const&, double const (&) [6], double (&) [6], geos::constitutive::SolidModelDiscretizationOpsFullyAnisotropic&) const 
+  - Frame  2:  RAJA::policy::omp::forall_impl<RAJA::TypedRangeSegment<int, int>, geos::thermalPoromechanicsKernels::ThermalSinglePhasePoromechanics<geos::CellElementSubRegion, geos::constitutive::PorousSolid<geos::constitutive::MFrontSolidModel, geos::constitutive::ConstantPermeability>, geos::finiteElement::H1_Hexahedron_Lagrange1_GaussLegendre2_impl>::kernelLaunch<RAJA::PolicyBaseT<(RAJA::Policy)4, (RAJA::Pattern)1, (RAJA::Launch)0, (camp::resources::v1::Platform)1, RAJA::policy::omp::Parallel, RAJA::wrapper<RAJA::policy::omp::omp_for_schedule_exec<RAJA::policy::omp::Auto> > >, geos::thermalPoromechanicsKernels::ThermalSinglePhasePoromechanics<geos::CellElementSubRegion, geos::constitutive::PorousSolid<geos::constitutive::MFrontSolidModel, geos::constitutive::ConstantPermeability>, geos::finiteElement::H1_Hexahedron_Lagrange1_GaussLegendre2_impl> >(int, geos::thermalPoromechanicsKernels::ThermalSinglePhasePoromechanics<geos::CellElementSubRegion, geos::constitutive::PorousSolid<geos::constitutive::MFrontSolidModel, geos::constitutive::ConstantPermeability>, geos::finiteElement::H1_Hexahedron_Lagrange1_GaussLegendre2_impl> const&)::{lambda(int)#1}, RAJA::policy::omp::omp_for_schedule_exec<RAJA::policy::omp::Auto>, RAJA::expt::ForallParamPack<> >(camp::resources::v1::Host, RAJA::PolicyBaseT<(RAJA::Policy)4, (RAJA::Pattern)1, (RAJA::Launch)0, (camp::resources::v1::Platform)1, RAJA::policy::omp::Parallel, RAJA::wrapper<RAJA::policy::omp::omp_for_schedule_exec<RAJA::policy::omp::Auto> > > const&, RAJA::TypedRangeSegment<int, int>&&, geos::thermalPoromechanicsKernels::ThermalSinglePhasePoromechanics<geos::CellElementSubRegion, geos::constitutive::PorousSolid<geos::constitutive::MFrontSolidModel, geos::constitutive::ConstantPermeability>, geos::finiteElement::H1_Hexahedron_Lagrange1_GaussLegendre2_impl>::kernelLaunch<RAJA::PolicyBaseT<(RAJA::Policy)4, (RAJA::Pattern)1, (RAJA::Launch)0, (camp::resources::v1::Platform)1, RAJA::policy::omp::Parallel, RAJA::wrapper<RAJA::policy::omp::omp_for_schedule_exec<RAJA::policy::omp::Auto> > >, geos::thermalPoromechanicsKernels::ThermalSinglePhasePoromechanics<geos::CellElementSubRegion, geos::constitutive::PorousSolid<geos::constitutive::MFrontSolidModel, geos::constitutive::ConstantPermeability>, geos::finiteElement::H1_Hexahedron_Lagrange1_GaussLegendre2_impl> >(int, geos::thermalPoromechanicsKernels::ThermalSinglePhasePoromechanics<geos::CellElementSubRegion, geos::constitutive::PorousSolid<geos::constitutive::MFrontSolidModel, geos::constitutive::ConstantPermeability>, geos::finiteElement::H1_Hexahedron_Lagrange1_GaussLegendre2_impl> const&)::{lambda(int)#1}&&, RAJA::expt::ForallParamPack<>)::{lambda()#1}::operator()() const 
+  - Frame  3:  /opt/geos/lib/libmultiPhysicsSolvers.so 
+  - Frame  4:  /lib/x86_64-linux-gnu/libgomp.so.1 
+  - Frame  5:  /lib/x86_64-linux-gnu/libc.so.6 "
+wavePropagation/elas3D_abc_smoke.xml,wavePropagation,builtin,builtin,pass,0,11.91,postprocess,vtkOutput.pvd,"
+Rank 0: Writing out restart file at ./elas3D_abc_smoke_restart_000000201/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   627.6 KB |       0.0 % |   627.6 KB |       0.0 % |   627.6 KB |       0.0 % |   627.6 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:40:41.176963959
+total time            00h00m09s (9.738982457 s)
+initialization time   00h00m01s (1.024758614 s)
+run time              00h00m07s (7.845726807 s)"
+wavePropagation/elas3D_abc_smoke.xml,wavePropagation,marmot,LinearElastic,blocked-unsupported,-3,1.07,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'wavePropagation/elas3D_abc_smoke.xml' has no solid model to replace (elas3D_small_base.xml: nothing to rewrite; elas3D_abc_smoke.xml: no <Constitutive> block in this file; elas3D_small_base.xml: VTK output already wired). See logs/constitutive.log."
+wavePropagation/elas3D_abc_smoke.xml,wavePropagation,mfront,mfront,blocked-unsupported,-3,0.01,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'wavePropagation/elas3D_abc_smoke.xml' has no solid model to replace (elas3D_small_base.xml: nothing to rewrite; elas3D_abc_smoke.xml: no <Constitutive> block in this file; elas3D_small_base.xml: VTK output already wired). See logs/constitutive.log."
+thermoPoromechanicsFractures/ThermoPoroElastic_conforming_smoke.xml,thermoPoromechanicsFractures,builtin,builtin,pass,0,45.82,postprocess,ThermoPoroElastic_conforming_verticalFrac.pvd;ThermoPoroElastic_conforming_verticalFrac/000000/mesh1/Level0/Fracture/rank_0.vtu;ThermoPoroElastic_conforming_verticalFrac/000000/mesh1/Level0/RockMatrix/rank_0.vtu;ThermoPoroElastic_conforming_verticalFrac/000001/mesh1/Level0/Fracture/rank_0.vtu;ThermoPoroElastic_conforming_verticalFrac/000001/mesh1/Level0/RockMatrix/rank_0.vtu,"
+ElasticIsotropic 'rock': per-cell E/nu conversion — 220 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'rock': per-cell E/nu conversion — 220 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 100000 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 11d, 13h46m40s (0% completed)                                ##
+##                  0 s / 1000000 s                                                               ##
+##  - Delta Time  : 1d, 03h46m40s (100000 s)                                                      ##
+##  - Cycle       : 0                                                                             ##
+
+SurfaceGenerator: Mesh splitting completed.
+  Number of nodes split:                            36"
+wellbore/CasedThermoElasticWellbore_smoke.xml,wellbore,builtin,builtin,pass,0,28.01,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/casing/rank_0.vtu;vtkOutput/000000/mesh1/Level0/cement/rank_0.vtu;vtkOutput/000000/mesh1/Level0/rock/rank_0.vtu;vtkOutput/000001/mesh1/Level0/casing/rank_0.vtu,"
+ElasticIsotropic 'casingSolid': per-cell E/nu conversion — 8 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'cementSolid': per-cell E/nu conversion — 8 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'rockSolid': per-cell E/nu conversion — 20 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'casingSolid': per-cell E/nu conversion — 8 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'cementSolid': per-cell E/nu conversion — 8 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'rockSolid': per-cell E/nu conversion — 20 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+
+Warning! The mesh contains 36 elements with a pore volume below 0.0001 m^3.
+The minimum pore volume is 6.435767765157504e-11 m^3.
+Our recommendation is to check the validity of mesh and/or increase the porosity in these elements.
+
+Time: 0.00e+00 s, dt: 10000 s, Cycle: 0
+
+####################################################################################################"
+wellbore/CasedThermoElasticWellbore_smoke.xml,wellbore,marmot,LinearElastic,fail,1,29.76,solver,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/casing/rank_0.vtu;vtkOutput/000000/mesh1/Level0/cement/rank_0.vtu;vtkOutput/000000/mesh1/Level0/rock/rank_0.vtu,"  Attempt:  0, ConfigurationIter:  0, NewtonIter:  0
+***** Error
+***** Rank 0
+***** Message from before signal error output:
+terminate called after throwing an instance of 'geos::InputError'
+
+***** StackTrace of 18 frames
+  - Frame  0:  geos::OutputStreamDeviation::flush(std::function<void (std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >)> const&, std::basic_string_view<char, std::char_traits<char> >) 
+  - Frame  1:  /opt/geos/lib/libcommon.so 
+  - Frame  2:  /lib/x86_64-linux-gnu/libc.so.6 
+  - Frame  3:  pthread_kill 
+  - Frame  4:  gsignal 
+  - Frame  5:  abort 
+  - Frame  6:  /lib/x86_64-linux-gnu/libstdc++.so.6 
+  - Frame  7:  /lib/x86_64-linux-gnu/libstdc++.so.6 "
+thermoPoromechanicsFractures/ThermoPoroElastic_conforming_smoke.xml,thermoPoromechanicsFractures,marmot,LinearElastic,fail,1,80.99,solver,ThermoPoroElastic_conforming_verticalFrac.pvd;ThermoPoroElastic_conforming_verticalFrac/000000/mesh1/Level0/Fracture/rank_0.vtu;ThermoPoroElastic_conforming_verticalFrac/000000/mesh1/Level0/RockMatrix/rank_0.vtu,"Convergence not achieved.
+***** Error
+***** LOCATION: /work/GEOS/src/coreComponents/physicsSolvers/PhysicsSolverBase.cpp:961
+***** Rank 0
+***** Message from poroSolver (ThermoPoroElastic_conforming_base__marmot.xml, l.8):
+Nonconverged solutions not allowed. Terminating...
+
+***** StackTrace of 23 frames
+  - Frame  0:  geos::PhysicsSolverBase::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  1:  geos::CoupledSolver<geos::SinglePhaseBase, geos::SolidMechanicsLagrangeContact>::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  2:  geos::PhysicsSolverBase::solverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  3:  geos::CoupledSolver<geos::SinglePhaseBase, geos::SolidMechanicsLagrangeContact>::solverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  4:  geos::PhysicsSolverBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  5:  geos::EventBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  6:  geos::EventManager::run(geos::DomainPartition&) "
+wellboreECP/singlePhaseFlow/level01/ECP_Wellbore_cpu.xml,wellboreECP,marmot,LinearElastic,blocked-unsupported,-3,2.13,,,"BLOCKED (unsupported): The marmot backend was selected, but the deck 'wellboreECP/singlePhaseFlow/level01/ECP_Wellbore_cpu.xml' has no solid model to replace (ECP_Wellbore_geom01.xml: no <Constitutive> block in this file; ECP_Wellbore_probdef.xml: nothing to rewrite; ECP_Wellbore_cpu.xml: no <Constitutive> block in this file; ECP_Wellbore_cpu.xml: wired /Outputs/vtkOutput @ 946080000). See logs/constitutive.log."
+wellboreECP/singlePhaseFlow/level01/ECP_Wellbore_cpu.xml,wellboreECP,mfront,mfront,blocked-unsupported,-3,0.01,,,"BLOCKED (unsupported): The mfront backend was selected, but the deck 'wellboreECP/singlePhaseFlow/level01/ECP_Wellbore_cpu.xml' has no solid model to replace (ECP_Wellbore_geom01.xml: no <Constitutive> block in this file; ECP_Wellbore_probdef.xml: nothing to rewrite; ECP_Wellbore_cpu.xml: no <Constitutive> block in this file; ECP_Wellbore_cpu.xml: wired /Outputs/vtkOutput @ 946080000). See logs/constitutive.log."
+wellbore/CasedThermoElasticWellbore_smoke.xml,wellbore,mfront,mfront,fail,1,33.91,solver,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/casing/rank_0.vtu;vtkOutput/000000/mesh1/Level0/cement/rank_0.vtu;vtkOutput/000000/mesh1/Level0/rock/rank_0.vtu,"  Attempt:  0, ConfigurationIter:  0, NewtonIter:  0
+***** Error
+***** Rank 0
+***** Message from before signal error output:
+terminate called after throwing an instance of 'geos::InputError'
+
+***** StackTrace of 18 frames
+  - Frame  0:  geos::OutputStreamDeviation::flush(std::function<void (std::basic_string_view<char, std::char_traits<char> >, std::basic_string_view<char, std::char_traits<char> >)> const&, std::basic_string_view<char, std::char_traits<char> >) 
+  - Frame  1:  /opt/geos/lib/libcommon.so 
+  - Frame  2:  /lib/x86_64-linux-gnu/libc.so.6 
+  - Frame  3:  pthread_kill 
+  - Frame  4:  gsignal 
+  - Frame  5:  abort 
+  - Frame  6:  /lib/x86_64-linux-gnu/libstdc++.so.6 
+  - Frame  7:  /lib/x86_64-linux-gnu/libstdc++.so.6 "
+immiscibleMultiphaseFlow/immiscibleTwoPhase_SPE10_layer84/immiscibleTwoPhase_SPE10_layer84_benchmark_direct.xml,immiscibleMultiphaseFlow,builtin,builtin,pass,0,227.86,postprocess,vtkOutput_direct.pvd;vtkOutput_direct/000000/mesh/Level0/reservoir/rank_0.vtu;vtkOutput_direct/000055/mesh/Level0/reservoir/rank_0.vtu;vtkOutput_direct/000097/mesh/Level0/reservoir/rank_0.vtu,"FlowSolver: step setup time = 5.607015978 s (min), 5.607015978 s (max)
+FlowSolver: update state time = 11.968683727 s (min), 11.968683727 s (max)
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |   bytes   |  over total  |
+|--------------------|-----------|--------------|-----------|--------------|-----------|--------------|-----------|--------------|
+|               HOST |   51.8 MB |        0.6 % |   51.8 MB |        0.6 % |   51.8 MB |        0.6 % |   51.8 MB |        0.6 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:42:07.819231426
+total time            00h03m46s (226.322702562 s)
+initialization time   00h00m01s (1.399933631 s)
+run time              00h03m43s (223.983226883 s)"
+singlePhaseReactiveTransport/ChainSerial_1DAllKinetic_smoke.xml,singlePhaseReactiveTransport,builtin,builtin,pass,0,184.03,postprocess,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Medium/rank_0.vtu;vtkOutput/000000/mesh1/Level0/Source/rank_0.vtu;vtkOutput/000049/mesh1/Level0/Medium/rank_0.vtu;vtkOutput/000049/mesh1/Level0/Source/rank_0.vtu,"SinglePhaseReactiveFlow: update state time = 22.809325157 s (min), 22.809325157 s (max)
+Rank 0: Writing out restart file at ./ChainSerial_1DAllKinetic_smoke_restart_000000067/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   281.2 KB |       0.0 % |   281.2 KB |       0.0 % |   281.2 KB |       0.0 % |   281.2 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:42:29.051535016
+total time            00h03m02s (182.439535671 s)
+initialization time   00h00m01s (1.64375003 s)
+run time              00h02m59s (179.732829227 s)"
+thermoPoromechanics/ThermoPoroElastic_consolidation_smoke_fim.xml,thermoPoromechanics,builtin,builtin,pass,0,200.26,postprocess,thermoPoro_consolidation_fim.pvd;thermoPoro_consolidation_fim/000000/mesh1/Level0/Domain/rank_0.vtu;thermoPoro_consolidation_fim/000592/mesh1/Level0/Domain/rank_0.vtu;thermoPoro_consolidation_fim/000603/mesh1/Level0/Domain/rank_0.vtu;thermoPoro_consolidation_fim/000613/mesh1/Level0/Domain/rank_0.vtu,"
+ElasticIsotropic 'rockSolid': per-cell E/nu conversion — 14 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+ElasticIsotropic 'rockSolid': per-cell E/nu conversion — 14 converted, 0 skipped (invalid E), 0 skipped (invalid nu), 0 with negative nu.
+Time: 0.00e+00 s, dt: 0.01 s, Cycle: 0
+
+####################################################################################################
+##                                            TIMESTEP                                            ##
+####################################################################################################
+##  - Time        : 00h00m00s out of 1d, 03h46m41s (0% completed)                                 ##
+##                  0 s / 100001 s                                                                ##
+##  - Delta Time  : 00h00m00s (0.01 s)                                                            ##
+##  - Cycle       : 0                                                                             ##
+
+
+----------------------------------------------------------"
+thermoPoromechanics/ThermoPoroElastic_consolidation_smoke_fim.xml,thermoPoromechanics,marmot,LinearElastic,pass,0,199.32,postprocess,thermoPoro_consolidation_fim.pvd;thermoPoro_consolidation_fim/000000/mesh1/Level0/Domain/rank_0.vtu;thermoPoro_consolidation_fim/000592/mesh1/Level0/Domain/rank_0.vtu;thermoPoro_consolidation_fim/000603/mesh1/Level0/Domain/rank_0.vtu;thermoPoro_consolidation_fim/000613/mesh1/Level0/Domain/rank_0.vtu,"thermoPoroSolver: update state time = 16.25413224 s (min), 16.25413224 s (max)
+Rank 0: Writing out restart file at ./ThermoPoroElastic_consolidation_smoke_fim__marmot_restart_000000684/rank_0000000.hdf5
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Umpire Memory Pool | Min reserved rank memory | Max reserved rank memory | Avg reserved rank memory | Sum reserved rank memory |
+|--------------------|--------------------------|--------------------------|--------------------------|--------------------------|
+|                    |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |   bytes    | over total  |
+|--------------------|------------|-------------|------------|-------------|------------|-------------|------------|-------------|
+|               HOST |   393.5 KB |       0.0 % |   393.5 KB |       0.0 % |   393.5 KB |       0.0 % |   393.5 KB |       0.0 % |
+----------------------------------------------------------------------------------------------------------------------------------
+
+Finished at 2026-12-17 07:43:12.818844691
+total time            00h03m18s (198.144924545 s)
+initialization time   00h00m01s (1.396883653 s)
+run time              00h03m15s (195.870016791 s)"
+thermoPoromechanics/ThermoPoroElastic_consolidation_smoke_fim.xml,thermoPoromechanics,mfront,mfront,fail,1,201.97,solver,thermoPoro_consolidation_fim.pvd;thermoPoro_consolidation_fim/000000/mesh1/Level0/Domain/rank_0.vtu;vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/Domain/rank_0.vtu,"Convergence not achieved.
+***** Error
+***** LOCATION: /work/GEOS/src/coreComponents/physicsSolvers/PhysicsSolverBase.cpp:961
+***** Rank 0
+***** Message from thermoPoroSolver (ThermoPoroElastic_consolidation_smoke_fim__mfront.xml, l.9):
+Nonconverged solutions not allowed. Terminating...
+
+***** StackTrace of 23 frames
+  - Frame  0:  geos::PhysicsSolverBase::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  1:  geos::CoupledSolver<geos::SinglePhaseBase, geos::SolidMechanicsLagrangianFEM>::nonlinearImplicitStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  2:  geos::PhysicsSolverBase::solverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  3:  geos::CoupledSolver<geos::SinglePhaseBase, geos::SolidMechanicsLagrangianFEM>::solverStep(double const&, double const&, int, geos::DomainPartition&) 
+  - Frame  4:  geos::PhysicsSolverBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  5:  geos::EventBase::execute(double, double, int, int, double, geos::DomainPartition&) 
+  - Frame  6:  geos::EventManager::run(geos::DomainPartition&) "
+wellboreECP/singlePhaseFlow/level01/ECP_Wellbore_cpu.xml,wellboreECP,builtin,builtin,timeout,-1,301.61,solver,vtkOutput.pvd;vtkOutput/000000/mesh1/Level0/casing/rank_0.vtu;vtkOutput/000000/mesh1/Level0/cement/rank_0.vtu;vtkOutput/000000/mesh1/Level0/rock/rank_0.vtu,"    relaxation: 
+      type: 8 <-- * INVALID KEY *
+      weight: 1
+      down_type: l1-hsgs
+      up_type: l1-hsgs
+      coarse_type: ge
+      num_sweeps: 1
+---------------------------------------------------------------------------------------
+Warning: singlePhaseFlow: the installed hypredrive library does not expose the global AMG relaxation setting; falling back to the legacy hypre solver
+        Linear Solver | Success | Unknowns: 800,768 | Nonzeros: 5,526,208 | Iterations: 7 | Final Rel Res: 5.5290e-10 | Setup Time: 3.001 s | Solve Time: 1.565 s
+        Linear solve: ( iter, res ) = (   7, 5.53e-10 )
+        singlePhaseFlow: Max pressure change = 97316.917 Pa (before scaling)
+        singlePhaseFlow: Min pressure scaling factor = 1
+        singlePhaseFlow: Global solution scaling factor = 1
+  Attempt:  0, ConfigurationIter:  0, NewtonIter:  1"
