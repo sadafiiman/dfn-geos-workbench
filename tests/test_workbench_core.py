@@ -241,6 +241,33 @@ class TestCompat(unittest.TestCase):
         self.assertEqual(compat.evaluate(c, "builtin").verdict, "compatible")
         self.assertEqual(compat.evaluate(c, "marmot").verdict, "compatible")
 
+    def test_plastic_marmot_on_the_embedded_fracture_solver_is_incompatible(self):
+        text = BASE.replace("SolidMechanicsLagrangianFEM",
+                            "SolidMechanicsEmbeddedFractures")
+        c = self._cat("ef.xml", text)
+        reg = {d.id: d for d in R.marmot_registry()}
+        self.assertTrue(compat.solver_requires_elastic(c))
+        # elastic model: fine
+        self.assertEqual(compat.evaluate(c, "marmot",
+                                         reg["LinearElastic"]).verdict,
+                         "compatible")
+        # plastic models: refused (they only fail once they yield)
+        for mid in ("VONMISES", "RANKINESOFTENINGPLASTICITY"):
+            r = compat.evaluate(c, "marmot", reg[mid])
+            self.assertEqual(r.verdict, "incompatible", mid)
+            self.assertEqual(r.reason, "incompatible.marmot-embedded-fracture")
+            self.assertIn(r.reason, compat.GUARDED_REASONS)
+
+    def test_plastic_marmot_on_a_plain_solid_solver_is_fine(self):
+        c = self._cat("solid.xml", BASE)
+        reg = {d.id: d for d in R.marmot_registry()}
+        self.assertFalse(compat.solver_requires_elastic(c))
+        # on an ordinary solid solver a plastic Marmot model is only "limited"
+        # (needs its full property list) -- never "incompatible"
+        v = compat.evaluate(c, "marmot", reg["VONMISES"])
+        self.assertNotEqual(v.verdict, "incompatible")
+        self.assertNotEqual(v.reason, "incompatible.marmot-embedded-fracture")
+
     def test_a_deck_already_declaring_mfront_is_still_refused(self):
         """The pass-through for an existing <MFront> must not hide the block."""
         text = BASE.replace("SolidMechanicsLagrangianFEM",

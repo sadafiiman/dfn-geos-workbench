@@ -59,11 +59,23 @@ MFRONT_INCOMPATIBLE_SOLVERS = {
     "SolidMechanicsEmbeddedFractures": "incompatible.mfront-embedded-fracture",
 }
 
+# Solvers that build their fracture/matrix coupling from the constitutive
+# model's *elastic* stiffness.  A model that leaves the elastic regime
+# (plasticity) then produces an inconsistent system and the coupled residual
+# stalls -- verified on efemFractureMechanics/Sneddon_embeddedFrac_benchmark:
+# Marmot VONMISES converges (4.6e5 -> 2.6e-11) when its yield stress is set
+# high enough never to yield, and stalls at ~1 once it yields.  A stateless
+# elastic model is fine; anything with an inelastic regime is not.
+ELASTIC_COUPLING_SOLVERS = frozenset({
+    "SolidMechanicsEmbeddedFractures",
+})
+
 # Reasons the run stage refuses up front (the rewrite step cannot detect them).
 GUARDED_REASONS = frozenset({
     "incompatible.solver",
     "incompatible.marmot-params",
     "incompatible.mfront-embedded-fracture",
+    "incompatible.marmot-embedded-fracture",
 })
 
 # Wrappers with an external-model counterpart (plain `Porous<Solid>`).
@@ -122,6 +134,12 @@ def _solver_mfront_incompatible(catalog: cat_mod.Catalog) -> str:
     return ""
 
 
+def solver_requires_elastic(catalog: cat_mod.Catalog) -> bool:
+    """True when the deck's solver couples through the *elastic* stiffness."""
+    return any(any(tag.startswith(p) for p in ELASTIC_COUPLING_SOLVERS)
+               for tag in catalog.solvers)
+
+
 # ------------------------------------------------------------------ rules ----
 def _builtin(catalog, model, ctx) -> CompatResult | None:
     if catalog.missing_files:
@@ -160,6 +178,19 @@ def _external(catalog, model, ctx) -> CompatResult | None:
                 "solid/fracture residual stalls just above tolerance and GEOS "
                 "aborts with 'Nonconverged solutions not allowed'. Built-in GEOS "
                 "and Marmot run this deck -- choose one of those.", [])
+    if family == "marmot" and model is not None \
+            and "elastic" not in (model.notes or "") \
+            and solver_requires_elastic(catalog):
+        # The solver couples through the elastic stiffness; a plastic model is
+        # only wrong once it yields, so the run may pass on an easy load and
+        # stall on a hard one -- never offer it as a sure thing.
+        return CompatResult(
+            "incompatible", "incompatible.marmot-embedded-fracture",
+            f"Marmot {model.id} has an inelastic regime, but the deck's solver "
+            f"({', '.join(catalog.solvers)}) couples through the *elastic* "
+            "stiffness: once the material yields the system becomes "
+            "inconsistent and the run stalls. Use a linear-elastic Marmot model "
+            "or built-in GEOS for this deck.", [])
     if family in catalog.external_models:
         return CompatResult(
             "compatible", "ok",
