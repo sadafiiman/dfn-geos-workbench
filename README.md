@@ -59,6 +59,20 @@ dfn-geos-workbench/
 │   ├── jobs.py / pipeline.py      ← job runner & pipeline stages
 │   ├── config.py / db.py          ← settings + sqlite storage
 │   └── static/                    ← css/js
+├── workbench/                     ← the engine core (stdlib, layered)
+│   ├── loader.py / catalog.py     ← resolve <Included>/$vars; per-sample catalog
+│   ├── compat.py                  ← (sample × family × model) verdict + reason
+│   ├── registries.py / descriptors.py ← built-in (schema.xsd) · Marmot · MFront
+│   ├── converter.py               ← solid rewrite + VTK output + GlobalIds repair
+│   ├── validator.py / postprocess.py ← pre-run errors; VTK/output validation
+│   └── pipeline.py / reporter.py  ← QuickProcess pipeline; REPORT builder
+├── scripts/                       ← setup + local test/report tooling (no CI)
+│   ├── setup.sh                   ← one-command environment check/config
+│   ├── baseline_matrix.py         ← resumable sample×model matrix runner
+│   ├── baseline_taxonomy.py / make_report.py ← cluster + REPORT.{md,csv,html}
+│   └── generate_catalogs.py / generate_compat.py / run_coverage.py
+├── patches/                       ← documented upstream (GEOS) patches
+├── Makefile                       ← test-fast/-smoke/-matrix/-ui/coverage/report
 ├── compat/, vendor/               ← lightweight shims (pandas/pyvtk/h5py/fpdf/
 │                                    seaborn/mplstereonet) + vendored networkx
 │                                    so pydfnworks runs with numpy only
@@ -93,7 +107,15 @@ dfn-geos-workbench/
     ├── STAGE1_VERIFICATION.md     ← step-by-step install + verified results
     ├── STAGE2_VERIFICATION.md     ← GEOS-side build + T1/T2/T2b results
     ├── GEOS_MATERIAL_INTERFACE_PLAN.md ← Stages 2–3 + Windows plan (what's left)
-    └── USER_GUIDE.md              ← panel manual
+    ├── ARCHITECTURE.md            ← the engine layers + compatibility model
+    ├── TESTING.md                 ← local make targets, matrix runner, allow-list
+    ├── BUILD.md                   ← one-command reproducible local setup
+    ├── USER_GUIDE.md              ← panel manual
+    └── refactor/                  ← Phase 0/1 analysis + baseline evidence
+        ├── 00-current-state.md    ← pre-refactor snapshot (module map, data flow)
+        ├── 01-failure-taxonomy.md ← root causes, fixes, verified baseline→final
+        └── baseline/              ← catalog.json, compat_matrix.json,
+                                     matrix.jsonl, taxonomy.json (evidence)
 ```
 
 ## Quick start
