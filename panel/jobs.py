@@ -741,7 +741,12 @@ def _guard_compat(xml: Path, family: str) -> None:
         verdict = WCOMPAT.evaluate(cat, family)
     except Exception:  # noqa: BLE001 - never let the guard crash a valid run
         return
-    if verdict.verdict == "incompatible":
+    if verdict.verdict == "incompatible" and verdict.reason in (
+            "incompatible.solver",):
+        # The downstream rewrite cannot detect this (the deck looks replaceable
+        # but the solver's pass-through rejects the external model), so stop it
+        # here with the engine's reason.  Other incompatibilities are already
+        # reported by the rewrite step with their own message.
         raise StageBlocked(BLOCKED_UNSUPPORTED, verdict.message)
 
 

@@ -121,7 +121,7 @@ def _external(catalog, model, ctx) -> CompatResult | None:
     if catalog.errors:
         return CompatResult("incompatible", "parse.error",
                             "; ".join(catalog.errors), list(catalog.errors))
-    if not catalog.has_solid_physics:
+    if catalog.solvers and not catalog.has_solid_physics:
         return CompatResult(
             "incompatible", "incompatible.fluid-only",
             f"The deck is {', '.join(catalog.physics) or 'flow-only'}: there is "
