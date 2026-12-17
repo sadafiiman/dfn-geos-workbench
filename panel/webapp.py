@@ -545,7 +545,8 @@ def _discovered_behaviours(c: Config, exclude=()) -> list[tuple[str, str]]:
 
 
 def _marmot_property_help() -> str:
-    """A collapsible reference: the property order of every Marmot model."""
+    """A collapsible reference: the property order of the auto-mapped models,
+    and the registered models that need an explicit list."""
     rows = []
     for model, spec in WREG.MARMOT_MODELS.items():
         props = spec.get("props", [])
@@ -556,12 +557,16 @@ def _marmot_property_help() -> str:
             for n, u, d in zip(props, units, defaults))
         rows.append(f"<tr><td><code>{R.esc(model)}</code></td>"
                     f"<td class='muted'>{R.esc(cells)}</td></tr>")
+    extra = "".join(
+        f"<tr><td><code>{R.esc(m)}</code></td><td class='muted'>registered — "
+        f"{R.esc(hint)}; give the full list</td></tr>"
+        for m, hint in WREG.MARMOT_REGISTERED_NO_SPEC.items())
     return ("<details class='muted'><summary><b>Marmot property order</b> — leave "
             "“Material properties” blank to map the deck's <code>E;nu;density</code> "
             "and use the shown default for the rest (flagged in the report)."
             "</summary><table><thead><tr><th>model</th>"
             "<th>properties (in order)</th></tr></thead><tbody>"
-            + "".join(rows) + "</tbody></table></details>")
+            + "".join(rows) + extra + "</tbody></table></details>")
 
 
 def _env_rows_html(env: dict) -> str:
@@ -1194,6 +1199,7 @@ class Handler(BaseHTTPRequestHandler):
         <div class="card"><div class="card-head"><h2>Pipeline</h2>
           <span class="muted">run in order — each job logged below</span></div>
           <div class="stages">{stage_buttons}</div></div>
+        {regions_html}
         <div class="card"><div class="card-head"><h2>Jobs</h2></div>
           <table><thead><tr><th>#</th><th>Stage</th><th>Status</th><th>Backend</th>
           <th>Created</th><th>Duration</th><th></th></tr></thead>
@@ -1202,7 +1208,6 @@ class Handler(BaseHTTPRequestHandler):
         {constitutive_html}
         {compat_html}
         {review_html}
-        {regions_html}
         <details class="card"><summary><b>Parameters (JSON)</b></summary>
           <pre>{params_json}</pre></details>
         <details class="card"><summary><b>Upload input files</b></summary>
@@ -1403,10 +1408,9 @@ class Handler(BaseHTTPRequestHandler):
                                + '</optgroup>')
         if _discovered:
             marmot_options += (
-                f'<optgroup label="Discovered in the Marmot install '
-                f'({len(_discovered)}) — experimental">'
-                + "".join(_mopt(d, " · may not be supported")
-                          for d in _discovered) + '</optgroup>')
+                f'<optgroup label="Registered in the solver '
+                f'({len(_discovered)}) — needs a full property list">'
+                + "".join(_mopt(d) for d in _discovered) + '</optgroup>')
         compiled = _list_compiled_libraries(panel.materials_root)
         marmot_help = _marmot_property_help()
         discovered = _discovered_behaviours(panel.config, compiled)

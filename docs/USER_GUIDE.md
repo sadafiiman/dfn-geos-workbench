@@ -137,9 +137,10 @@ The working screen, top to bottom:
 | **Header** | case name/description, **✎ Edit DFN**, **⬇ Full mesh (.inp)**, **⬇ dfnWorks output (.zip)**, **⬇ Results (.zip)** |
 | **Status banner** | only the **latest** job: a blocked/failed run shows its plain-language reason here; **once a later job succeeds the banner disappears** (no stale alerts). |
 | **Pipeline** | the three stage buttons — `1 · dfnWorks mesh`, `2 · Convert → GEOS`, `3 · Run GEOS` |
+| **Assign constitutive model per region** | one row per solid: backend (built-in/Marmot/MFront), model/behaviour, properties — what each layer runs with |
 | **Jobs** | one row per run: stage, status, duration, return code, **log** link, **cancel** |
 | **Results** | **one row per successful GEOS run**, by model (`Built-in` · `Marmot · …` · `MFront · …` · `Mixed`): the ParaView `.pvd`, output count, when, the job log and `run_geos.sh`, plus **⬇ Download results (.zip)**. With no run yet but a deck present, it shows the ready state and an **⬇ Inputs (.zip)** button. |
-| **Constitutive model / Compatibility / review / assignments** | what each region/layer runs with, the up-front verdicts, and the per-region editor |
+| **Constitutive model / Compatibility / review** | the active family + each family's saved settings, the up-front verdicts, and the per-region review |
 | **Parameters (JSON)** *(collapsed)* | the full case parameters |
 | **Upload input files** *(collapsed)* | send files into the case |
 | **Files** *(collapsed)* | the complete case tree with preview / `raw` download / `del` |
@@ -662,6 +663,19 @@ plausible and converges:
 logs/constitutive.log:
   rock: Marmot defaults used (yieldStress=2.5e7, HLin=0.0, deltaYieldStress=0.0, delta=1.0e-3)
 ```
+
+The model list is grouped by what the solver image actually registers:
+
+* **Supported (small-strain)** — `LinearElastic`, `VONMISES`,
+  `RANKINESOFTENINGPLASTICITY`: auto-mapped, they run from the deck's moduli.
+* **Registered in the solver — needs a full property list** — `B4`,
+  `MICROPLANEM7`, `RANKINEDAMAGEPLASTICITY`, the Wiechert/PowerLaw
+  viscoelastics: the image knows them but they need their own calibrated
+  parameters; type the list (the panel names what is required).
+
+Models the image does **not** register (e.g. `GM7`, `HUGHESWINGET`,
+`DUVAUTLIONSVISCOSITY`) are not offered — they would fail with *“Material … not
+registered”* at runtime.
 
 To set real values instead, type them in model order, e.g.
 `2.5e10;0.25;3.0e7;1.0e9;0.0;1.0e-3;2700`. The property order (and each

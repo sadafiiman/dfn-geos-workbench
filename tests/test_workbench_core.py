@@ -159,19 +159,17 @@ class TestRegistries(unittest.TestCase):
         self.assertIn("LinearElastic", {d.id for d in reg})
         self.assertIn("LinearElastic", R.marmot_elastic_models())
 
-    def test_marmot_discovery_skips_plumbing(self):
-        tmp = Path(tempfile.mkdtemp()) / "include" / "Marmot"
-        tmp.mkdir(parents=True)
-        (tmp / "B4.h").write_text("// real model")
-        (tmp / "AdaptiveSubstepper.h").write_text("// plumbing")
-        (tmp / "NewmarkBetaIntegrator.h").write_text("// plumbing")
-        (tmp / "MarmotUtils.h").write_text("// plumbing")
-        reg = R.marmot_registry(tmp.parent.parent)
-        ids = {d.id for d in reg}
+    def test_marmot_registry_only_offers_registered_models(self):
+        ids = {d.id for d in R.marmot_registry()}
+        # auto-mapped + registered-without-spec, and nothing else
+        self.assertIn("VONMISES", ids)
         self.assertIn("B4", ids)
-        self.assertNotIn("ADAPTIVESUBSTEPPER", ids)
-        self.assertNotIn("NEWMARKBETAINTEGRATOR", ids)
-        self.assertNotIn("MARMOTUTILS", ids)
+        for absent in ("GM7", "HUGHESWINGET", "DUVAUTLIONSVISCOSITY",
+                       "ADAPTIVESUBSTEPPER", "MARMOTUTILS"):
+            self.assertNotIn(absent, ids, f"{absent} is not registered")
+        self.assertTrue(R.marmot_is_registered("B4"))
+        self.assertFalse(R.marmot_is_registered("GM7"))
+        self.assertIsNone(R.marmot_property_spec("B4"))   # needs its own list
 
     def test_mfront_registry_catalog(self):
         class B:

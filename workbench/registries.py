@@ -13,7 +13,6 @@ so the rest of the engine is backend-agnostic.
 """
 from __future__ import annotations
 
-import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -118,11 +117,10 @@ def builtin_registry(xsd_path: Path | str) -> list[ModelDescriptor]:
 
 
 # --------------------------------------------------------------- Marmot ------
-# Property lists (in order) for the Marmot models the GEOS <Marmot> adapter can
-# drive.  Names are the ones Marmot registers natively.  ``defaults`` holds a
-# fallback per property (``None`` = must come from the deck, e.g. young/poisson/
-# density); a value is used when the user gives no property list, and the
-# fallback is flagged in the run report.
+# Marmot models the GEOS <Marmot> adapter can drive **with an automatic
+# property map** (deck E;nu;density + a flagged registry default for the rest).
+# Names are the ones Marmot registers natively.  Only models verified to run in
+# dfn-geos-mat:1.0 are listed here.
 MARMOT_MODELS: dict[str, dict] = {
     "LinearElastic": {
         "props": ["young", "poisson"],
@@ -140,87 +138,67 @@ MARMOT_MODELS: dict[str, dict] = {
         "units": ["Pa", "-", "Pa", "-", "Pa", "-", "kg/m^3"],
         "defaults": [None, None, "E*1e-3", "0.0", "0.0", "1.0e-3", None],
         "label": "Rankine tension-softening"},
-    "LINEARVISCOELASTICWIECHERT": {
-        "props": ["young", "poisson", "density"],
-        "units": ["Pa", "-", "kg/m^3"], "defaults": [None, None, "2700"],
-        "label": "linear viscoelastic"},
-    "B4": {
-        "props": ["young", "poisson", "density"],
-        "units": ["Pa", "-", "kg/m^3"], "defaults": [None, None, "2700"],
-        "label": "B4 creep (small strain)"},
-    "GM7": {
-        "props": ["young", "poisson", "density"],
-        "units": ["Pa", "-", "kg/m^3"], "defaults": [None, None, "2700"],
-        "label": "GM7 viscoelasticity"},
-    "HUGHESWINGET": {
-        "props": ["young", "poisson", "density"],
-        "units": ["Pa", "-", "kg/m^3"], "defaults": [None, None, "2700"],
-        "label": "Hughes–Winget viscoelasticity"},
-    "DUVAUTLIONSVISCOSITY": {
-        "props": ["young", "poisson", "density"],
-        "units": ["Pa", "-", "kg/m^3"], "defaults": [None, None, "2700"],
-        "label": "Duvaut–Lions viscosity"},
 }
+
+# Registered in dfn-geos-mat:1.0 (the <Marmot> factory's own list) but needing a
+# model-specific property list we do not auto-map — offered so a user with the
+# real parameters can use them, never silently mis-mapped.
+MARMOT_REGISTERED_NO_SPEC: dict[str, str] = {
+    "B4": "B4 creep (young; poisson; q1..q4; n; m)",
+    "MICROPLANEM7": "microplane M7 (7 properties)",
+    "RANKINEDAMAGEPLASTICITY": "Rankine damage-plasticity",
+    "LINEARVISCOELASTICWIECHERT": "Wiechert viscoelastic (Maxwell elements)",
+    "LINEARVISCOELASTICPOWERLAW": "power-law viscoelastic",
+    "LINEARVISCOELASTICORTHOTROPICPOWERLAW": "orthotropic power-law viscoelastic",
+}
+
+# (Marmot matches model names case-insensitively, so the canonical spellings
+# above work; the factory's other spellings — VonMises, LinearElastic,
+# RankineSofteningPlasticity — resolve to the same models.)
 
 
 def marmot_property_spec(model: str) -> list[tuple[str, str | None]] | None:
-    """Ordered ``(name, default)`` for a curated Marmot model, or ``None``."""
-    spec = MARMOT_MODELS.get((model or "").upper()) or MARMOT_MODELS.get(model)
+    """Ordered ``(name, default)`` for an auto-mapped Marmot model, or ``None``."""
+    spec = MARMOT_MODELS.get(model) or MARMOT_MODELS.get((model or "").upper())
     if not spec:
         return None
     props = spec.get("props", [])
     defaults = spec.get("defaults") or [None] * len(props)
     return list(zip(props, defaults))
 
-# Marmot model class headers we can drive (non-AD); used to discover extra
-# models from a prefix and to filter the header listing.
-_MARMOT_HEADER_HINT = re.compile(r"^[A-Z][A-Za-z0-9]+$")
-# Header names that are plumbing, not constitutive models.
-_MARMOT_NOT_MODEL = (
-    "STEPPER", "INTEGRATOR", "CHECKER", "MANAGER", "REGISTRATION",
-    "KINEMATIC", "CONSTANTS", "TRAITS", "CONCEPT", "ELEMENT", "PARTICLE",
-    "NEWMARK", "SECTION", "GEOMETR", "ASSEMBL", "DAMPING", "SOLVER",
-    "UTILITIES", "MESHFREE", "LOCALIZATION", "PEREZFOUGET", "DRIVER",
-    "PREDICTOR", "INTERNALS", "STIFFNESS", "GLOSSARY",
-)
 
-
-def _looks_like_marmot_model(stem: str) -> bool:
-    up = stem.upper()
-    return not any(bad in up for bad in _MARMOT_NOT_MODEL)
-
+def marmot_is_registered(model: str) -> bool:
+    """True when the image's <Marmot> factory registers *model*."""
+    m = (model or "").strip()
+    return (m in MARMOT_MODELS or m.upper() in MARMOT_MODELS
+            or m in MARMOT_REGISTERED_NO_SPEC
+            or m.upper() in MARMOT_REGISTERED_NO_SPEC)
 
 def marmot_registry(prefix: Path | str | None = None) -> list[ModelDescriptor]:
-    """Marmot models: the curated set, plus anything discovered in *prefix*."""
-    found: dict[str, str] = {}
-    if prefix:
-        inc = Path(prefix) / "include" / "Marmot"
-        if inc.is_dir():
-            for p in sorted(inc.glob("*.h")):
-                stem = p.stem
-                if stem.startswith(("AD", "Marmot", "Displacement",
-                                    "Embedded", "Beam", "Corotational")):
-                    continue
-                if _MARMOT_HEADER_HINT.match(stem) \
-                        and _looks_like_marmot_model(stem):
-                    found.setdefault(stem.upper(), str(p))
+    """Marmot models the adapter can offer.
+
+    * **auto-mapped** (``source="marmot"``): a property spec + defaults, so a
+      deck's E;nu;density fills them and it runs;
+    * **registered, no spec** (``source="marmot/registered"``): the image's
+      ``<Marmot>`` factory knows them, but they need a full model-specific
+      property list — offered so a user with the real parameters can use them.
+
+    Only models registered in the image are returned, so the UI never offers a
+    model that would fail with *"Material X not registered"*.
+    """
     out: list[ModelDescriptor] = []
-    seen: set[str] = set()
     for name, spec in MARMOT_MODELS.items():
-        seen.add(name.upper())
         params = [Param(name=n, unit=u)
                   for n, u in zip(spec["props"], spec.get("units", [""] * 99))]
         out.append(ModelDescriptor(
             id=name, family="marmot", label=spec.get("label", name),
             parameters=params, strain="small", source="marmot",
             notes="elastic" if spec.get("elastic") else ""))
-    for up, src in found.items():
-        if up in seen:
-            continue
+    for name, hint in MARMOT_REGISTERED_NO_SPEC.items():
         out.append(ModelDescriptor(
-            id=up, family="marmot", label=up, parameters=[],
-            strain="", source=str(src),
-            notes="discovered (property list unknown)"))
+            id=name, family="marmot", label=f"{name} — {hint}",
+            parameters=[], strain="", source="marmot/registered",
+            notes="registered (needs its property list)"))
     return out
 
 
