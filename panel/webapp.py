@@ -416,6 +416,20 @@ def compat_card(case: dict, deck: Path | None,
             f'</table></div>')
 
 
+def _hoek_brown_properties(exclude_elastic: bool = False) -> str:
+    """The OGS Hoek–Brown C2 reference property set as ``Name:value;...``.
+
+    With ``exclude_elastic`` the ``YoungModulus``/``PoissonRatio`` entries are
+    dropped, so the deck's own stiffness is used and only the Hoek–Brown-specific
+    properties come from the preset.
+    """
+    from . import materials as MAT
+    skip = {"YoungModulus", "PoissonRatio"} if exclude_elastic else set()
+    return ";".join(f"{k}:{v}"
+                    for k, v in (MAT.HOEK_BROWN.get("properties") or {}).items()
+                    if k not in skip)
+
+
 def _region_backend_pairs(mfront_verdict) -> list:
     """The per-region backend <select> options (``(value, label[, disabled])``).
 
@@ -1308,12 +1322,14 @@ class Handler(BaseHTTPRequestHandler):
                         if d.family == CONST.MARMOT]
         if not marmot_pairs:
             marmot_pairs = [(m, m, False) for m in MAT.MARMOT_MODELS]
-        lib_pairs = [("", "built-in linear-elastic (automatic)"),
+        lib_pairs = [("", "built-in linear-elastic (automatic)", "", ""),
                      (MAT.HOEK_BROWN_LIBRARY_IN_IMAGE,
-                      "Hoek–Brown C2 (in the solver image)")] + \
-                    [(path, f"{name} — {Path(path).name} (compiled)")
+                      "Hoek–Brown C2 (in the solver image)",
+                      MAT.HOEK_BROWN["behaviour"],
+                      _hoek_brown_properties(exclude_elastic=True))] + \
+                    [(path, f"{name} — {Path(path).name} (compiled)", name, "")
                      for name, path in libs] + \
-                    [(path, f"{name} — {Path(path).name}")
+                    [(path, f"{name} — {Path(path).name}", name, "")
                      for name, path in _discovered_behaviours(panel.config, libs)]
 
         def opts(pairs, current):
@@ -1324,6 +1340,18 @@ class Handler(BaseHTTPRequestHandler):
                 sel = " selected" if (v == current and not dis) else ""
                 disa = " disabled" if dis else ""
                 out.append(f'<option value="{R.esc(v)}"{sel}{disa}>'
+                           f'{R.esc(label)}</option>')
+            return "".join(out)
+
+        def lib_opts(pairs, current):
+            """Library options carrying the behaviour (and any property preset)
+            they implement, so the form can fill those in when one is picked."""
+            out = []
+            for value, label, behaviour, props in pairs:
+                sel = " selected" if value == current else ""
+                out.append(f'<option value="{R.esc(value)}"{sel} '
+                           f'data-behaviour="{R.esc(behaviour or "")}" '
+                           f'data-properties="{R.esc(props or "")}">'
                            f'{R.esc(label)}</option>')
             return "".join(out)
 
@@ -1345,14 +1373,16 @@ class Handler(BaseHTTPRequestHandler):
                     f'<span data-when="marmot"><select name="model__{n}">'
                     f'{opts(marmot_pairs, spec.get("model") or "LinearElastic")}'
                     f'</select></span>'
-                    f'<span data-when="mfront"><select name="library__{n}">'
-                    f'{opts(lib_pairs, spec.get("library") or "")}</select>'
-                    f'<input name="behaviour__{n}" '
+                    f'<span data-when="mfront"><select name="library__{n}" '
+                    f'class="lib-sel">'
+                    f'{lib_opts(lib_pairs, spec.get("library") or "")}</select>'
+                    f'<input name="behaviour__{n}" class="behaviour-in" '
                     f'value="{R.esc(spec.get("behaviour") or "")}" '
                     f'placeholder="behaviour name"></span>'
                     f'<span data-when="builtin" class="muted">parameters →'
                     f'</span>')
                 prop_cell = (f'<input name="properties__{n}" '
+                             f'class="properties-in" '
                              f'value="{R.esc(spec.get("properties") or "")}" '
                              f'data-when="marmot mfront" '
                              f'placeholder="automatic from the deck">')
@@ -1430,6 +1460,24 @@ class Handler(BaseHTTPRequestHandler):
           }}
           document.querySelectorAll('.assign .backend-sel').forEach(function (sel) {{
             sel.addEventListener('change', function () {{ sync(sel); }}); sync(sel);
+          }});
+          // picking a library fills in the behaviour it implements (and any
+          // property preset it ships), so the user need not retype them; fill
+          // empty fields on load too, so the form shows what the run will use
+          document.querySelectorAll('.assign .lib-sel').forEach(function (sel) {{
+            function fill(force) {{
+              var row = sel.closest('tr');
+              var opt = sel.options[sel.selectedIndex];
+              if (!row || !opt) return;
+              var beh = row.querySelector('.behaviour-in');
+              var props = row.querySelector('.properties-in');
+              var b = opt.getAttribute('data-behaviour') || '';
+              var p = opt.getAttribute('data-properties') || '';
+              if (beh && b && (force || !beh.value)) beh.value = b;
+              if (props && p && (force || !props.value)) props.value = p;
+            }}
+            sel.addEventListener('change', function () {{ fill(true); }});
+            fill(false);
           }});
           window.assignAll = function (v) {{
             document.querySelectorAll('.assign .backend-sel').forEach(function (sel) {{
@@ -1539,7 +1587,7 @@ class Handler(BaseHTTPRequestHandler):
             mat_note = ("<span class=\"warn\">no dfn-geos-mat image found — "
                         "Marmot/MFront cases cannot run until one is built "
                         "(setup_materials_windows.ps1 -WithGeosMat)</span>")
-        hb_props = ";".join(f"{k}:{v}" for k, v in MAT.HOEK_BROWN["properties"].items())
+        hb_props = _hoek_brown_properties()
         body = f"""
         <div class="card narrow">
         <h2>Quick process</h2>
