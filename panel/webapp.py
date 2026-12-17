@@ -1196,7 +1196,10 @@ class Handler(BaseHTTPRequestHandler):
                                                 params.get("regions") or {},
                                                 mfront_verdict=(
                                                     self._family_verdict(
-                                                        deck, CONST.MFRONT)))
+                                                        deck, CONST.MFRONT)),
+                                                marmot_elastic_only=(
+                                                    self._deck_elastic_only(
+                                                        deck)))
                         if deck else "")
         net_html = PV.case_preview_html(cdir, params) or \
             PV.params_preview_html(params)
@@ -1255,8 +1258,16 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001 - a badge must never break the page
             return None
 
+    def _deck_elastic_only(self, deck) -> bool:
+        """True when the deck's solver couples through the elastic stiffness."""
+        try:
+            return WCOMPAT.solver_requires_elastic(WCAT.load_catalog(deck))
+        except Exception:  # noqa: BLE001
+            return False
+
     def _regions_form_html(self, case_id: int, model, saved: dict,
-                           mfront_verdict=None) -> str:
+                           mfront_verdict=None,
+                           marmot_elastic_only: bool = False) -> str:
         """The editable per-region assignment table: one row per solid.
 
         Every assignable solid (a replaceable built-in model, or an existing
@@ -1280,12 +1291,20 @@ class Handler(BaseHTTPRequestHandler):
         backend_pairs = _region_backend_pairs(mfront_verdict)
         # Marmot models come from the unified registry; the ones the panel
         # cannot auto-map (registered but no property spec) are shown disabled.
-        marmot_pairs = [(d.id,
-                         (d.label or d.id) + ("" if d.source == "marmot"
-                                              else " — needs its own property list"
-                                                   " (not available)"),
-                         d.source != "marmot")
-                        for d in unified_registry(panel.config)
+        # On a solver that couples through the elastic stiffness (embedded
+        # fractures) a model with an inelastic regime is disabled too: it would
+        # only fail once it yields.
+        def _marmot_pair(d):
+            if d.source != "marmot":
+                return (d.id, (d.label or d.id) +
+                        " — needs its own property list (not available)", True)
+            if marmot_elastic_only and "elastic" not in (d.notes or ""):
+                return (d.id, (d.label or d.id) +
+                        " — not available for this deck "
+                        "(incompatible.marmot-embedded-fracture)", True)
+            return (d.id, d.label or d.id, False)
+
+        marmot_pairs = [_marmot_pair(d) for d in unified_registry(panel.config)
                         if d.family == CONST.MARMOT]
         if not marmot_pairs:
             marmot_pairs = [(m, m, False) for m in MAT.MARMOT_MODELS]
