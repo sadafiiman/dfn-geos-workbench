@@ -186,10 +186,15 @@ def main() -> int:
     rows = list(seen.values())
 
     for r in rows:
-        logtext = _case_log(r.get("sample", ""), r.get("model_family", ""), work)
+        logtext = r.get("error_excerpt") or ""
+        if not logtext:
+            logtext = _case_log(r.get("sample", ""), r.get("model_family", ""),
+                                work)
         r["category"] = categorize(r, logtext)
-        r["error_excerpt"] = _excerpt(logtext) if logtext else r.get(
-            "error_excerpt", "")
+        r["error_excerpt"] = _excerpt(logtext) if logtext else ""
+        # carry the raw log tail too, so the report has evidence
+        if not r.get("log_tail") and logtext:
+            r["log_tail"] = logtext
 
     by_cat = Counter(r["category"] for r in rows)
     by_family: dict[str, Counter] = defaultdict(Counter)

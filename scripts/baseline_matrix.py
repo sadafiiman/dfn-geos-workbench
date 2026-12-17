@@ -205,18 +205,27 @@ _ERR_NEEDLES = ("***** error", "error:", "error ", "runtimeerror",
                 "could not open", "cannot open", "not found", "unrecognized")
 
 
-def error_excerpt(path: Path, n: int = 12) -> str:
-    """The lines around the most informative error in a run log."""
+def error_excerpt(path: Path, n: int = 14) -> str:
+    """The lines around the most informative error in a run log.
+
+    Prefers the first ``***** Error`` / ``***** Exception`` block (GEOS's real
+    message), falling back to the first error-needle hit — never the trailing
+    ``MPI_ABORT`` boilerplate.
+    """
     try:
         lines = path.read_text(errors="replace").splitlines()
     except OSError:
         return ""
-    hits = [i for i, l in enumerate(lines)
-            if any(nd in l.lower() for nd in _ERR_NEEDLES)]
-    if not hits:
-        return "\n".join(lines[-n:])
-    i = hits[-1]
-    return "\n".join(lines[max(0, i - 2):i + n])
+    strong = [i for i, l in enumerate(lines)
+              if l.strip().startswith("*****") and
+              ("rror" in l or "xception" in l)]
+    if strong:
+        i = strong[0]
+    else:
+        hits = [i for i, l in enumerate(lines)
+                if any(nd in l.lower() for nd in _ERR_NEEDLES)]
+        i = hits[0] if hits else max(0, len(lines) - n)
+    return "\n".join(lines[max(0, i - 1):i + n])
 
 
 # ------------------------------------------------------------------- runner --
@@ -479,11 +488,12 @@ def main() -> int:
 
     t_start = time.time()
     completed = 0
+    tag = Path(args.results).stem
     with results.open("a") as fh, ThreadPoolExecutor(args.jobs) as ex:
         futs = {}
         for deck, rel, family, params, key in todo:
             case_name = "base_" + hashlib.md5(
-                f"{rel}::{family}".encode()).hexdigest()[:10]
+                f"{rel}::{family}::{tag}".encode()).hexdigest()[:10]
             futs[ex.submit(_one, config, db, hl, cases_root, inputs, deck, rel,
                            family, params, key, case_name)] = (rel, family)
         for fut in as_completed(futs):
