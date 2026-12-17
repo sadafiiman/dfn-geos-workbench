@@ -43,6 +43,27 @@ _BADGE = {"compatible": "pass", "limited": "limited", "incompatible": "no"}
 _EMOJI = {"compatible": "🟢", "limited": "🟡", "incompatible": "🔴"}
 _RUN_EMOJI = {"pass": "✅", "fail": "❌", "timeout": "⏱", "harness-error": "⚠"}
 
+# Observed runtime statuses that override a static "compatible"/"limited".
+_RUNTIME_STAGE = {"fail": "solver", "timeout": "timeout",
+                  "harness-error": "harness"}
+
+
+def reconcile(verdict: str, reason: str, run: str,
+              stage: str = "") -> tuple[str, str]:
+    """Fold an observed run into the static verdict.
+
+    The engine predicts; the local matrix observes.  A family the engine calls
+    ``compatible``/``limited`` but that actually failed (or was refused) at
+    runtime is reported as ``incompatible`` with a ``runtime.*`` reason — the
+    readiness report must not claim "compatible" for a deck that does not run.
+    A ``pass`` (or no run yet) keeps the engine's verdict.
+    """
+    if verdict == "incompatible" or run in ("", "pass"):
+        return verdict, reason
+    if run.startswith("blocked"):
+        return "incompatible", "runtime.blocked"
+    return "incompatible", f"runtime.{stage or _RUNTIME_STAGE.get(run, 'solver')}"
+
 
 def _badge(verdict: str) -> str:
     return f"{_EMOJI.get(verdict, '⚪')} {verdict}"
@@ -154,10 +175,14 @@ def main() -> int:
                 mfront.get("IsotropicLinearElasticity") if fam == "mfront"
                 else None)
             v = compat.evaluate(cat, fam, model)
-            row[f"{fam}_verdict"] = v.verdict
-            row[f"{fam}_reason"] = v.reason
             obs = observed.get((sample, fam))
-            row[f"{fam}_run"] = obs["status"] if obs else ""
+            run = obs["status"] if obs else ""
+            verdict, reason = reconcile(v.verdict, v.reason, run,
+                                        (obs or {}).get("stage", ""))
+            row[f"{fam}_predicted"] = v.verdict
+            row[f"{fam}_verdict"] = verdict
+            row[f"{fam}_reason"] = reason
+            row[f"{fam}_run"] = run
         rows.append(row)
 
     # ---- markdown ------------------------------------------------------
@@ -187,6 +212,11 @@ def main() -> int:
       "(the reason is shown).\n")
     w("- **run (b/m/f)** — the observed runtime status from the last local "
       "matrix: ✅ pass · ❌ fail · ⏱ timeout · 🚫 blocked · `·` not run yet.\n")
+    w("- Where a local run exists, the verdict reflects the **observation**, not "
+      "just the engine's prediction: a family the engine calls compatible but "
+      "that actually failed is 🔴 `incompatible` with a `runtime.*` reason. "
+      "Columns without a run are the engine's **prediction** and may still be "
+      "optimistic.\n")
     w("- A colored **HTML** version (real green/red) is written alongside this "
       "file: `SAMPLE_READINESS.html`.\n\n")
 
@@ -200,6 +230,24 @@ def main() -> int:
         c = by_family[fam]
         w(f"| {fam} | {c.get('compatible', 0)} | {c.get('limited', 0)} | "
           f"{c.get('incompatible', 0)} |\n")
+
+    # observed runtime, when a matrix exists — the evidence behind the verdicts
+    obs_counts = defaultdict(Counter)
+    haveRun = any(r[f"{fam}_run"] for r in rows for fam in FAMILIES)
+    if haveRun:
+        for r in rows:
+            for fam in FAMILIES:
+                if r[f"{fam}_run"]:
+                    obs_counts[fam][r[f"{fam}_run"]] += 1
+        w("\n*Observed in the last local matrix* — where a run exists, the "
+          "verdict above already reflects it.\n\n")
+        w("| family | ✅ pass | ❌ fail | ⏱ timeout | 🚫 blocked |\n"
+          "|---|---:|---:|---:|---:|\n")
+        for fam in FAMILIES:
+            c = obs_counts[fam]
+            blk = sum(v for k, v in c.items() if k.startswith("blocked"))
+            w(f"| {fam} | {c.get('pass', 0)} | {c.get('fail', 0)} | "
+              f"{c.get('timeout', 0)} | {blk} |\n")
     w("\n## Per-deck detail\n\n")
     w("| deck | deps | quick process | built-in | marmot | mfront | "
       "run (b/m/f) | marmot/mfront reason |\n|---|---:|---|---|---|---|---|---|\n")
@@ -238,7 +286,10 @@ def main() -> int:
             f"(<b>{single}</b> single XML) · blocked <b>{blocked}</b></p>")
     h.write("<p><span class='compat'>compatible</span> runs · "
             "<span class='limited'>limited</span> labelled approximation · "
-            "<span class='no'>incompatible</span> cannot run</p>")
+            "<span class='no'>incompatible</span> cannot run<br>"
+            "Verdicts reflect the last local run where one exists "
+            "(<code>runtime.*</code>); otherwise they are the engine's "
+            "prediction.</p>")
     h.write("<table><thead><tr><th>deck</th><th>deps</th>"
             "<th>quick process</th><th>built-in</th><th>marmot</th>"
             "<th>mfront</th><th>run (b/m/f)</th><th>reason</th></tr></thead>"
@@ -264,8 +315,9 @@ def main() -> int:
 
     csv_path = Path(args.out).with_suffix(".csv")
     cols = ["sample", "family", "physics", "solid", "quick_process",
-            "builtin_verdict", "marmot_verdict", "marmot_reason",
-            "mfront_verdict", "mfront_reason", "builtin_run", "marmot_run",
+            "builtin_verdict", "builtin_predicted", "marmot_verdict",
+            "marmot_predicted", "marmot_reason", "mfront_verdict",
+            "mfront_predicted", "mfront_reason", "builtin_run", "marmot_run",
             "mfront_run", "upload", "missing"]
     with csv_path.open("w", newline="") as fh:
         wr = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
