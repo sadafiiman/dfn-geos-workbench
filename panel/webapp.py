@@ -1161,13 +1161,15 @@ class Handler(BaseHTTPRequestHandler):
         <div class="card"><div class="card-head"><h2>Pipeline</h2>
           <span class="muted">run in order — each job logged below</span></div>
           <div class="stages">{stage_buttons}</div></div>
+        <div class="card"><div class="card-head"><h2>Jobs</h2></div>
+          <table><thead><tr><th>#</th><th>Stage</th><th>Status</th><th>Backend</th>
+          <th>Created</th><th>Duration</th><th></th></tr></thead>
+          <tbody>{job_rows or '<tr><td colspan=7 class="empty">No jobs yet.</td></tr>'}</tbody></table></div>
         {results_html}
         {constitutive_html}
         {compat_html}
         {review_html}
         {regions_html}
-        <div class="card"><div class="card-head"><h2>Fracture network preview</h2></div>
-          {net_html}</div>
         <details class="card"><summary><b>Parameters (JSON)</b></summary>
           <pre>{params_json}</pre></details>
         <details class="card"><summary><b>Upload input files</b></summary>
@@ -1181,13 +1183,11 @@ class Handler(BaseHTTPRequestHandler):
           <p class="muted">A dfnGen input deck (<code>*.dat</code>) pre-fills
           the <a href="/case/{case_id}/edit">DFN editor</a>; a GEOS XML deck
           becomes the default for stage 3.</p></details>
-        <div class="card"><div class="card-head"><h2>Jobs</h2></div>
-          <table><thead><tr><th>#</th><th>Stage</th><th>Status</th><th>Backend</th>
-          <th>Created</th><th>Duration</th><th></th></tr></thead>
-          <tbody>{job_rows or '<tr><td colspan=7 class="empty">No jobs yet.</td></tr>'}</tbody></table></div>
         <details class="card"><summary><b>Files ({len(files)})</b></summary>
           <table class="files"><thead><tr><th>Path</th><th>Size</th><th></th></tr></thead>
           <tbody>{rows or '<tr><td colspan=3 class="empty">Empty case.</td></tr>'}</tbody></table></details>
+        <div class="card"><div class="card-head"><h2>Fracture network preview</h2></div>
+          {net_html}</div>
         """
         self._html(200, case["name"], body, active="")
 
