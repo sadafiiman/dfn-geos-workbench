@@ -299,6 +299,17 @@ class ConstitutiveStageTests(unittest.TestCase):
         self.assertIn("marmot", log)
         self.assertIn("replaced rock", log)
 
+    def test_model_label_per_setup(self):
+        self.assertEqual(jobs.model_label({}), "Built-in GEOS")
+        self.assertEqual(jobs.model_label({"constitutive": "marmot",
+                                           "marmot_model": "VONMISES"}),
+                         "Marmot · VONMISES")
+        self.assertEqual(jobs.model_label({"constitutive": "mfront"}),
+                         "MFront · built-in linear-elastic")
+        self.assertEqual(jobs.model_label({"regions": {
+            "a": {"backend": "marmot"}, "b": {"backend": "mfront"}}}),
+            "Mixed (marmot + mfront)")
+
     def test_per_region_marmot_uses_the_materials_image(self):
         """A __regions.xml case must run in dfn-geos-mat, not plain dfn-geos."""
         runner = jobs.JobRunner(self.Config(), _FakeDB(), self.case_dir)

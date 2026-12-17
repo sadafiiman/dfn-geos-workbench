@@ -163,6 +163,7 @@ class JobRunner:
         self.db.update_job(job_id, status="running", started_at=time.time(),
                            log_path=str(log_path))
 
+        label = model_label(case.get("params") or {})
         try:
             builder = STAGES[job["stage"]]
             argv, env, cwd, use_shell = builder(self.config, case, case_dir)
@@ -198,6 +199,9 @@ class JobRunner:
                 self._chown_case(case_dir)
 
             details = collect_artifacts(job["stage"], case_dir, self.config, rc)
+            details["model"] = label
+            if job["stage"] == STAGE_GEOS_RUN and commands:
+                details["deck"] = _deck_from_cmd(list(commands[-1]))
             if rc != 0:
                 # explain the failures that the solver output does not
                 try:
@@ -226,7 +230,8 @@ class JobRunner:
             self.db.update_job(job_id, status=blocked.status,
                                ended_at=time.time(),
                                details={"blocked": blocked.status,
-                                        "message": str(blocked)})
+                                        "message": str(blocked),
+                                        "model": label})
         except Exception as exc:  # pragma: no cover - defensive
             with open(log_path, "a", encoding="utf-8") as logf:
                 logf.write(f"\nPANEL ERROR: {type(exc).__name__}: {exc}\n")
@@ -646,6 +651,38 @@ def _regions_external(params: dict) -> bool:
     regions = params.get("regions") or {}
     return any((spec.get("backend") or "").lower() in (CONST.MARMOT, CONST.MFRONT)
                for spec in regions.values())
+
+
+def model_label(params: dict) -> str:
+    """A short, human label for the constitutive setup a run will use.
+
+    ``Built-in GEOS`` · ``Marmot · LinearElastic`` ·
+    ``MFront · IsotropicLinearElasticity`` · ``Mixed (marmot + mfront)``.
+    """
+    regions = params.get("regions") or {}
+    external = [(name, (spec.get("backend") or "").lower())
+                for name, spec in regions.items()
+                if (spec.get("backend") or "").lower() in (CONST.MARMOT,
+                                                           CONST.MFRONT)]
+    if external:
+        kinds = sorted({k for _n, k in external})
+        return f"Mixed ({' + '.join(kinds)})"
+    backend = (params.get("constitutive") or CONST.BUILTIN).strip().lower()
+    if backend == CONST.MARMOT:
+        return "Marmot · " + (params.get("marmot_model") or "LinearElastic")
+    if backend == CONST.MFRONT:
+        behaviour = (params.get("mfront_behaviour") or "").strip() or \
+            "built-in linear-elastic"
+        return "MFront · " + behaviour
+    return "Built-in GEOS"
+
+
+def _deck_from_cmd(argv: list[str]) -> str:
+    """The ``-i <deck>`` argument of a GEOS command, as a bare file name."""
+    for i, a in enumerate(argv):
+        if a == "-i" and i + 1 < len(argv):
+            return Path(argv[i + 1]).name
+    return Path(argv[-1]).name if argv else ""
 
 
 def _write_regions_report(case_dir: Path, deck: Path, backend_name: str,
