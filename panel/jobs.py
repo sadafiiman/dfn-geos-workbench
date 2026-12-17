@@ -653,12 +653,21 @@ def _regions_external(params: dict) -> bool:
                for spec in regions.values())
 
 
-def _assigned_families(params: dict) -> set[str]:
-    """The distinct external families the per-region map selects."""
+def _assigned_models(params: dict) -> set[tuple[str, str]]:
+    """``(family, model)`` for every external per-region assignment.
+
+    The Marmot model matters: an elastic one is fine on an elastic-coupling
+    solver, a plastic one is not.
+    """
     regions = params.get("regions") or {}
-    return {(spec.get("backend") or "").lower() for spec in regions.values()
-            if (spec.get("backend") or "").lower() in (CONST.MARMOT,
-                                                       CONST.MFRONT)}
+    out: set[tuple[str, str]] = set()
+    for spec in regions.values():
+        backend = (spec.get("backend") or "").lower()
+        if backend == CONST.MARMOT:
+            out.add(("marmot", spec.get("model") or "LinearElastic"))
+        elif backend == CONST.MFRONT:
+            out.add(("mfront", spec.get("mfront_behaviour") or ""))
+    return out
 
 
 def model_label(params: dict) -> str:
@@ -801,17 +810,25 @@ def _write_launch_script(case_dir: Path, xml: Path, geos: str,
         encoding="utf-8")
 
 
-def _guard_compat(xml: Path, family: str) -> None:
-    """Reject an incompatible (deck × family) up front, with the reason.
+def _guard_compat(xml: Path, family: str, model_id: str = "") -> None:
+    """Reject an incompatible (deck × family × model) up front, with the reason.
 
     Uses the same compatibility engine the UI badges use, so the panel and the
     run can never disagree.  ``limited`` verdicts are allowed (they run with a
-    labelled caveat); ``incompatible`` stops the stage with the reason.
+    labelled caveat); ``incompatible`` stops the stage with the reason.  The
+    model is needed because the verdict can be model-specific (e.g. an elastic
+    Marmot model is fine where a plastic one is not).
     """
     try:
-        from workbench import catalog as WCAT, compat as WCOMPAT
+        from workbench import (catalog as WCAT, compat as WCOMPAT,
+                               registries as WREG)
         cat = WCAT.load_catalog(xml)
-        verdict = WCOMPAT.evaluate(cat, family)
+        model = None
+        if family == CONST.MARMOT:
+            mid = model_id or "LinearElastic"
+            model = next((d for d in WREG.marmot_registry() if d.id == mid),
+                         None)
+        verdict = WCOMPAT.evaluate(cat, family, model)
     except Exception:  # noqa: BLE001 - never let the guard crash a valid run
         return
     if verdict.verdict == "incompatible" and \
@@ -876,14 +893,14 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
                            "stage first (or upload an XML deck)")
     if external:
         if per_region:
-            # A per-region map can mix families; check every external family it
-            # selects, so an unsupported combination (e.g. MFront on an
-            # embedded-fracture solver) is refused before the run, not after a
-            # 10-minute non-convergence.
-            for fam in sorted(_assigned_families(params)):
-                _guard_compat(xml, fam)
+            # A per-region map can mix families *and* models; check every
+            # external (family, model) it selects, so an unsupported combination
+            # (e.g. a plastic model on an elastic-coupling solver) is refused
+            # before the run, not after a 10-minute non-convergence.
+            for fam, mid in sorted(_assigned_models(params)):
+                _guard_compat(xml, fam, mid)
         else:
-            _guard_compat(xml, backend_name)
+            _guard_compat(xml, backend_name, params.get("marmot_model") or "")
         if per_region:
             xml = _prepare_regions_deck(config, params, case_dir, xml,
                                         docker=(backend == "docker"))

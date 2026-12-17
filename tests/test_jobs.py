@@ -532,7 +532,27 @@ class ConstitutiveStageTests(unittest.TestCase):
     def test_builtin_and_marmot_on_the_embedded_fracture_solver_pass(self):
         deck = self._write_ef_deck()
         jobs._guard_compat(deck, "builtin")             # must not raise
-        jobs._guard_compat(deck, "marmot")              # must not raise
+        jobs._guard_compat(deck, "marmot")              # lays to LinearElastic
+
+    def test_plastic_marmot_on_the_embedded_fracture_solver_is_refused(self):
+        """A plastic model only fails once it yields: refuse it, don't run it."""
+        deck = self._write_ef_deck()
+        for mid in ("VONMISES", "RANKINESOFTENINGPLASTICITY"):
+            with self.assertRaises(jobs.StageBlocked) as ctx:
+                jobs._guard_compat(deck, "marmot", mid)
+            self.assertEqual(ctx.exception.status, jobs.BLOCKED_UNSUPPORTED)
+            self.assertIn("yields", str(ctx.exception))
+        jobs._guard_compat(deck, "marmot", "LinearElastic")   # must not raise
+
+    def test_a_per_region_plastic_marmot_assignment_is_refused(self):
+        self._write_ef_deck()
+        case = {"name": "c", "params": {
+            "deck": "ef.xml",
+            "regions": {"rock": {"backend": "marmot", "model": "VONMISES"}}}}
+        with self.assertRaises(jobs.StageBlocked) as ctx:
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_UNSUPPORTED)
+        self.assertIn("yields", str(ctx.exception))
 
     def test_a_per_region_mfront_assignment_is_refused_before_the_run(self):
         self._write_ef_deck()
