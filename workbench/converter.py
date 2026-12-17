@@ -378,12 +378,22 @@ def rewrite_deck_mixed(deck_text: str, assignments: dict, *,
 
 
 # --------------------------------------------------------- output wiring -----
+def _deck_max_time(root: ET.Element) -> str:
+    for ev in root.iter("Events"):
+        mt = ev.get("maxTime")
+        if mt:
+            return mt
+    return ""
+
+
 def inject_output(deck_text: str, name: str = "vtkOutput",
-                  time_frequency: str = "1.0") -> tuple[str, bool, str]:
+                  time_frequency: str = "") -> tuple[str, bool, str]:
     """Ensure the deck declares a ``<VTK>`` output and an event targets it.
 
-    Returns ``(text, added, note)``.  ``added`` is True when *anything* was
-    inserted.  Existing VTK output/events are never removed or renamed.
+    Returns ``(text, added, note)``.  The added event fires **once at the
+    deck's ``maxTime``** (so a long simulation writes one file, not millions);
+    when no ``maxTime`` is declared it falls back to *time_frequency*.  Existing
+    VTK output/events are never removed or renamed.
     """
     try:
         root = _parse(deck_text)
@@ -412,9 +422,6 @@ def inject_output(deck_text: str, name: str = "vtkOutput",
     wired = False
     for ev in (*root.iter("PeriodicEvent"), *root.iter("SoloEvent"),
                *root.iter("Event")):
-        if target in (ev.get("target") or "").split():
-            wired = True
-            break
         if target in (ev.get("target") or ""):
             wired = True
             break
@@ -424,13 +431,14 @@ def inject_output(deck_text: str, name: str = "vtkOutput",
             events.set("maxTime", "1.0")
         ev = ET.SubElement(events, "PeriodicEvent")
         ev.set("name", name + "Event")
-        ev.set("timeFrequency", time_frequency)
+        tf = _deck_max_time(root) or time_frequency or "1.0"
+        ev.set("timeFrequency", tf)
         ev.set("target", target)
         added = True
 
     if not added:
         return deck_text, False, "VTK output already wired"
-    return _serialize(deck_text, root), True, f"wired {target}"
+    return _serialize(deck_text, root), True, f"wired {target} @ {ev.get('timeFrequency')}"
 
 
 # --------------------------------------------------------- contract repair ---
