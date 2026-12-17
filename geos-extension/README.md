@@ -120,7 +120,7 @@ Only `LinearElastic` has a deck-independent mapping, which is why the panel maps
 a deck's moduli for it and asks for the array for the others.  The
 automatic-differentiation family (`ADLinearElastic`, `ADVonMises`) is
 deliberately **not** registered — it needs a different Eigen
-(`docs/STAGE1_VERIFICATION.md` §7.6).  An image built from an older patch knows
+(`docs/VERIFICATION.md` §7.6).  An image built from an older patch knows
 only `LinearElastic`, and the adapter says so explicitly when a deck asks for
 another model.
 
@@ -173,7 +173,7 @@ another model.
 machine precision), T2 (Hoek–Brown hydrostatic vs its MTest result), T2b
 (Hoek–Brown on three confined paths, MTest run side by side) and T6 (Marmot
 `LinearElastic` vs the built-in model).  All pass;
-`docs/STAGE2_VERIFICATION.md` §4 records the results and the bugs found while
+`docs/VERIFICATION.md` §4 records the results and the bugs found while
 commissioning the adapters.  CI builds the image and runs
 them (`.github/workflows/geos-mfront.yml`).
 
@@ -184,7 +184,7 @@ dispatchable by `SolidMechanicsLagrangianFEM` on a real mesh.  This required
 `getElasticStrainInc`, and (iii) initialising the model *clone* that
 `ConstitutiveManager::hangConstitutiveRelation` creates per sub-region
 (`deliverClone` copies only registered wrappers).  See
-`docs/STAGE2_VERIFICATION.md` §4.4.
+`docs/VERIFICATION.md` §4.4.
 
 **Poromechanics** (Stage 3): `PorousMarmot`/`PorousMFront` are registered from
 `PorousSolid.cpp` and the poromechanics kernel lists get the matching

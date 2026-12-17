@@ -1,6 +1,6 @@
 # Stage-2 acceptance tests — MFront/MGIS adapter inside GEOS
 
-Tests **T1**, **T2** and **T2b** of `docs/GEOS_MATERIAL_INTERFACE_PLAN.md`.
+Tests **T1**, **T2** and **T2b** of `docs/VERIFICATION.md`.
 They are run with GEOS' constitutive driver (`TriaxialDriver`): a
 material-point test with no mesh, driven from XML, writing a table of
 strain/stress per step.
@@ -11,7 +11,7 @@ strain/stress per step.
 | **T2** | the OpenGeoSys **Hoek–Brown** behaviour, driven through the adapter, matches its MTest result on the same hydrostatic path | stress within **1e-4** relative of the MTest reference `0.139535 MPa` |
 | **T2b** | the same, on three confined stress paths (radial strain ramped to −2, −2.5, −3 ×10⁻³), with MTest run side by side on the identical loading | final stresses within **1e-4** relative |
 
-All three pass (`docs/STAGE2_VERIFICATION.md` §4 has the recorded output).
+All three pass (`docs/VERIFICATION.md` §4 has the recorded output).
 
 Files:
 
@@ -36,7 +36,7 @@ neither is scale invariant. It converges while the stresses are O(1) — the OGS
 benchmark convention is **MPa** — and the return mapping *fails* when the same
 material set is supplied in Pa (`σ_ci = 30e6`). The T2/T2b decks therefore use
 the MPa benchmark set, exactly as `materials/hoek_brown/verify_hydrostatic.mtest`.
-See `docs/STAGE2_VERIFICATION.md` §4.1.
+See `docs/VERIFICATION.md` §4.1.
 
 ## Run it
 
@@ -74,6 +74,6 @@ The work directory keeps the driver tables (`t1_iso.txt`, `t1_mfront.txt`,
 * T2/T2b's reference is the same constitutive engine through MTest, so they
   validate the *adapter* (data mapping, state, driver integration), not the
   physics of the model — that is the Hoek–Brown benchmark's job
-  (`docs/STAGE1_VERIFICATION.md` §7.2).
+  (`docs/VERIFICATION.md` §7.2).
 * A fully uniaxial path (radial strain held at 0) is far stiffer for this
   behaviour — `mtest` needs ~860 sub-steps for it — so T2b uses confined paths.

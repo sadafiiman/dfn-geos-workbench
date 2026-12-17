@@ -185,11 +185,11 @@ Ubuntu/WSL2) or, **on Windows always**, provided as the docker image
 `dfn-materials:1.0` (Docker Desktop — the same route as dfnWorks and GEOS
 here; the panel mounts `materials/` at `/work`). *Settings → Material
 libraries* selects `auto|native|docker`. Beginner click-by-click in
-[`TUTORIAL_MATERIALS.md`](TUTORIAL_MATERIALS.md), full reference in
+[`MATERIAL_LIBRARIES.md`](MATERIAL_LIBRARIES.md), full reference in
 [`MATERIAL_LIBRARIES.md`](MATERIAL_LIBRARIES.md). The dfnWorks→GEOS pipeline
 is not affected; loading these models *inside GEOS* is the implemented
 Stage-2/3 interface (`geos-extension/`, verified in
-[`STAGE2_VERIFICATION.md`](STAGE2_VERIFICATION.md)), designed in
+[`VERIFICATION.md`](VERIFICATION.md)), designed in
 `report/constitutive_libraries_report.md`.
 
 ---
@@ -468,7 +468,7 @@ deck's `YoungModulus`/`PoissonRatio`.
 | *"no intersecting fractures"* in the log | With *ignoreBoundaryFaces* unchecked, dfnGen only keeps fracture clusters that touch the flagged boundary faces — check the box **"Keep every cluster of intersecting fractures…"**, or flag all six faces. If no fracture pair intersects at all, raise the density (see next row) |
 | *"No fractures in the network are in the requested family. N."* at meshing | dfnGen removed the isolated fractures and family *N* ended up empty. The network is too sparse for the domain: raise **Number of fractures (nPoly)** (24 works in a 6×6×6 domain with radius-2 fractures), enlarge the family sizes (radius ≈ half the domain edge is dense), or shrink the domain. dfnGen keeps only *connected* fractures — a mesh of 10 isolated circles is not possible |
 | *"Provided value of h is greater 1/10th the minimum fracture size"* warning | The mesh will be coarse and may reject many intersections; lower `h` (⩽ size/10) or accept it for quick tests |
-| Stage 1 fails with `MO DOES NOT EXIST: mo_poisson_pts` | You are using a released LaGriT binary; use the docker backend or a LaGriT built from source (see `docs/INSTALL_ubuntu.md`) |
+| Stage 1 fails with `MO DOES NOT EXIST: mo_poisson_pts` | You are using a released LaGriT binary; use the docker backend or a LaGriT built from source (see `docs/BUILD.md`) |
 | Stage 1 fails with `Missing percent of mesh is larger than tolerance` | The conforming DFM mesh lost sliver triangles; the panel already passes `allowed_percentage=5` — for very dense networks refine `h` |
 | Stage 3 fails: *"GEOS is not configured"* | Set *GEOS backend* = `docker` (leave the image blank — a local `dfn-geos:*` image is auto-detected), or point *GEOS executable* at a binary. Build the image once; if you only need the mesh and the decks, ignore this stage |
 | Stage 3 fails: *"needs files that are not in this case"* | Upload the named files (mesh `.vtm`/`.vtu`, PVT/relative-permeability tables `.txt`) together with the XML — loose files are fine, no zip needed. A single XML only works for self-contained decks such as `geos_dfn_edfm.xml` |

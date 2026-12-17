@@ -104,7 +104,7 @@ Build-time notes measured/collected:
   failures (`find_program` misses → `find_package(TFELTests)` fails →
   missing `MFront/MFrontDatabase.hxx` → missing
   `TFEL/Math/General/BasicOperations.hxx`). Recorded in
-  `docs/STAGE1_VERIFICATION.md` §3.
+  `docs/VERIFICATION.md` §3.
 * **Version pairing is strict** — MGIS 3.1 ↔ TFEL 5.1, MGIS 3.2 ↔ TFEL 5.2
   (full table in `docs/MATERIAL_LIBRARIES.md` §3). The setup script pins a
   confirmed pair (`TFEL-5.1.0` + `MGIS-3.1`) and the panel warns on
@@ -129,7 +129,7 @@ third-party behaviours (gallery/OGS) are used under their existing terms.
 
 ## 4. GEOS integration analysis (Stages 2–3)
 
-> **Concrete implementation plan:** `docs/GEOS_MATERIAL_INTERFACE_PLAN.md` —
+> **Concrete implementation plan:** `docs/VERIFICATION.md` —
 > files to add, the `SolidBaseUpdates`/MGIS mapping, the deck contract, the
 > convention gate test (T1), milestones M0–M6 with acceptance criteria, and
 > the Windows-native work items W1–W4. This section is the assessment; the
@@ -248,7 +248,7 @@ wired into this package:
   `HoekBrown_hydrostatic.mtest`; an uniaxial variant of the same material
   set does not converge with TFEL 5.1 (stress-path dependent), so the
   hydrostatic path (the one OGS validates) is used. Full log:
-  `docs/STAGE1_VERIFICATION.md` §7.2–7.3.
+  `docs/VERIFICATION.md` §7.2–7.3.
 * **GSI workflow:** m_b = m_i·exp((GSI−100)/(28−14D)), s = exp((GSI−100)/
   (9−3D)), a = ½ + ⅙·(exp(−GSI/15) − exp(−20/3)) — parameter derivation is
   documented on the OGS benchmark page; the panel pre-fills the benchmark
@@ -266,23 +266,23 @@ wired into this package:
 | `panel/materials.py` backend layer | `auto|native|docker` (Settings → *Material libraries*): the same panel drives host tools or the image, mounting `materials/` at `/work` |
 | `.github/workflows/materials-image.yml` | builds `dfn-materials:1.0` on a runner and smoke-tests `mfront`/`mtest`/`mgis`/Hoek–Brown inside it |
 | `docs/MATERIAL_LIBRARIES.md` | install (Ubuntu/WSL2/MSVC), usage, version pairing, troubleshooting, references |
-| `docs/STAGE1_VERIFICATION.md` | step-by-step install/verification runbook + the **recorded results of a completed Stage-1 run** (versions, MTest log, panel acceptance test) |
+| `docs/VERIFICATION.md` | step-by-step install/verification runbook + the **recorded results of a completed Stage-1 run** (versions, MTest log, panel acceptance test) |
 | `tests/test_materials.py` | standard-library-only tests for the new module (25 at the time of writing) |
 
 The GEOS XML snippet (`<MFront library=… behaviour=… materialProperties=…>`) is
 the **data contract**; a stock GEOS build rejects it, and the Stage-2 extension
 (`geos-extension/`) implements it.  Stage 2 (MFront/MGIS) and Stage 3 (Marmot,
 small-strain family) are now implemented and Stage 2 is verified end to end
-(T1/T2/T2b, `docs/STAGE2_VERIFICATION.md`); Stage 3's acceptance test (T6) needs
+(T1/T2/T2b, `docs/VERIFICATION.md`); Stage 3's acceptance test (T6) needs
 a GEOS build with `ENABLE_MARMOT=ON`.
 
 ## 7. Development plan and effort estimate
 
 | Stage | Content | Estimate | Status |
 |---|---|---|---|
-| 1 — Installation | TFEL/MGIS/Gallery/Marmot installs, Hoek–Brown standalone | done & verified | ✅ `docs/STAGE1_VERIFICATION.md` |
+| 1 — Installation | TFEL/MGIS/Gallery/Marmot installs, Hoek–Brown standalone | done & verified | ✅ `docs/VERIFICATION.md` |
 | 2 — MFront integration | GEOS fork: `MFront` solid model on MGIS; deck interface; CI build matrix (Linux first) | 4–6 person-weeks | ✅ `geos-extension/` (`ENABLE_MFRONT`) |
-| 2b — Hoek–Brown in GEOS | run the model through the Stage-2 interface; verify against OGS benchmark results | 0.5–1 person-week | ✅ T1/T2/T2b green (`docs/STAGE2_VERIFICATION.md`) |
+| 2b — Hoek–Brown in GEOS | run the model through the Stage-2 interface; verify against OGS benchmark results | 0.5–1 person-week | ✅ T1/T2/T2b green (`docs/VERIFICATION.md`) |
 | 3 — Marmot integration | `Marmot` solid model on Marmot's material-point API; deck interface | 3–5 person-weeks | ✅ small-strain family (`ENABLE_MARMOT`), T6 green; AD materials excluded |
 | 4 — Verification & deployment | re-run `validation/` (78 decks), benchmark suite, packaging (`dfn-geos-mat:1.0`), docs | 2–3 person-weeks | 🟡 image + T1/T2/T2b/T6 green; 78-deck regression open |
 
@@ -297,7 +297,7 @@ user's hands entirely — the panel already prefers docker backends.
 | GEOS-side interface needs upstream API changes | medium | implement as an additive solid model (catalog registration) — no core edits; propose upstreaming after Stage-2 verification |
 | MGIS/TFEL version drift | low | pinned pair in the setup script; pairing table checked by the panel |
 | C++20/TFEL-5 vs GEOS compiler requirements on Windows (MSVC) | medium | WSL2 route removes it (recommended); native MSVC documented with upstream how-tos |
-| Marmot Eigen-5/Fastor dependency conflicts with GEOS TPLs | low–medium | conda install isolates it; the GEOS wrapper sees only Marmot's public API. **Observed in Stage 1:** with Eigen 5.0.1-dev from the eigen mirror, Marmot builds and installs and 107/109 self-tests pass, but its automatic-differentiation containers do not compile from a consumer (`Vector6AD::Zero()` → `Dual<6>` has no `int` constructor) — use the conda-provided Eigen/Fastor pair (also fixes the 2 failing AD tests). Consumers also need C++20 and must go through Marmot's material-point solver. Recorded in `docs/STAGE1_VERIFICATION.md` §7.6 |
+| Marmot Eigen-5/Fastor dependency conflicts with GEOS TPLs | low–medium | conda install isolates it; the GEOS wrapper sees only Marmot's public API. **Observed in Stage 1:** with Eigen 5.0.1-dev from the eigen mirror, Marmot builds and installs and 107/109 self-tests pass, but its automatic-differentiation containers do not compile from a consumer (`Vector6AD::Zero()` → `Dual<6>` has no `int` constructor) — use the conda-provided Eigen/Fastor pair (also fixes the 2 failing AD tests). Consumers also need C++20 and must go through Marmot's material-point solver. Recorded in `docs/VERIFICATION.md` §7.6 |
 | Behaviour quality (author-supplied models) | medium | MTest verification is mandatory before a library is offered to a deck; gallery behaviours ship with their own MTest decks |
 | Performance (per-point C calls) | low | MGIS `MaterialStateManager` batches points; GEOS integration in C++ (no python in the hot path); measured overhead in MFEM–MGIS studies is small |
 

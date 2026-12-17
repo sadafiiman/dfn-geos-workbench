@@ -99,7 +99,7 @@ was rewritten, which solid was replaced, the wrapper retagged).
 
 Both files are copies of GEOS' `inputFiles/poromechanics/` decks (GEOS is
 LGPL-2.1; see the repository's `LICENSE`/`COPYRIGHT`). Keeping them close to the
-original means the numbers here and in `docs/STAGE2_VERIFICATION.md` refer to the
+original means the numbers here and in `docs/VERIFICATION.md` refer to the
 same deck GEOS ships.
 
 **One deliberate change:** the `<Silo>` output became `<VTK>` (and the

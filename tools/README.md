@@ -18,4 +18,4 @@ cp src/lagrit /path/to/dfn-geos-workbench/tools/lagrit
 
 Place the binary here as `tools/lagrit` (Linux/macOS) or `tools/lagrit.exe`
 (Windows) and point `LAGRIT_EXE` in `~/.dfnworksrc` (or the panel Settings)
-at it.  See `docs/INSTALL_ubuntu.md` / `docs/INSTALL_windows.md`.
+at it.  See `docs/BUILD.md` / `docs/BUILD.md`.

@@ -8,7 +8,7 @@
 #
 #   bash verify_materials.sh [--prefix DIR]
 #
-# See docs/STAGE1_VERIFICATION.md §4 for the same checklist with expected
+# See docs/VERIFICATION.md §4 for the same checklist with expected
 # outputs, and docs/MATERIAL_LIBRARIES.md for install/troubleshooting.
 # =============================================================================
 set -uo pipefail

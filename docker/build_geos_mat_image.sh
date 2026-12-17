@@ -17,7 +17,7 @@
 # environment variables below to use existing checkouts (read-only mounts):
 #   TFEL_SRC=<tfel checkout>  MGIS_SRC=<mgis checkout>  GEOS_SRC=<GEOS checkout>
 #
-# Pinned versions (the pair verified in docs/STAGE1_VERIFICATION.md):
+# Pinned versions (the pair verified in docs/VERIFICATION.md):
 #   TFEL 5.1.0 · MGIS 3.1 · GEOS 2a2ebd174e (the geos-extension patch is
 #   generated against that commit; see geos-extension/README.md).
 # =============================================================================

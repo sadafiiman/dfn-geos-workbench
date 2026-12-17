@@ -472,7 +472,7 @@ docker run --rm -v "$PWD/geos-tests/stage3":/tests \
 ```
 
 The recorded output — T1/T2/T2b/T6, the T3 acceptance checks and the compiled
-Hoek–Brown library — is in `docs/STAGE2_VERIFICATION.md` and in
+Hoek–Brown library — is in `docs/VERIFICATION.md` and in
 `samples/flagship/marmot_tests/`, and `samples/flagship_report.py` re-runs the
 whole suite end to end.
 

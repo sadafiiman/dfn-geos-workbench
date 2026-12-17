@@ -7,9 +7,9 @@ are supported as ``![caption](path)``, optionally ``{width=NN%}``; the path is
 resolved relative to the Markdown file and missing files are an error.
 
     python docs/build_tutorial_pdf.py [--keep-html]
-    python docs/build_tutorial_pdf.py --src docs/TUTORIAL_MATERIALS.md \\
-        --out docs/TUTORIAL_MATERIALS.pdf \\
-        --title "dfnWorks → GEOS — material models tutorial"
+    python docs/build_tutorial_pdf.py --src docs/MATERIAL_LIBRARIES.md \\
+        --out docs/MATERIAL_LIBRARIES.pdf \\
+        --title "dfnWorks → GEOS — material models"
     python docs/build_tutorial_pdf.py --src docs/PANEL_WALKTHROUGH.md \\
         --out docs/PANEL_WALKTHROUGH.pdf \\
         --title "dfnWorks → GEOS Workbench — panel walkthrough"

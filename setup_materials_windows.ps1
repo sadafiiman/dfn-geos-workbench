@@ -3,7 +3,7 @@
 #
 # TFEL/MFront + MGIS + the Hoek-Brown behaviour are installed inside WSL2
 # with the Ubuntu script (the recommended route, like GEOS itself - see
-# docs/INSTALL_windows.md). The panel then runs either natively on Windows
+# docs/BUILD.md). The panel then runs either natively on Windows
 # or inside WSL2 and talks to the toolchain through the WSL binaries.
 #
 # Native MSVC builds are possible but heavier:

@@ -85,7 +85,7 @@ the case's **⬇ Results (.zip)**.
 
 Marmot support covers the small-strain (hypoelastic) family; the
 automatic-differentiation models are excluded (Eigen constraint) — see
-`docs/STAGE1_VERIFICATION.md` §7.6. MFront is used through the generic
+`docs/VERIFICATION.md` §7.6. MFront is used through the generic
 interface only. The Hoek–Brown set is in **MPa** on purpose: its absolute
 solver tolerances are not scale invariant, so the same numbers in Pa fail to
 converge.

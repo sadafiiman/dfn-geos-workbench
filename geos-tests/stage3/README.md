@@ -1,6 +1,6 @@
 # Stage-3 acceptance test — Hoek–Brown in a full GEOS simulation (T3)
 
-T3 of `docs/GEOS_MATERIAL_INTERFACE_PLAN.md`: the OpenGeoSys Hoek–Brown model
+T3 of `docs/VERIFICATION.md`: the OpenGeoSys Hoek–Brown model
 driven through the `<MFront>` adapter in a **full GEOS solid-mechanics
 simulation** on the OGS-style **circular-hole** geometry — not just a material
 point (that is T1/T2/T2b).
@@ -8,7 +8,7 @@ point (that is T1/T2/T2b).
 The hole is GEOS' `InternalWellbore` mesh (a quarter annulus, r = 0.1 → 5, no
 external mesh file needed). A far-field in-situ stress is applied as an initial
 stress and the hole is loaded by a normal traction. Everything is in **MPa**
-(the OGS Hoek–Brown benchmark units; see `docs/STAGE2_VERIFICATION.md` §4.1).
+(the OGS Hoek–Brown benchmark units; see `docs/VERIFICATION.md` §4.1).
 
 | File | Role |
 |---|---|
@@ -46,7 +46,7 @@ Recorded result (180 elements, r = 0.11 → 5.6):
 
 Running a *full simulation* (rather than a material point) found four real
 integration gaps that the TriaxialDriver never hit — see
-`docs/STAGE2_VERIFICATION.md` §4.4:
+`docs/VERIFICATION.md` §4.4:
 
 1. the solid-mechanics **kernel dispatch list** did not include the external
    models (the FEM solver rejected `<MFront>`/`<Marmot>` at runtime);

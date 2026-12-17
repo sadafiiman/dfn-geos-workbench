@@ -14,7 +14,7 @@
 # MGIS is the interface GEOS will use to load MFront behaviours (Stage 2);
 # this script is Stage 1 of report/constitutive_libraries_report.md.
 # A machine-readable verification log is written to
-# <workdir>/STAGE1_REPORT.txt (used by docs/STAGE1_VERIFICATION.md).
+# <workdir>/STAGE1_REPORT.txt (used by docs/VERIFICATION.md).
 #
 # Usage:
 #   bash setup_materials_ubuntu.sh [options]
@@ -190,7 +190,7 @@ record "TFEL:      ${MFRONT} — version ${TFEL_VER:-unknown}"
 # plain `mfront`/`tfel-config` names, headers in include/, cmake configs in
 # share/tfel/cmake/).  MGIS and MFrontGallery locate TFEL through
 # find_program + those unversioned paths; a version-suffixed install makes
-# both fail (see docs/STAGE1_VERIFICATION.md §3, gotcha 5).
+# both fail (see docs/VERIFICATION.md §3, gotcha 5).
 
 # ----------------------------------------------------------------- step 2 --
 say "Step 2 — MGIS (${MGIS_TAG})"
@@ -243,7 +243,7 @@ if [ "${WITH_GALLERY}" = "1" ]; then
   # the rest of the gallery builds; the gap is recorded in the report.
   if [ ! -e "${PREFIX}/include/TFEL/Material/HomogenizationSecondMoments.hxx" ]; then
     warn "TFEL ${TFEL_VER} lacks HomogenizationSecondMoments.hxx — skipping the Gallery homogenization group (needs TFEL master)"
-    sed -i 's|^add_subdirectory(homogenization)$|# add_subdirectory(homogenization)  # skipped: needs TFEL master (see docs/STAGE1_VERIFICATION.md)|' \
+    sed -i 's|^add_subdirectory(homogenization)$|# add_subdirectory(homogenization)  # skipped: needs TFEL master (see docs/VERIFICATION.md)|' \
         "${GAL_SRC}/generic-behaviours/CMakeLists.txt"
     record "Gallery:   homogenization group skipped (TFEL ${TFEL_VER} lacks its header)"
   fi

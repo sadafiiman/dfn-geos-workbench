@@ -312,9 +312,9 @@ Alternatives, if you ever need them:
   the GEOS build runs (~45–60 min). The panel then detects the image by
   itself.
 * **Docker build by hand** — the validated command set is in
-  `docs\INSTALL_windows.md`, section 5b.
+  `docs\BUILD.md`, section 5b.
 * **WSL2 (easiest)** — install Ubuntu from the Microsoft Store and follow
-  `docs\INSTALL_ubuntu.md` inside it; run the panel from there too.
+  `docs\BUILD.md` inside it; run the panel from there too.
 
 Without the image, stage 3 fails fast with *"GEOS is not configured"* — that
 is expected and harmless: the mesh and decks are complete.
@@ -356,7 +356,7 @@ python run_panel.py
 | Stage 4b: the GEOS build seems stuck or takes longer than expected | It is not stuck: the submodule download moves several GB silently, then ~3000 C++ files compile for 30–60 minutes with no output. Leave the window alone — 45–60 minutes total is normal, longer on a slow disk |
 | Stage 4b: *out of memory*, the build is killed, or *no space left on device* | The build needs about **8 GB** of free disk and memory for 4 parallel compiler jobs. Free disk space, stop other containers (`docker ps`, then `docker rm <name>`), and run the step 4b command again — it starts over cleanly |
 | Stage 4b: docker error partway through, e.g. *cannot connect to the Docker daemon* | Docker Desktop was closed or restarted during the build. Open it, wait for *Engine running*, and run the step 4b command again |
-| Stage 3: *GEOS executable is not configured* | The `dfn-geos:1.1` image does not exist yet (`docker images` must list it). Run the setup again with `-WithGeos` — it skips everything already done — or build by hand per `docs\INSTALL_windows.md`, section 5b |
+| Stage 3: *GEOS executable is not configured* | The `dfn-geos:1.1` image does not exist yet (`docker images` must list it). Run the setup again with `-WithGeos` — it skips everything already done — or build by hand per `docs\BUILD.md`, section 5b |
 | Case looks stuck at 0 % | Open **Log**; the first run pulls the image and can take minutes |
 | Opening `dfn_edfm.pvd` shows **only XML text** | That is normal — it is data, not a picture. Open it in **ParaView** (step 8) |
 | Files owned by `root` on Linux/WSL | `docker run --rm -v "$PWD":/w ees16/dfnworks:latest chown -R 1000:1000 /w` |
@@ -385,7 +385,7 @@ Next time: `start_windows.cmd`, then <http://localhost:8765>.
 
 ---
 
-*Full reference: `docs\USER_GUIDE.md` (panel), `docs\INSTALL_windows.md`
+*Full reference: `docs\USER_GUIDE.md` (panel), `docs\BUILD.md`
 (platform + GEOS build), `report\feasibility_report.md` (technical results).*
 
 ### Want more material models in GEOS? (optional, next level)
@@ -394,4 +394,4 @@ The panel's **Materials** page can install and run *external constitutive
 models* — the MFront/MGIS toolchain, ~40 ready-made models from
 MFrontGallery, and the **Hoek–Brown** rock-mass criterion — all from the
 same browser panel. It is a separate, self-contained install (inside WSL2)
-with its own click-by-click tutorial: **`docs\TUTORIAL_MATERIALS.md`**.
+with its own click-by-click tutorial: **`docs\MATERIAL_LIBRARIES.md`**.
