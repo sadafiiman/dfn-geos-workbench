@@ -7,6 +7,7 @@ container command and backslash paths surviving the mount-point translation
 
 Run from the workbench root:  python3 tests/test_jobs.py
 """
+import os
 import sys
 import tempfile
 import unittest
@@ -309,6 +310,16 @@ class ConstitutiveStageTests(unittest.TestCase):
         self.assertEqual(jobs.model_label({"regions": {
             "a": {"backend": "marmot"}, "b": {"backend": "mfront"}}}),
             "Mixed (marmot + mfront)")
+
+    def test_collect_artifacts_picks_the_newest_pvd(self):
+        tmp = Path(tempfile.mkdtemp(prefix="wb-art-"))
+        (tmp / "old__builtin.pvd").write_text("x")
+        (tmp / "new__regions.pvd").write_text("x")
+        os.utime(tmp / "old__builtin.pvd", (1000, 1000))
+        os.utime(tmp / "new__regions.pvd", (2000, 2000))
+        det = jobs.collect_artifacts(jobs.STAGE_GEOS_RUN, tmp, None, 0)
+        self.assertEqual(det["time_series"], "new__regions.pvd")
+        self.assertEqual(det["paraview"][0], "new__regions.pvd")
 
     def test_per_region_marmot_uses_the_materials_image(self):
         """A __regions.xml case must run in dfn-geos-mat, not plain dfn-geos."""

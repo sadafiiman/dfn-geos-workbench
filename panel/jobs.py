@@ -947,8 +947,19 @@ def collect_artifacts(stage: str, case_dir: Path, config: Config, rc: int) -> di
         if (case_dir / "run_geos.sh").is_file():
             details["launch_script"] = "run_geos.sh"
         pvds = [p for p in keep if p.endswith(".pvd")]
+
+        def _mtime(rel: str) -> float:
+            try:
+                return (case_dir / rel).stat().st_mtime
+            except OSError:
+                return 0.0
+
         if pvds:
-            details["time_series"] = pvds[0]
+            # the time series THIS run wrote is the most recently modified one
+            # (several models may have run in the same case dir)
+            newest = max(pvds, key=_mtime)
+            details["time_series"] = newest
+            details["paraview"] = sorted(pvds, key=_mtime, reverse=True)[:10]
     return details
 
 

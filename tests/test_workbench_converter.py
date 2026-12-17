@@ -228,12 +228,36 @@ class TestOutputTagging(unittest.TestCase):
         _, changed3, _ = CV.tag_output_root(self.VTK, "")
         self.assertFalse(changed3)
 
-    def test_convert_case_tags_builtin(self):
+    def test_convert_case_builtin_keeps_the_deck_root(self):
         tmp = Path(tempfile.mkdtemp(prefix="wb-tag-"))
         (tmp / "deck.xml").write_text(self.VTK)
         CV.convert_case(tmp, tmp / "deck.xml", "builtin")
-        self.assertIn('plotFileRoot="root__builtin"',
-                      (tmp / "deck.xml").read_text())
+        text = (tmp / "deck.xml").read_text()
+        self.assertIn('plotFileRoot="root"', text)
+        self.assertNotIn("__builtin", text)
+
+    def test_tag_strips_a_previous_suffix(self):
+        deck = ('<?xml version="1.0"?><Problem><Outputs>'
+                '<VTK plotFileRoot="root__builtin"/></Outputs></Problem>')
+        text, changed, _ = CV.tag_output_root(deck, "regions")
+        self.assertTrue(changed)
+        self.assertIn('plotFileRoot="root__regions"', text)
+        self.assertNotIn("__builtin", text)
+
+    def test_convert_case_regions_tags_regions(self):
+        tmp = Path(tempfile.mkdtemp(prefix="wb-tag2-"))
+        (tmp / "deck.xml").write_text(
+            '<?xml version="1.0"?><Problem><Constitutive>'
+            '<ElasticIsotropic name="rock" defaultYoungModulus="1e10" '
+            'defaultPoissonRatio="0.25"/></Constitutive>'
+            '<Outputs><VTK plotFileRoot="root"/></Outputs></Problem>')
+        res = CV.convert_case(tmp, tmp / "deck.xml", "builtin",
+                              assignments={"rock": {"backend": "marmot",
+                                                    "model": "LinearElastic"}})
+        self.assertEqual(res.deck.name, "deck__regions.xml")
+        text = res.deck.read_text()
+        self.assertIn('plotFileRoot="root__regions"', text)
+        self.assertIn("Marmot", text)
 
 
 if __name__ == "__main__":

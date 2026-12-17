@@ -445,24 +445,23 @@ def inject_output(deck_text: str, name: str = "vtkOutput",
 _VTKMESH_RE = re.compile(r'(<VTKMesh\b[^>]*?)\buseGlobalIds\s*=\s*"1"')
 _DS_FILE_RE = re.compile(r'<DataSet\b[^>]*\bfile\s*=\s*"([^"]+)"')
 _GLOBALIDS_RE = re.compile(r'Name\s*=\s*"GlobalIds"', re.I)
+# a per-family suffix the converter appends to a VTK plotFileRoot
+_TAG_SUFFIX_RE = re.compile(r"__(?:builtin|marmot|mfront|regions)$")
 
 
-def tag_output_root(deck_text: str, tag: str) -> tuple[str, bool, str]:
-    """Give a deck's VTK output a backend-specific ``plotFileRoot``.
+def tag_output_root(deck_text: str, tag: str = "") -> tuple[str, bool, str]:
+    """Set/normalize a deck's VTK output ``plotFileRoot``.
 
-    Without this, every run of the same case (built-in / Marmot / MFront /
-    per-region) writes to the *same* ``<plotFileRoot>.pvd`` folder and the last
-    run overwrites the previous ones, so the results ZIP could not be
-    attributed to a model.  Appends ``__<tag>`` to the root (or the output name
-    when no root is set).
+    Each run tags the root with its family (``__builtin``/``__marmot``/
+    ``__mfront``/``__regions``) so runs of the same case do not overwrite each
+    other.  Any *previous* family suffix is stripped first, so the tag never
+    accumulates (``root__builtin__regions``).  With ``tag=""`` it only strips —
+    used to keep the deck's own root for a built-in run.
     """
-    if not tag:
-        return deck_text, False, ""
     try:
         root = _parse(deck_text)
     except ET.ParseError as exc:
         return deck_text, False, f"not valid XML ({exc})"
-    suffix = f"__{tag}"
     changed = False
     names: list[str] = []
     for outs in root.iter("Outputs"):
@@ -470,10 +469,12 @@ def tag_output_root(deck_text: str, tag: str) -> tuple[str, bool, str]:
             if not (isinstance(child.tag, str) and child.tag == "VTK"):
                 continue
             base = child.get("plotFileRoot") or child.get("name") or "vtkOutput"
-            if not base.endswith(suffix):
-                child.set("plotFileRoot", f"{base}{suffix}")
+            base = _TAG_SUFFIX_RE.sub("", base)          # strip any old tag
+            want = f"{base}__{tag}" if tag else base
+            if child.get("plotFileRoot") != want:
+                child.set("plotFileRoot", want)
                 changed = True
-            names.append(child.get("plotFileRoot"))
+            names.append(want)
     if not changed:
         return deck_text, False, ""
     return _serialize(deck_text, root), True, "output root -> " + ", ".join(names)
@@ -711,7 +712,7 @@ def convert_case(case_dir: Path, deck: Path, backend: str, *,
     # Tag the VTK output root so each model's run writes its own .pvd/folder
     # (built-in vs Marmot vs MFront vs per-region), instead of overwriting.
     tag = (REGIONS_SUFFIX if assignments else
-           backend if needs_rewrite(backend) else "builtin")
+           backend if needs_rewrite(backend) else "")
     seen_files: set[Path] = set()
     for f in [runnable, *chain]:
         try:

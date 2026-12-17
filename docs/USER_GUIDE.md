@@ -621,17 +621,21 @@ paraview "$(ls -1 *.pvd | tail -1)"
 If you run the *same case* several times with different constitutive models
 (built-in, Marmot, MFront, or a per-region mix), each run writes its own
 ParaView output — the panel tags the VTK output root with the family, so the
-files never overwrite each other:
+files never overwrite each other (a built-in run keeps the deck's own root):
 
 ```
-sneddon_embFrac__builtin.pvd   + sneddon_embFrac__builtin/…      (built-in GEOS)
-sneddon_embFrac__marmot.pvd    + sneddon_embFrac__marmot/…       (Marmot)
-sneddon_embFrac__mfront.pvd    + sneddon_embFrac__mfront/…       (MFront)
-sneddon_embFrac__regions.pvd   + sneddon_embFrac__regions/…      (per-region mix)
+sneddon_embFrac.pvd            + sneddon_embFrac/…            (built-in GEOS)
+sneddon_embFrac__marmot.pvd    + sneddon_embFrac__marmot/…    (Marmot)
+sneddon_embFrac__mfront.pvd    + sneddon_embFrac__mfront/…    (MFront)
+sneddon_embFrac__regions.pvd   + sneddon_embFrac__regions/…   (per-region mix)
 ```
+
+The tag is re-derived from the deck every run (never accumulated), so changing
+the per-region assignment and re-running gives a fresh `__regions` time series
+that reflects the new model.
 
 So **Download results (.zip)** keeps one time series per family: open the
 `*.pvd` whose suffix matches the model you want to compare. The rewrite of each
 run (which model replaced which solid, parameters, output wiring) is recorded
 in `logs/constitutive.log`, and each job's full solver output in
-`logs/job_<id>.log`.
+`logs/job_<id>.log`. The case page's **Results** card lists them per run.
