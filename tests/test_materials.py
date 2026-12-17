@@ -493,6 +493,25 @@ class HoekBrownTests(unittest.TestCase):
             "MaterialLib/SolidModels/MFront/HoekBrownC2.mfront"))
         self.assertIn("BSD-3-Clause", MAT.HOEK_BROWN["license"])
 
+    def test_geos_property_string_converts_mpa_to_pa(self):
+        s = MAT.hoek_brown_properties_string()
+        # the OGS benchmark is MPa-based; a GEOS deck is SI (Pa)
+        self.assertIn("UniaxialCompressiveStrengthF:30000000", s)
+        self.assertIn("UniaxialCompressiveStrengthG:30000000", s)
+        self.assertIn("YoungModulus:10000000000", s)
+        self.assertIn("TransitionAngle:28", s)      # dimensionless, unchanged
+
+    def test_geos_property_string_can_drop_the_stiffness(self):
+        s = MAT.hoek_brown_properties_string(exclude_elastic=True)
+        self.assertNotIn("YoungModulus", s)
+        self.assertNotIn("PoissonRatio", s)
+        self.assertIn("UniaxialCompressiveStrengthF:30000000", s)
+
+    def test_mtest_keeps_the_raw_ogs_values(self):
+        # the MTest deck reproduces the OGS benchmark verbatim (MPa)
+        deck = MAT.hoek_brown_mtest("lib/libHoekBrownC2.so")
+        self.assertIn("'UniaxialCompressiveStrengthF' 30.;", deck)
+
     def test_presence_and_root_layout(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

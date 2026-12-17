@@ -94,6 +94,38 @@ HOEK_BROWN = {
     "max_substeps": 10,        # OGS: "fails without substepping (residual ping-pong)"
 }
 
+# Hoek–Brown C2 properties whose value is a *stress*: the OGS benchmark set is
+# in MPa, but GEOS/MFront is SI, so these are converted to Pa.  Verified on the
+# gravityInducedStress initialization deck: with sigma_ci = 30 Pa the material is
+# cohesionless and MFront aborts with "failed to integrate the increment"; with
+# 3.0e7 Pa the run finishes.
+_HOEK_BROWN_STRESS_PROPS = frozenset({
+    "YoungModulus", "UniaxialCompressiveStrengthF", "UniaxialCompressiveStrengthG",
+})
+_HOEK_BROWN_MPa = 1.0e6
+
+
+def hoek_brown_properties_string(exclude_elastic: bool = False) -> str:
+    """The OGS Hoek–Brown C2 reference set as ``Name:value;...`` in SI (Pa).
+
+    Stress-valued properties are scaled from the benchmark's MPa to Pa.  With
+    ``exclude_elastic`` the ``YoungModulus``/``PoissonRatio`` entries are dropped
+    so a deck's own stiffness is used and only the criterion parameters come
+    from the preset.
+    """
+    skip = {"YoungModulus", "PoissonRatio"} if exclude_elastic else set()
+    out: list[str] = []
+    for name, value in (HOEK_BROWN.get("properties") or {}).items():
+        if name in skip:
+            continue
+        if name in _HOEK_BROWN_STRESS_PROPS:
+            try:
+                value = f"{float(value) * _HOEK_BROWN_MPa:.12g}"
+            except (TypeError, ValueError):
+                pass
+        out.append(f"{name}:{value}")
+    return ";".join(out)
+
 # Material libraries compiled/fetched by the panel live here (like cases/).
 def materials_root(home: Path) -> Path:
     return Path(home) / "materials"

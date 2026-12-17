@@ -590,8 +590,9 @@ class ConstitutiveStageTests(unittest.TestCase):
         jobs.stage_geos_run(self.Config(), case, self.case_dir)
         variant = (self.case_dir / "deck__regions.xml").read_text()
         self.assertIn('behaviour="HoekBrownC2"', variant)
-        # the Hoek-Brown-specific properties are filled from the preset ...
-        self.assertIn("UniaxialCompressiveStrengthF:30.", variant)
+        # the Hoek-Brown-specific properties are filled from the preset,
+        # converted from the OGS benchmark's MPa to SI (Pa) ...
+        self.assertIn("UniaxialCompressiveStrengthF:30000000", variant)
         # ... and the deck's own stiffness is used, not the OGS example values
         self.assertIn("YoungModulus:14950000000", variant)
         self.assertNotIn("YoungModulus:10000.", variant)

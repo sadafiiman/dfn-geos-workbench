@@ -417,17 +417,14 @@ def compat_card(case: dict, deck: Path | None,
 
 
 def _hoek_brown_properties(exclude_elastic: bool = False) -> str:
-    """The OGS Hoek–Brown C2 reference property set as ``Name:value;...``.
+    """The OGS Hoek–Brown C2 reference property set as ``Name:value;...`` (Pa).
 
     With ``exclude_elastic`` the ``YoungModulus``/``PoissonRatio`` entries are
     dropped, so the deck's own stiffness is used and only the Hoek–Brown-specific
-    properties come from the preset.
+    properties come from the preset.  Stress values are converted MPa -> Pa.
     """
     from . import materials as MAT
-    skip = {"YoungModulus", "PoissonRatio"} if exclude_elastic else set()
-    return ";".join(f"{k}:{v}"
-                    for k, v in (MAT.HOEK_BROWN.get("properties") or {}).items()
-                    if k not in skip)
+    return MAT.hoek_brown_properties_string(exclude_elastic)
 
 
 def _region_backend_pairs(mfront_verdict) -> list:

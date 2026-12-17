@@ -530,9 +530,7 @@ def _behaviour_property_preset(behaviour: str) -> str:
     from . import materials as MAT
     hb = getattr(MAT, "HOEK_BROWN", None) or {}
     if behaviour and behaviour == hb.get("behaviour"):
-        return ";".join(f"{k}:{v}"
-                        for k, v in (hb.get("properties") or {}).items()
-                        if k not in ("YoungModulus", "PoissonRatio"))
+        return MAT.hoek_brown_properties_string(exclude_elastic=True)
     return ""
 
 
