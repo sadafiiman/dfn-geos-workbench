@@ -102,6 +102,11 @@ bash scripts/setup.sh
 python3 run_panel.py --port 8765      # open http://localhost:8765
 ```
 
+New here? **`docs/QUICKSTART.md`** has a step-by-step guide for Windows and for
+this machine, and **`docs/SAMPLE_READINESS.md`** lists every sample with its
+dependencies, whether Quick process can start it, and what
+built-in / Marmot / MFront can do (`make samples` regenerates it).
+
 *Simplest workflow — upload in, ZIP out:* open the panel → **Quick process** →
 drop a single GEOS XML deck, a `dfnWorks` output ZIP, or a few loose files →
 **Process** → **Download results (.zip)**. The panel auto-detects what to run.
@@ -363,6 +368,8 @@ behaviour compiles and passes MTest; `<MFront>` and `<Marmot>` run inside GEOS
 
 | Doc | What |
 |---|---|
+| `docs/QUICKSTART.md` | serve the app + use the features (this machine & Windows step-by-step) |
+| `docs/SAMPLE_READINESS.md` | every sample: dependencies, Quick-process readiness, per-family verdicts |
 | `docs/ARCHITECTURE.md` | the engine layers + the compatibility model |
 | `docs/TESTING.md` | local make targets, the matrix runner, the allow-list |
 | `docs/BUILD.md` | one-command reproducible setup + platform install guides |
