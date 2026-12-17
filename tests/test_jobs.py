@@ -578,6 +578,39 @@ class ConstitutiveStageTests(unittest.TestCase):
         except jobs.StageBlocked as exc:
             self.assertNotIn("Nonconverged", str(exc))
 
+    def test_per_region_mfront_infers_the_behaviour_from_the_library(self):
+        """A per-region MFront library with no behaviour name (libHoekBrownC2.so
+        -> HoekBrownC2) must not block with 'library/behaviour not given'."""
+        case = {"name": "c", "params": {
+            "deck": "deck.xml",
+            "regions": {"rock": {"backend": "mfront",
+                                 "library": "/opt/materials/hoek_brown/"
+                                            "libHoekBrownC2.so",
+                                 "behaviour": ""}}}}
+        jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        variant = (self.case_dir / "deck__regions.xml").read_text()
+        self.assertIn('behaviour="HoekBrownC2"', variant)
+        # the Hoek-Brown-specific properties are filled from the preset ...
+        self.assertIn("UniaxialCompressiveStrengthF:30.", variant)
+        # ... and the deck's own stiffness is used, not the OGS example values
+        self.assertIn("YoungModulus:14950000000", variant)
+        self.assertNotIn("YoungModulus:10000.", variant)
+        log = (self.case_dir / "logs" / "constitutive.log").read_text()
+        self.assertIn("inferred from libHoekBrownC2.so", log)
+        self.assertIn("HoekBrownC2 property preset", log)
+
+    def test_per_region_mfront_with_a_generic_library_still_asks(self):
+        """libBehaviour.so says nothing, so the name is still required."""
+        case = {"name": "c", "params": {
+            "deck": "deck.xml",
+            "regions": {"rock": {"backend": "mfront",
+                                 "library": "/opt/materials/libBehaviour.so",
+                                 "behaviour": ""}}}}
+        with self.assertRaises(jobs.StageBlocked) as ctx:
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_CONFIG)
+        self.assertIn("library/behaviour not given", str(ctx.exception))
+
     def test_mfront_library_is_copied_and_referenced_relative(self):
         lib = self.case_dir.parent / "libHoekBrownC2.so"
         lib.write_bytes(b"\x7fELF")

@@ -517,6 +517,25 @@ def _behaviour_from_library(library: str) -> str:
     return name
 
 
+def _behaviour_property_preset(behaviour: str) -> str:
+    """A default property string for a behaviour the panel knows a preset for.
+
+    Hoek–Brown C2 ships in the solver image but is not in the built-in catalog:
+    beyond ``@RequireStiffnessTensor`` (E;nu) it declares its own
+    ``@MaterialProperty`` set, and MFront refuses to create the material without
+    it.  The OGS reference values are the only sane default, so they are filled
+    (and flagged) when the user gives no properties.  ``YoungModulus`` /
+    ``PoissonRatio`` are excluded so the *deck's* stiffness is used.
+    """
+    from . import materials as MAT
+    hb = getattr(MAT, "HOEK_BROWN", None) or {}
+    if behaviour and behaviour == hb.get("behaviour"):
+        return ";".join(f"{k}:{v}"
+                        for k, v in (hb.get("properties") or {}).items()
+                        if k not in ("YoungModulus", "PoissonRatio"))
+    return ""
+
+
 def _mfront_inputs(config: Config, params: dict, case_dir: Path, docker: bool,
                    notes: list[str]) -> tuple[str, str]:
     """``(library, behaviour)`` for the MFront backend.
@@ -577,8 +596,14 @@ def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
         else:
             library, behaviour = _mfront_inputs(config, params, case_dir,
                                                 docker, notes)
+            mfront_props = (params.get("mfront_properties") or "").strip()
+            if not mfront_props:
+                preset = _behaviour_property_preset(behaviour)
+                if preset:
+                    mfront_props = preset
+                    notes.append(f"filled the {behaviour} property preset")
             opts.update(mfront_library=library, mfront_behaviour=behaviour,
-                        mfront_properties=params.get("mfront_properties") or "")
+                        mfront_properties=mfront_props)
             # not fatal on its own: the check below only fires when a rewrite
             # was actually required
             if not (library and behaviour):
@@ -740,15 +765,34 @@ def _prepare_regions_deck(config: Config, params: dict, case_dir: Path,
             spec["library"] = _mfront_library(
                 {"mfront_library": raw}, case_dir, docker,
                 as_name=Path(raw).name)
-            continue
-        # no library given: prepare the built-in behaviour (compiled on demand)
-        library, behaviour = _mfront_inputs(
-            config, {"mfront_behaviour": spec.get("behaviour"),
-                     "mfront_properties": spec.get("properties")},
-            case_dir, docker, notes)
-        if library and behaviour:
-            spec["library"] = library
-            spec["behaviour"] = behaviour
+            # A library alone is enough when its name says which behaviour it
+            # holds (libHoekBrownC2.so -> HoekBrownC2), exactly as the
+            # whole-deck MFront path does.  The generic libBehaviour.so says
+            # nothing, so the name is still required for it.
+            if not (spec.get("behaviour") or "").strip():
+                inferred = _behaviour_from_library(raw)
+                if inferred:
+                    spec["behaviour"] = inferred
+                    notes.append(f"{name}: behaviour '{inferred}' inferred "
+                                 f"from {Path(raw).name}")
+        else:
+            # no library given: prepare the built-in behaviour (compiled on demand)
+            library, behaviour = _mfront_inputs(
+                config, {"mfront_behaviour": spec.get("behaviour"),
+                         "mfront_properties": spec.get("properties")},
+                case_dir, docker, notes)
+            if library and behaviour:
+                spec["library"] = library
+                spec["behaviour"] = behaviour
+        # a behaviour the panel knows a preset for (Hoek–Brown C2) needs its own
+        # properties, not just E;nu -- fill them when the user gave none
+        if not (spec.get("properties") or "").strip():
+            preset = _behaviour_property_preset(spec.get("behaviour") or "")
+            if preset:
+                spec["properties"] = preset
+                notes.append(f"{name}: filled the {spec['behaviour']} "
+                             "property preset")
+        continue
 
     result = WCONV.convert_case(case_dir, xml, CONST.BUILTIN,
                                 assignments=assignments,
