@@ -128,9 +128,10 @@ class UploadSubdirTests(unittest.TestCase):
             cd = f'name="{name}"' + (f'; filename="{fn}"' if fn else "")
             return (f"--{b}\r\nContent-Disposition: form-data; {cd}\r\n\r\n"
                     .encode() + data + b"\r\n")
-        body = (part("subdir", data=b"geos_case")
+        body = (part("subdir", data=b"synthetic")
                 + part("files", "a.xml", b"<A/>")
                 + part("files", "b.xml", b"<B/>")
+                + part("files", "c.txt", b"C")
                 + f"--{b}--\r\n".encode())
         redirects = []
         handler = self._handler(panel, body,
@@ -138,9 +139,11 @@ class UploadSubdirTests(unittest.TestCase):
         handler._redirect = lambda p: redirects.append(p)
         handler.action_upload(cid)
         cdir = panel.case_dir(panel.db.get_case(cid))
-        self.assertTrue((cdir / "geos_case" / "a.xml").is_file())
-        self.assertTrue((cdir / "geos_case" / "b.xml").is_file())   # both files
-        self.assertFalse((cdir / "a.xml").exists())
+        for name in ("a.xml", "b.xml", "c.txt"):        # all three files
+            self.assertTrue((cdir / "synthetic" / name).is_file(), name)
+            self.assertFalse((cdir / name).exists(), name)
+        rels = {a["rel_path"] for a in panel.db.list_artifacts(cid)}
+        self.assertIn("synthetic/a.xml", rels)
         self.assertEqual(redirects, [f"/case/{cid}"])
 
     def test_upload_without_subdir_lands_in_the_root(self):
