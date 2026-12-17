@@ -612,6 +612,22 @@ class ConstitutiveStageTests(unittest.TestCase):
         self.assertEqual(ctx.exception.status, jobs.BLOCKED_CONFIG)
         self.assertIn("library/behaviour not given", str(ctx.exception))
 
+    def test_a_behaviour_missing_a_declared_property_is_refused(self):
+        """MFront would abort with 'failed to integrate'; refuse it up front."""
+        case = {"name": "c", "params": {
+            "deck": "deck.xml",
+            "regions": {"rock": {"backend": "mfront",
+                                 "library": "/opt/materials/libCustom.so",
+                                 "behaviour": "Custom"}}}}
+        spec = [("UniaxialCompressiveStrengthF", "stress"), ("a", "real")]
+        with mock.patch.object(jobs, "_behaviour_property_gap",
+                               return_value=["UniaxialCompressiveStrengthF"]):
+            with self.assertRaises(jobs.StageBlocked) as ctx:
+                jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_CONFIG)
+        self.assertIn("missing required material properties", str(ctx.exception))
+        self.assertIn("UniaxialCompressiveStrengthF", str(ctx.exception))
+
     def test_mfront_library_is_copied_and_referenced_relative(self):
         lib = self.case_dir.parent / "libHoekBrownC2.so"
         lib.write_bytes(b"\x7fELF")

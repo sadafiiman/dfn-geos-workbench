@@ -59,6 +59,60 @@ class BehaviourNameTests(unittest.TestCase):
         self.assertEqual(MAT.check_source(_HB_SOURCE), [])
 
 
+class BehaviourPropertyTests(unittest.TestCase):
+    """A behaviour describes itself: which properties it needs, and their kind."""
+
+    SOURCE = """@DSL Implicit;
+@Behaviour MyModel;
+@Brick StandardElasticity;
+@RequireStiffnessTensor<UnAltered>;
+@MaterialProperty stress sigma_ci;
+sigma_ci.setEntryName("UniaxialCompressiveStrengthF");
+@MaterialProperty real a;
+@MaterialProperty real lodeT;
+lodeT.setGlossaryName("TransitionAngle");
+"""
+
+    def test_declared_properties_use_the_deck_names(self):
+        props = MAT.behaviour_properties(self.SOURCE)
+        self.assertEqual(props, [("UniaxialCompressiveStrengthF", "stress"),
+                                 ("a", "real"),
+                                 ("TransitionAngle", "real"),
+                                 ("YoungModulus", "stress"),
+                                 ("PoissonRatio", "real")])
+
+    def test_stress_kind_comes_from_the_declaration(self):
+        kinds = {n: k for n, k in MAT.behaviour_properties(self.SOURCE)}
+        self.assertEqual(kinds["UniaxialCompressiveStrengthF"], "stress")
+        self.assertEqual(kinds["a"], "real")
+
+    def test_no_stiffness_requirement_means_no_e_nu(self):
+        src = self.SOURCE.replace("@RequireStiffnessTensor<UnAltered>;\n", "")
+        self.assertEqual([n for n, _k in MAT.behaviour_properties(src)],
+                         ["UniaxialCompressiveStrengthF", "a",
+                          "TransitionAngle"])
+
+    def test_the_real_behaviours_describe_themselves(self):
+        src = Path(MAT.__file__).parent.parent / "materials" / "hoek_brown" / \
+            "HoekBrownC2.mfront"
+        if not src.is_file():
+            self.skipTest("Hoek-Brown source not fetched")
+        props = dict(MAT.behaviour_properties(src.read_text(errors="ignore")))
+        self.assertEqual(props["UniaxialCompressiveStrengthF"], "stress")
+        self.assertEqual(props["TransitionAngle"], "real")
+
+    def test_required_properties_lookup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            # built-in catalog entry
+            self.assertEqual(
+                [n for n, _k in MAT.behaviour_required_properties(
+                    "IsotropicLinearElasticity", Path(tmp))],
+                ["YoungModulus", "PoissonRatio"])
+            # unknown: the panel must not invent a requirement
+            self.assertIsNone(
+                MAT.behaviour_required_properties("NoSuchBehaviour", Path(tmp)))
+
+
 class MTestDeckTests(unittest.TestCase):
     def test_deck_contains_behaviour_and_properties(self):
         deck = MAT.mtest_deck("MyBehaviour", "/tmp/libMyBehaviour.so",

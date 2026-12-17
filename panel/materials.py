@@ -585,6 +585,72 @@ def docker_shell(backend: Backend, mounts: list[tuple], command: str,
 
 _BEHAVIOUR_RE = re.compile(r"^\s*@Behaviour\s+([A-Za-z_]\w*)\s*;", re.M)
 _DSL_RE = re.compile(r"^\s*@(?:DSL|Model|MaterialProperty|Behaviour)\b", re.M)
+_MATERIAL_PROP_RE = re.compile(
+    r"^\s*@MaterialProperty\s+(\w+)\s+([A-Za-z_]\w*)\s*;", re.M)
+_PROP_ALIAS_RE = re.compile(
+    r"^\s*([A-Za-z_]\w*)\.(?:setGlossaryName|setEntryName)"
+    r"\s*\(\s*[\"']([^\"']+)[\"']\s*\)\s*;", re.M)
+_REQUIRE_STIFFNESS_RE = re.compile(r"^\s*@RequireStiffnessTensor", re.M)
+
+
+def behaviour_properties(source_text: str) -> list[tuple[str, str]]:
+    """The properties a behaviour *declares*, as ``(deck_name, kind)``.
+
+    ``deck_name`` is the name a deck must use in ``materialProperties`` — the
+    glossary/entry name when the source sets one, else the MFront variable name.
+    ``kind`` is ``stress`` for a property with physical units (Pa) and ``real``
+    for a dimensionless one, straight from the ``@MaterialProperty`` type.
+
+    This is the behaviour describing *itself*, so the panel never has to guess
+    which properties a model needs or what they mean — which is how the
+    Hoek–Brown unit bug (an OGS preset read as Pa) slipped in.
+    """
+    alias = {var: public for var, public in _PROP_ALIAS_RE.findall(source_text)}
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for kind, var in _MATERIAL_PROP_RE.findall(source_text):
+        name = alias.get(var, var)
+        if name in seen:
+            continue
+        seen.add(name)
+        out.append((name, "stress" if kind.lower() == "stress" else "real"))
+    if _REQUIRE_STIFFNESS_RE.search(source_text):
+        # the FE code supplies the stiffness, which the adapter passes through
+        # as YoungModulus / PoissonRatio
+        for name, kind in (("YoungModulus", "stress"), ("PoissonRatio", "real")):
+            if name not in seen:
+                seen.add(name)
+                out.append((name, kind))
+    return out
+
+
+def behaviour_required_properties(behaviour: str, home) -> list[tuple[str, str]] | None:
+    """The properties *behaviour* declares, or ``None`` if the panel can't know.
+
+    Looks in the built-in behaviour catalog, then in a source the panel fetched
+    or compiled under ``materials/``.  ``None`` means the behaviour's own
+    declaration is not available, so nothing can be checked — the caller must
+    not invent a requirement.
+    """
+    from . import mfront_catalog as CAT
+    entry = CAT.get(behaviour)
+    if entry is not None:
+        return behaviour_properties(entry.source)
+    root = materials_root(home)
+    candidates = [root / "sources" / f"{behaviour}.mfront"]
+    hb = root / "hoek_brown"
+    if hb.is_dir():
+        candidates.extend(sorted(hb.glob("*.mfront")))
+    for cand in candidates:
+        if not cand.is_file():
+            continue
+        try:
+            text = cand.read_text(errors="ignore")
+            if behaviour_name(text) == behaviour:
+                return behaviour_properties(text)
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def behaviour_name(source_text: str) -> str:

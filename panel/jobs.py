@@ -502,6 +502,30 @@ def _mfront_library(params: dict, case_dir: Path, docker: bool,
     return f"./{dest.name}" if docker else str(dest)
 
 
+def _behaviour_property_gap(config, behaviour: str, given: str) -> list[str]:
+    """Required properties *behaviour* declares that the deck does not set.
+
+    The behaviour describes itself (``@MaterialProperty`` in its source), so a
+    missing property is known *before* the run instead of surfacing as MFront's
+    "failed to integrate the increment".  ``YoungModulus``/``PoissonRatio`` are
+    excluded: ``_mfront_properties`` maps them from the deck automatically.
+    """
+    if not behaviour:
+        return []
+    try:
+        from . import materials as MAT
+        spec = MAT.behaviour_required_properties(
+            behaviour, Path(config.home or "."))
+    except Exception:  # noqa: BLE001 - never let the check break a valid run
+        return []
+    if not spec:
+        return []
+    have = {e.split(":", 1)[0].strip()
+            for e in (given or "").split(";") if e.strip()}
+    return [name for name, _kind in spec
+            if name not in have and name not in ("YoungModulus", "PoissonRatio")]
+
+
 def _behaviour_from_library(library: str) -> str:
     """The behaviour a ``lib<Behaviour>.so`` most likely implements.
 
@@ -600,6 +624,15 @@ def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
                 if preset:
                     mfront_props = preset
                     notes.append(f"filled the {behaviour} property preset")
+            gap = _behaviour_property_gap(config, behaviour, mfront_props)
+            if gap:
+                raise StageBlocked(
+                    BLOCKED_CONFIG,
+                    f"MFront behaviour '{behaviour}' is missing required "
+                    "material properties: " + ", ".join(gap) + ". The "
+                    "behaviour declares them itself; add them to "
+                    "'Material properties' on the case form (or the Materials "
+                    "page).")
             opts.update(mfront_library=library, mfront_behaviour=behaviour,
                         mfront_properties=mfront_props)
             # not fatal on its own: the check below only fires when a rewrite
@@ -790,6 +823,15 @@ def _prepare_regions_deck(config: Config, params: dict, case_dir: Path,
                 spec["properties"] = preset
                 notes.append(f"{name}: filled the {spec['behaviour']} "
                              "property preset")
+        gap = _behaviour_property_gap(config, spec.get("behaviour") or "",
+                                      spec.get("properties") or "")
+        if gap:
+            raise StageBlocked(
+                BLOCKED_CONFIG,
+                f"{name} (MFront {spec.get('behaviour')}) is missing required "
+                "material properties: " + ", ".join(gap) + ". The behaviour "
+                "declares them itself; add them to the Properties field in the "
+                "'Assign constitutive model per region' table.")
         continue
 
     result = WCONV.convert_case(case_dir, xml, CONST.BUILTIN,
