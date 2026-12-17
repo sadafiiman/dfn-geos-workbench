@@ -25,15 +25,15 @@ Per-model compatibility for the **25** models the panel can offer, derived from 
 | `ViscoDruckerPragerExtended` | Built-in GEOS | 0 | 0 | 0 | [Built-in_GEOS__ViscoDruckerPragerExtended.md](Built-in_GEOS__ViscoDruckerPragerExtended.md) |
 | `ViscoElasticIsotropic` | Built-in GEOS | 0 | 0 | 0 | [Built-in_GEOS__ViscoElasticIsotropic.md](Built-in_GEOS__ViscoElasticIsotropic.md) |
 | `ViscoModifiedCamClay` | Built-in GEOS | 7 | 0 | 0 | [Built-in_GEOS__ViscoModifiedCamClay.md](Built-in_GEOS__ViscoModifiedCamClay.md) |
-| `LinearElastic` | Marmot | 149 | 155 | 331 | [Marmot__LinearElastic.md](Marmot__LinearElastic.md) |
-| `VONMISES` | Marmot | 0 | 278 | 357 | [Marmot__VONMISES.md](Marmot__VONMISES.md) |
-| `RANKINESOFTENINGPLASTICITY` | Marmot | 0 | 278 | 357 | [Marmot__RANKINESOFTENINGPLASTICITY.md](Marmot__RANKINESOFTENINGPLASTICITY.md) |
-| `B4` | Marmot | 0 | 155 | 480 | [Marmot__B4.md](Marmot__B4.md) |
-| `MICROPLANEM7` | Marmot | 0 | 155 | 480 | [Marmot__MICROPLANEM7.md](Marmot__MICROPLANEM7.md) |
-| `RANKINEDAMAGEPLASTICITY` | Marmot | 0 | 155 | 480 | [Marmot__RANKINEDAMAGEPLASTICITY.md](Marmot__RANKINEDAMAGEPLASTICITY.md) |
-| `LINEARVISCOELASTICWIECHERT` | Marmot | 0 | 155 | 480 | [Marmot__LINEARVISCOELASTICWIECHERT.md](Marmot__LINEARVISCOELASTICWIECHERT.md) |
-| `LINEARVISCOELASTICPOWERLAW` | Marmot | 0 | 155 | 480 | [Marmot__LINEARVISCOELASTICPOWERLAW.md](Marmot__LINEARVISCOELASTICPOWERLAW.md) |
-| `LINEARVISCOELASTICORTHOTROPICPOWERLAW` | Marmot | 0 | 155 | 480 | [Marmot__LINEARVISCOELASTICORTHOTROPICPOWERLAW.md](Marmot__LINEARVISCOELASTICORTHOTROPICPOWERLAW.md) |
+| `LinearElastic` | Marmot | 36 | 246 | 353 | [Marmot__LinearElastic.md](Marmot__LinearElastic.md) |
+| `VONMISES` | Marmot | 0 | 256 | 379 | [Marmot__VONMISES.md](Marmot__VONMISES.md) |
+| `RANKINESOFTENINGPLASTICITY` | Marmot | 0 | 256 | 379 | [Marmot__RANKINESOFTENINGPLASTICITY.md](Marmot__RANKINESOFTENINGPLASTICITY.md) |
+| `B4` | Marmot | 0 | 232 | 403 | [Marmot__B4.md](Marmot__B4.md) |
+| `MICROPLANEM7` | Marmot | 0 | 232 | 403 | [Marmot__MICROPLANEM7.md](Marmot__MICROPLANEM7.md) |
+| `RANKINEDAMAGEPLASTICITY` | Marmot | 0 | 232 | 403 | [Marmot__RANKINEDAMAGEPLASTICITY.md](Marmot__RANKINEDAMAGEPLASTICITY.md) |
+| `LINEARVISCOELASTICWIECHERT` | Marmot | 0 | 232 | 403 | [Marmot__LINEARVISCOELASTICWIECHERT.md](Marmot__LINEARVISCOELASTICWIECHERT.md) |
+| `LINEARVISCOELASTICPOWERLAW` | Marmot | 0 | 232 | 403 | [Marmot__LINEARVISCOELASTICPOWERLAW.md](Marmot__LINEARVISCOELASTICPOWERLAW.md) |
+| `LINEARVISCOELASTICORTHOTROPICPOWERLAW` | Marmot | 0 | 232 | 403 | [Marmot__LINEARVISCOELASTICORTHOTROPICPOWERLAW.md](Marmot__LINEARVISCOELASTICORTHOTROPICPOWERLAW.md) |
 | `IsotropicLinearElasticity` | MFront | 24 | 232 | 379 | [MFront__IsotropicLinearElasticity.md](MFront__IsotropicLinearElasticity.md) |
 | `HoekBrownC2` | MFront | 24 | 232 | 379 | [MFront__HoekBrownC2.md](MFront__HoekBrownC2.md) |
 

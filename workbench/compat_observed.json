@@ -1,0 +1,527 @@
+{
+  "version": 1,
+  "signatures": [
+    {
+      "family": "marmot",
+      "solver": "CompositionalMultiphaseFVM",
+      "physics": [
+        "compositional-multiphase",
+        "contact",
+        "poromechanics"
+      ],
+      "runs": 3,
+      "pass": 0,
+      "fail": 3,
+      "timeout": 0,
+      "blocked": 1,
+      "stage": "solver",
+      "samples": [
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_multiphasePoromechanics_curvedFrac_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/multiphasePoromechanics_FaultModel_smoke.xml",
+        "poromechanicsFractures/test/Contact/AugmentedLagrangianMultipliers/ALM_multiphasePoromechanics_curvedFrac_smoke.xml",
+        "poromechanicsFractures/test/Contact/LagrangianMultipliers/multiphasePoromechanics_FaultModel_smoke.xml"
+      ],
+      "verdict": "incompatible",
+      "reason": "incompatible.runtime.solver",
+      "message": "marmot has failed on every observed deck with the solver 'CompositionalMultiphaseFVM' and physics (compositional-multiphase, contact, poromechanics): 3 of 3 runs did not converge or aborted, none passed. The run stage refuses it up front -- use built-in GEOS, or pick a different model for this deck."
+    },
+    {
+      "family": "marmot",
+      "solver": "Hydrofracture",
+      "physics": [
+        "fracture-generation",
+        "hydraulic-fracturing",
+        "single-phase-flow",
+        "solid-mechanics"
+      ],
+      "runs": 38,
+      "pass": 16,
+      "fail": 15,
+      "timeout": 7,
+      "blocked": 2,
+      "stage": "solver",
+      "samples": [
+        "hydraulicFracturing/heterogeneousInSitu_benchmark.xml",
+        "hydraulicFracturing/heterogeneousInSitu_smoke.xml",
+        "hydraulicFracturing/kgdToughness_Leakoff_Dominated_benchmark.xml",
+        "hydraulicFracturing/kgdToughness_Leakoff_Dominated_smoke.xml",
+        "hydraulicFracturing/kgdToughness_Storage_Dominated_benchmark.xml",
+        "hydraulicFracturing/kgdToughness_Storage_Dominated_smoke.xml",
+        "hydraulicFracturing/hydrofractureSinglePhase2d.xml",
+        "hydraulicFracturing/kgdToughnessDominated_benchmark.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "marmot on the solver 'Hydrofracture' with physics (fracture-generation, hydraulic-fracturing, single-phase-flow, solid-mechanics) is unreliable: 22 of 38 observed runs failed, 16 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "marmot",
+      "solver": "SinglePhaseFVM",
+      "physics": [
+        "contact",
+        "fracture-generation",
+        "poromechanics",
+        "single-phase-flow"
+      ],
+      "runs": 41,
+      "pass": 14,
+      "fail": 20,
+      "timeout": 7,
+      "blocked": 6,
+      "stage": "solver",
+      "samples": [
+        "thermoPoromechanicsFractures/ThermoPoroElastic_conforming_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_inclinedFault_ISG_DruckerPrager_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/PoroElastic_ALM_conformingFracture_2d_openingFrac_horizontal_sequential_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/PoroElastic_ALM_conformingFracture_2d_openingFrac_vertical_sequential_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/ExponentialDecayPermeability_conformingFracture_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/PoroElastic_conformingFracture_2d_faultSlip_sequential_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/PoroElastic_conformingFracture_2d_faultSlip_sequential_benchmark.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/PoroElastic_conformingFracture_2d_faultSlip_BartonBandis_smoke.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "marmot on the solver 'SinglePhaseFVM' with physics (contact, fracture-generation, poromechanics, single-phase-flow) is unreliable: 27 of 41 observed runs failed, 14 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "marmot",
+      "solver": "SinglePhaseFVM",
+      "physics": [
+        "contact",
+        "poromechanics",
+        "single-phase-flow"
+      ],
+      "runs": 23,
+      "pass": 0,
+      "fail": 21,
+      "timeout": 2,
+      "blocked": 1,
+      "stage": "solver",
+      "samples": [
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_inclinedFault_ESG_friction_cohesion_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_inclinedFault_ESG_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_singlephasePoromechanics_curvedFrac_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/verticalFault_stable_ESG_benchmark.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/verticalFault_stable_ESG_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/verticalFault_unstable_ESG_benchmark.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/verticalFault_unstable_ESG_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/PoroElastic_dfm_PEBICrack_iterative_smoke.xml"
+      ],
+      "verdict": "incompatible",
+      "reason": "incompatible.runtime.solver",
+      "message": "marmot has failed on every observed deck with the solver 'SinglePhaseFVM' and physics (contact, poromechanics, single-phase-flow): 23 of 23 runs did not converge or aborted, none passed. The run stage refuses it up front -- use built-in GEOS, or pick a different model for this deck."
+    },
+    {
+      "family": "marmot",
+      "solver": "SinglePhaseFVM",
+      "physics": [
+        "contact",
+        "poromechanics",
+        "single-phase-flow",
+        "well"
+      ],
+      "runs": 6,
+      "pass": 0,
+      "fail": 6,
+      "timeout": 0,
+      "blocked": 2,
+      "stage": "solver",
+      "samples": [
+        "poromechanicsFractures/Contact/LagrangianMultipliers/singlePhasePoromechanics_FaultModel_well_fim_new_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/singlePhasePoromechanics_FaultModel_well_seq_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/singlePhasePoromechanics_WellInFault_fim_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/singlePhasePoromechanics_WellInFault_seq_smoke.xml",
+        "poromechanicsFractures/test/Contact/LagrangianMultipliers/singlePhasePoromechanics_FaultModel_well_fim_new_smoke.xml",
+        "poromechanicsFractures/test/Contact/LagrangianMultipliers/singlePhasePoromechanics_FaultModel_well_seq_smoke.xml",
+        "poromechanicsFractures/test/Contact/LagrangianMultipliers/singlePhasePoromechanics_WellInFault_fim_smoke.xml",
+        "poromechanicsFractures/test/Contact/LagrangianMultipliers/singlePhasePoromechanics_WellInFault_seq_smoke.xml"
+      ],
+      "verdict": "incompatible",
+      "reason": "incompatible.runtime.solver",
+      "message": "marmot has failed on every observed deck with the solver 'SinglePhaseFVM' and physics (contact, poromechanics, single-phase-flow, well): 6 of 6 runs did not converge or aborted, none passed. The run stage refuses it up front -- use built-in GEOS, or pick a different model for this deck."
+    },
+    {
+      "family": "marmot",
+      "solver": "SinglePhaseFVM",
+      "physics": [
+        "fracture-generation",
+        "poromechanics",
+        "single-phase-flow",
+        "solid-mechanics-fractures"
+      ],
+      "runs": 15,
+      "pass": 10,
+      "fail": 1,
+      "timeout": 4,
+      "blocked": 3,
+      "stage": "solver",
+      "samples": [
+        "poromechanicsFractures/EDFM/PoroElastic_efem-edfm_eggModel_large.xml",
+        "poromechanicsFractures/EDFM/PoroElastic_efem-edfm_eggModel_small.xml",
+        "poromechanicsFractures/EDFM/PoroElastic_efem-edfm_pennyCrack_smoke.xml",
+        "poromechanicsFractures/EDFM/PoroElastic_efem-edfm_inclinedFrac_benchmark.xml",
+        "poromechanicsFractures/EDFM/PoroElastic_efem-edfm_pennyCrack_benchmark.xml",
+        "poromechanicsFractures/EDFM/PoroElastic_efem-edfm_verticalFrac_benchmark.xml",
+        "thermoPoromechanicsFractures/ThermoPoroElastic_efem-edfm_eggModel_small.xml",
+        "thermoPoromechanicsFractures/ThermoPoroElastic_efem-edfm_verticalFrac_benchmark.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "marmot on the solver 'SinglePhaseFVM' with physics (fracture-generation, poromechanics, single-phase-flow, solid-mechanics-fractures) is unreliable: 5 of 15 observed runs failed, 10 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "marmot",
+      "solver": "SinglePhaseFVM",
+      "physics": [
+        "poromechanics",
+        "single-phase-flow",
+        "solid-mechanics"
+      ],
+      "runs": 51,
+      "pass": 33,
+      "fail": 5,
+      "timeout": 13,
+      "blocked": 9,
+      "stage": "solver",
+      "samples": [
+        "wellbore/CasedThermoElasticWellbore_smoke.xml",
+        "multiscalePreconditioner/singlePhasePoromechanics/cube_amg.xml",
+        "poromechanics/PoroDruckerPragerWellbore_benchmark.xml",
+        "poromechanics/PoroDruckerPragerWellbore_smoke.xml",
+        "poromechanics/PoroElastic_CarmanKozenyPermeability_fim_smoke.xml",
+        "poromechanics/PoroElastic_CarmanKozenyPermeability_sequential_smoke.xml",
+        "poromechanics/PoroElastic_staircase_singlephase_3d_fim_stab.xml",
+        "poromechanics/PoroElastic_staircase_singlephase_3d_sequential_stab.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "marmot on the solver 'SinglePhaseFVM' with physics (poromechanics, single-phase-flow, solid-mechanics) is unreliable: 18 of 51 observed runs failed, 33 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "marmot",
+      "solver": "SolidMechanicsAugmentedLagrangianContact",
+      "physics": [
+        "contact",
+        "fracture-generation"
+      ],
+      "runs": 14,
+      "pass": 7,
+      "fail": 6,
+      "timeout": 1,
+      "blocked": 0,
+      "stage": "solver",
+      "samples": [
+        "lagrangianContactMechanics/ALM_slippingFault_vertical_smoke.xml",
+        "lagrangianContactMechanics/ALM_PassingCrack_smoke.xml",
+        "lagrangianContactMechanics/ALM_slippingFault_horizontal_smoke.xml",
+        "lagrangianContactMechanics/ALM_slippingFault_vertical_smoke.xml",
+        "lagrangianContactMechanics/ALM_SimpleCubes_smoke.xml",
+        "lagrangianContactMechanics/ALM_Sneddon_benchmark.xml",
+        "lagrangianContactMechanics/ALM_TFrac_benchmark.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "marmot on the solver 'SolidMechanicsAugmentedLagrangianContact' with physics (contact, fracture-generation) is unreliable: 7 of 14 observed runs failed, 7 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "marmot",
+      "solver": "SolidMechanicsLagrangeContact",
+      "physics": [
+        "contact",
+        "fracture-generation"
+      ],
+      "runs": 15,
+      "pass": 1,
+      "fail": 7,
+      "timeout": 7,
+      "blocked": 0,
+      "stage": "solver",
+      "samples": [
+        "lagrangianContactMechanics/ContactMechanics_PassingCrack_smoke.xml",
+        "lagrangianContactMechanics/ContactMechanics_Sneddon_benchmark.xml",
+        "lagrangianContactMechanics/ContactMechanics_TFrac_iterative_smoke.xml",
+        "lagrangianContactMechanics/ContactMechanics_SimpleCubes_smoke.xml",
+        "lagrangianContactMechanics/ContactMechanics_SingleFracCompression_benchmark.xml",
+        "lagrangianContactMechanics/ContactMechanics_SingleFracCompression_smoke.xml",
+        "lagrangianContactMechanics/ContactMechanics_slippingFault_horizontal_smoke.xml",
+        "lagrangianContactMechanics/ContactMechanics_slippingFault_vertical_smoke.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "marmot on the solver 'SolidMechanicsLagrangeContact' with physics (contact, fracture-generation) is unreliable: 14 of 15 observed runs failed, 1 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "marmot",
+      "solver": "SolidMechanicsLagrangianFEM",
+      "physics": [
+        "solid-mechanics"
+      ],
+      "runs": 41,
+      "pass": 30,
+      "fail": 8,
+      "timeout": 3,
+      "blocked": 16,
+      "stage": "solver",
+      "samples": [
+        "solidMechanics/ExtendedDruckerPragerWellbore_benchmark.xml",
+        "solidMechanics/ExtendedDruckerPragerWellbore_smoke.xml",
+        "solidMechanics/beamBending_hybridHexPrism_smoke.xml",
+        "solidMechanics/beamBending_vem_benchmark.xml",
+        "solidMechanics/beamBending_vem_smoke.xml",
+        "solidMechanics/beamBending_vem_tetra_smoke.xml",
+        "solidMechanics/benchmarks/SSLE-QS-small.xml",
+        "solidMechanics/sedov_ssle_benchmark2.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "marmot on the solver 'SolidMechanicsLagrangianFEM' with physics (solid-mechanics) is unreliable: 11 of 41 observed runs failed, 30 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "mfront",
+      "solver": "CompositionalMultiphaseFVM",
+      "physics": [
+        "compositional-multiphase",
+        "contact",
+        "poromechanics"
+      ],
+      "runs": 3,
+      "pass": 0,
+      "fail": 3,
+      "timeout": 0,
+      "blocked": 1,
+      "stage": "solver",
+      "samples": [
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_multiphasePoromechanics_curvedFrac_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/multiphasePoromechanics_FaultModel_smoke.xml",
+        "poromechanicsFractures/test/Contact/AugmentedLagrangianMultipliers/ALM_multiphasePoromechanics_curvedFrac_smoke.xml",
+        "poromechanicsFractures/test/Contact/LagrangianMultipliers/multiphasePoromechanics_FaultModel_smoke.xml"
+      ],
+      "verdict": "incompatible",
+      "reason": "incompatible.runtime.solver",
+      "message": "mfront has failed on every observed deck with the solver 'CompositionalMultiphaseFVM' and physics (compositional-multiphase, contact, poromechanics): 3 of 3 runs did not converge or aborted, none passed. The run stage refuses it up front -- use built-in GEOS, or pick a different model for this deck."
+    },
+    {
+      "family": "mfront",
+      "solver": "Hydrofracture",
+      "physics": [
+        "fracture-generation",
+        "hydraulic-fracturing",
+        "single-phase-flow",
+        "solid-mechanics"
+      ],
+      "runs": 38,
+      "pass": 2,
+      "fail": 21,
+      "timeout": 15,
+      "blocked": 2,
+      "stage": "solver",
+      "samples": [
+        "hydraulicFracturing/kgdEdgeBased_C3D6_smoke.xml",
+        "hydraulicFracturing/heterogeneousInSitu_benchmark.xml",
+        "hydraulicFracturing/heterogeneousInSitu_smoke.xml",
+        "hydraulicFracturing/Sneddon_hydroFrac_benchmark.xml",
+        "hydraulicFracturing/kgdEdgeBased_C3D6_smoke.xml",
+        "hydraulicFracturing/kgdNodeBased_C3D6_smoke.xml",
+        "hydraulicFracturing/kgdToughness_Leakoff_Dominated_benchmark.xml",
+        "hydraulicFracturing/kgdToughness_Leakoff_Dominated_smoke.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "mfront on the solver 'Hydrofracture' with physics (fracture-generation, hydraulic-fracturing, single-phase-flow, solid-mechanics) is unreliable: 36 of 38 observed runs failed, 2 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "mfront",
+      "solver": "SinglePhaseFVM",
+      "physics": [
+        "contact",
+        "fracture-generation",
+        "poromechanics",
+        "single-phase-flow"
+      ],
+      "runs": 41,
+      "pass": 14,
+      "fail": 27,
+      "timeout": 0,
+      "blocked": 6,
+      "stage": "solver",
+      "samples": [
+        "thermoPoromechanicsFractures/ThermoPoroElastic_conforming_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_inclinedFault_ISG_DruckerPrager_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/PoroElastic_ALM_conformingFracture_2d_openingFrac_horizontal_sequential_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/PoroElastic_ALM_conformingFracture_2d_openingFrac_vertical_sequential_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/ExponentialDecayPermeability_conformingFracture_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/PoroElastic_conformingFracture_2d_faultSlip_BartonBandis_benchmark.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/PoroElastic_conformingFracture_2d_faultSlip_BartonBandis_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/PoroElastic_conformingFracture_2d_faultSlip_benchmark.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "mfront on the solver 'SinglePhaseFVM' with physics (contact, fracture-generation, poromechanics, single-phase-flow) is unreliable: 27 of 41 observed runs failed, 14 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "mfront",
+      "solver": "SinglePhaseFVM",
+      "physics": [
+        "contact",
+        "poromechanics",
+        "single-phase-flow"
+      ],
+      "runs": 23,
+      "pass": 0,
+      "fail": 23,
+      "timeout": 0,
+      "blocked": 1,
+      "stage": "solver",
+      "samples": [
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_inclinedFault_ESG_friction_cohesion_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_inclinedFault_ESG_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_singlephasePoromechanics_curvedFrac_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/verticalFault_stable_ESG_benchmark.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/verticalFault_stable_ESG_smoke.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/verticalFault_unstable_ESG_benchmark.xml",
+        "poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/verticalFault_unstable_ESG_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/PoroElastic_dfm_PEBICrack_iterative_smoke.xml"
+      ],
+      "verdict": "incompatible",
+      "reason": "incompatible.runtime.solver",
+      "message": "mfront has failed on every observed deck with the solver 'SinglePhaseFVM' and physics (contact, poromechanics, single-phase-flow): 23 of 23 runs did not converge or aborted, none passed. The run stage refuses it up front -- use built-in GEOS, or pick a different model for this deck."
+    },
+    {
+      "family": "mfront",
+      "solver": "SinglePhaseFVM",
+      "physics": [
+        "contact",
+        "poromechanics",
+        "single-phase-flow",
+        "well"
+      ],
+      "runs": 6,
+      "pass": 0,
+      "fail": 6,
+      "timeout": 0,
+      "blocked": 2,
+      "stage": "solver",
+      "samples": [
+        "poromechanicsFractures/Contact/LagrangianMultipliers/singlePhasePoromechanics_FaultModel_well_fim_new_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/singlePhasePoromechanics_WellInFault_fim_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/singlePhasePoromechanics_FaultModel_well_seq_smoke.xml",
+        "poromechanicsFractures/Contact/LagrangianMultipliers/singlePhasePoromechanics_WellInFault_seq_smoke.xml",
+        "poromechanicsFractures/test/Contact/LagrangianMultipliers/singlePhasePoromechanics_FaultModel_well_fim_new_smoke.xml",
+        "poromechanicsFractures/test/Contact/LagrangianMultipliers/singlePhasePoromechanics_FaultModel_well_seq_smoke.xml",
+        "poromechanicsFractures/test/Contact/LagrangianMultipliers/singlePhasePoromechanics_WellInFault_fim_smoke.xml",
+        "poromechanicsFractures/test/Contact/LagrangianMultipliers/singlePhasePoromechanics_WellInFault_seq_smoke.xml"
+      ],
+      "verdict": "incompatible",
+      "reason": "incompatible.runtime.solver",
+      "message": "mfront has failed on every observed deck with the solver 'SinglePhaseFVM' and physics (contact, poromechanics, single-phase-flow, well): 6 of 6 runs did not converge or aborted, none passed. The run stage refuses it up front -- use built-in GEOS, or pick a different model for this deck."
+    },
+    {
+      "family": "mfront",
+      "solver": "SinglePhaseFVM",
+      "physics": [
+        "poromechanics",
+        "single-phase-flow",
+        "solid-mechanics"
+      ],
+      "runs": 51,
+      "pass": 15,
+      "fail": 18,
+      "timeout": 18,
+      "blocked": 9,
+      "stage": "solver",
+      "samples": [
+        "poromechanics/PoroDelftEggWellbore_smoke.xml",
+        "wellbore/CasedThermoElasticWellbore_smoke.xml",
+        "thermoPoromechanics/ThermoPoroElastic_consolidation_smoke_fim.xml",
+        "initialization/gravityInducedStress_initialization_benchmark.xml",
+        "initialization/userdefinedStress_initialization_benchmark.xml",
+        "multiscalePreconditioner/singlePhasePoromechanics/cube_amg.xml",
+        "poromechanics/PoroDruckerPragerWellbore_benchmark.xml",
+        "poromechanics/PoroDruckerPragerWellbore_smoke.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "mfront on the solver 'SinglePhaseFVM' with physics (poromechanics, single-phase-flow, solid-mechanics) is unreliable: 36 of 51 observed runs failed, 15 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "mfront",
+      "solver": "SolidMechanicsAugmentedLagrangianContact",
+      "physics": [
+        "contact",
+        "fracture-generation"
+      ],
+      "runs": 14,
+      "pass": 3,
+      "fail": 10,
+      "timeout": 1,
+      "blocked": 0,
+      "stage": "solver",
+      "samples": [
+        "lagrangianContactMechanics/ALM_slippingFault_vertical_smoke.xml",
+        "lagrangianContactMechanics/ALM_PassingCrack_smoke.xml",
+        "lagrangianContactMechanics/ALM_SingleFracCompression_benchmark.xml",
+        "lagrangianContactMechanics/ALM_TFrac_benchmark.xml",
+        "lagrangianContactMechanics/ALM_Sneddon_benchmark.xml",
+        "lagrangianContactMechanics/ALM_slippingFault_horizontal_smoke.xml",
+        "lagrangianContactMechanics/ALM_slippingFault_vertical_smoke.xml",
+        "lagrangianContactMechanics/ALM_SimpleCubes_smoke.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "mfront on the solver 'SolidMechanicsAugmentedLagrangianContact' with physics (contact, fracture-generation) is unreliable: 11 of 14 observed runs failed, 3 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "mfront",
+      "solver": "SolidMechanicsLagrangeContact",
+      "physics": [
+        "contact",
+        "fracture-generation"
+      ],
+      "runs": 15,
+      "pass": 1,
+      "fail": 14,
+      "timeout": 0,
+      "blocked": 0,
+      "stage": "solver",
+      "samples": [
+        "lagrangianContactMechanics/ContactMechanics_PassingCrack_smoke.xml",
+        "lagrangianContactMechanics/ContactMechanics_SimpleCubes_smoke.xml",
+        "lagrangianContactMechanics/ContactMechanics_SingleFracCompression_smoke.xml",
+        "lagrangianContactMechanics/ContactMechanics_Sneddon_smoke.xml",
+        "lagrangianContactMechanics/ContactMechanics_TFrac_benchmark.xml",
+        "lagrangianContactMechanics/ContactMechanics_TFrac_iterative_smoke.xml",
+        "lagrangianContactMechanics/ContactMechanics_SingleFracCompression_benchmark.xml",
+        "lagrangianContactMechanics/ContactMechanics_TFrac_smoke.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "mfront on the solver 'SolidMechanicsLagrangeContact' with physics (contact, fracture-generation) is unreliable: 14 of 15 observed runs failed, 1 passed. The panel still offers it, labelled -- expect a non-convergence."
+    },
+    {
+      "family": "mfront",
+      "solver": "SolidMechanicsLagrangianFEM",
+      "physics": [
+        "solid-mechanics"
+      ],
+      "runs": 41,
+      "pass": 28,
+      "fail": 11,
+      "timeout": 2,
+      "blocked": 16,
+      "stage": "solver",
+      "samples": [
+        "solidMechanics/ExtendedDruckerPragerWellbore_benchmark.xml",
+        "solidMechanics/ExtendedDruckerPragerWellbore_smoke.xml",
+        "solidMechanics/beamBending_hybridHexPrism_smoke.xml",
+        "solidMechanics/beamBending_vem_benchmark.xml",
+        "solidMechanics/beamBending_vem_smoke.xml",
+        "solidMechanics/beamBending_vem_tetra_smoke.xml",
+        "solidMechanics/benchmarks/SSLE-QS-small.xml",
+        "solidMechanics/benchmarks/SSLE-io.xml"
+      ],
+      "verdict": "limited",
+      "reason": "limited.runtime.solver",
+      "message": "mfront on the solver 'SolidMechanicsLagrangianFEM' with physics (solid-mechanics) is unreliable: 13 of 41 observed runs failed, 28 passed. The panel still offers it, labelled -- expect a non-convergence."
+    }
+  ]
+}

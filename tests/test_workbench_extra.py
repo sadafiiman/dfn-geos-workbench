@@ -94,6 +94,20 @@ class TestCatalogExtra(unittest.TestCase):
 class TestCompatExtra(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
+        self._isolate_observed()
+
+    def _isolate_observed(self):
+        """Assert the static engine here; the learned rules are tested apart."""
+        self._obs_file = compat._OBSERVED_FILE
+        self._obs_cache = dict(compat._observed_cache)
+        compat._OBSERVED_FILE = self.tmp / "no-observed.json"
+        compat._observed_cache.clear()
+        self.addCleanup(self._restore_observed)
+
+    def _restore_observed(self):
+        compat._OBSERVED_FILE = self._obs_file
+        compat._observed_cache.clear()
+        compat._observed_cache.update(self._obs_cache)
 
     def test_unknown_family(self):
         c = cat("<Problem/>", self.tmp)
@@ -290,6 +304,10 @@ class TestMisc(unittest.TestCase):
 class TestCompatBranches(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
+        self._isolate_observed()
+
+    _isolate_observed = TestCompatExtra._isolate_observed
+    _restore_observed = TestCompatExtra._restore_observed
 
     def test_external_missing_data(self):
         text = ('<Problem><Solvers><SolidMechanicsLagrangianFEM name="s"/>'
