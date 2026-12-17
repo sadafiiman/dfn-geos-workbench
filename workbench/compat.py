@@ -171,6 +171,12 @@ def _external(catalog, model, ctx) -> CompatResult | None:
             "converge. Treat as experimental.", [unsafe])
     # model-specific
     if model is not None:
+        if family == "marmot" and (model.source or "") == "marmot/registered":
+            return CompatResult(
+                "incompatible", "incompatible.marmot-params",
+                f"Marmot {model.id} is registered in the solver but needs its "
+                "own full, calibrated property list, which the panel does not "
+                "package; supply it explicitly.", [])
         if model.required_physics and catalog.physics and \
                 not (set(model.required_physics) & set(catalog.physics)):
             return CompatResult(

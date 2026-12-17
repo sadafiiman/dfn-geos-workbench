@@ -315,6 +315,17 @@ class TestCompatBranches(unittest.TestCase):
         r = compat.evaluate(cat(text, self.tmp), "marmot")
         self.assertEqual(r.verdict, "limited")
 
+    def test_registered_marmot_without_spec_is_incompatible(self):
+        text = ("<Problem><Solvers><SolidMechanicsLagrangianFEM name='s'/>"
+                "</Solvers><Constitutive><ElasticIsotropic name='rock' "
+                "defaultYoungModulus='1e9' defaultPoissonRatio='0.2'/>"
+                "</Constitutive></Problem>")
+        model = D.ModelDescriptor(id="B4", family="marmot",
+                                  source="marmot/registered")
+        r = compat.evaluate(cat(text, self.tmp), "marmot", model)
+        self.assertEqual(r.verdict, "incompatible")
+        self.assertEqual(r.reason, "incompatible.marmot-params")
+
 
 class TestValidatorBranches(unittest.TestCase):
     SOLID = ("<Problem><Solvers><SolidMechanicsLagrangianFEM name='s'/>"

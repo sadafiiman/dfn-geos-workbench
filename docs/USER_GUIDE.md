@@ -670,8 +670,10 @@ The model list is grouped by what the solver image actually registers:
   `RANKINESOFTENINGPLASTICITY`: auto-mapped, they run from the deck's moduli.
 * **Registered in the solver — needs a full property list** — `B4`,
   `MICROPLANEM7`, `RANKINEDAMAGEPLASTICITY`, the Wiechert/PowerLaw
-  viscoelastics: the image knows them but they need their own calibrated
-  parameters; type the list (the panel names what is required).
+  viscoelastics: the image knows them, but each needs its own **calibrated**
+  parameter set (e.g. `B4` wants 22 values, `LINEARVISCOELASTICPOWERLAW` 7 with
+  power-law `m`, `n` and timescales). These are shown **disabled** in the model
+  dropdown — they are not selectable, so a run cannot fail on one.
 
 Models the image does **not** register (e.g. `GM7`, `HUGHESWINGET`,
 `DUVAUTLIONSVISCOSITY`) are not offered — they would fail with *“Material … not

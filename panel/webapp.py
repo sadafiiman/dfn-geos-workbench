@@ -1245,13 +1245,17 @@ class Handler(BaseHTTPRequestHandler):
         backend_pairs = [(CONST.BUILTIN, "built-in GEOS"),
                          (CONST.MARMOT, "Marmot"),
                          (CONST.MFRONT, "MFront")]
-        # Marmot models come from the unified registry (discovered set), with
-        # the curated hints as a fallback.
-        marmot_pairs = [(d.id, d.label or d.id)
+        # Marmot models come from the unified registry; the ones the panel
+        # cannot auto-map (registered but no property spec) are shown disabled.
+        marmot_pairs = [(d.id,
+                         (d.label or d.id) + ("" if d.source == "marmot"
+                                              else " — needs its own property list"
+                                                   " (not available)"),
+                         d.source != "marmot")
                         for d in unified_registry(panel.config)
                         if d.family == CONST.MARMOT]
         if not marmot_pairs:
-            marmot_pairs = [(m, m) for m in MAT.MARMOT_MODELS]
+            marmot_pairs = [(m, m, False) for m in MAT.MARMOT_MODELS]
         lib_pairs = [("", "built-in linear-elastic (automatic)"),
                      (MAT.HOEK_BROWN_LIBRARY_IN_IMAGE,
                       "Hoek–Brown C2 (in the solver image)")] + \
@@ -1261,10 +1265,15 @@ class Handler(BaseHTTPRequestHandler):
                      for name, path in _discovered_behaviours(panel.config, libs)]
 
         def opts(pairs, current):
-            return "".join(
-                f'<option value="{R.esc(v)}"'
-                f'{" selected" if v == current else ""}>{R.esc(label)}</option>'
-                for v, label in pairs)
+            out = []
+            for entry in pairs:
+                v, label = entry[0], entry[1]
+                dis = entry[2] if len(entry) > 2 else False
+                sel = " selected" if (v == current and not dis) else ""
+                disa = " disabled" if dis else ""
+                out.append(f'<option value="{R.esc(v)}"{sel}{disa}>'
+                           f'{R.esc(label)}</option>')
+            return "".join(out)
 
         rows = []
         for entry in entries:
@@ -1399,7 +1408,11 @@ class Handler(BaseHTTPRequestHandler):
         def _mopt(d, extra=""):
             label = d.id + (f" — {d.label}" if d.label and d.label != d.id
                             else "") + extra
-            return (f'<option value="{R.esc(d.id)}">{R.esc(label)}</option>')
+            if d.source != "marmot":      # registered but no property spec
+                return (f'<option value="{R.esc(d.id)}" disabled>'
+                        f'{R.esc(label)} (needs its own property list — '
+                        f'not available)</option>')
+            return f'<option value="{R.esc(d.id)}">{R.esc(label)}</option>'
 
         marmot_options = ""
         if _supported:
