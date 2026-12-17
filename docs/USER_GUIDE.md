@@ -688,6 +688,18 @@ and under the per-region table on the case page.
 > yield strength is too low for the load step — set a larger `yieldStress`, or
 > reduce the load step (`forceDt`/`maxEventDt` in the deck's `<Events>`).
 
+For an external model the panel also **relaxes the deck's nonlinear solver**:
+many samples ship `newtonMaxIter="2" maxTimeStepCuts="1"`, which a nonlinear
+model cannot satisfy, so it raises them to at least `25` / `10` (never lowers
+them) and records it in `logs/constitutive.log`:
+
+```
+SneddonRotated_benchmark__marmot.xml: solver relaxed: newtonMaxIter=25, maxTimeStepCuts=10
+```
+
+That is what lets a J2 run on a large benchmark converge (verified:
+`efemFractureMechanics/SneddonRotated_benchmark` → `rc=0`).
+
 ## 13. Editing a layer's parameters in the review
 
 The **Assign constitutive model per region** table (case page) is the editable

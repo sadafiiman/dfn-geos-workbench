@@ -299,5 +299,44 @@ class TestOutputTagging(unittest.TestCase):
             "rock": {"backend": "marmot"}}).startswith("regions-"))
 
 
+class TestSolverRelax(unittest.TestCase):
+    DECK = ('<?xml version="1.0"?><Problem><Solvers><S name="s">'
+            '<NonlinearSolverParameters newtonTol="1.0e-6" '
+            'newtonMaxIter="2" maxTimeStepCuts="1"/>'
+            '</S></Solvers></Problem>')
+
+    def test_raises_iter_and_cuts(self):
+        text, changed, note = CV.relax_solver(self.DECK)
+        self.assertTrue(changed)
+        self.assertIn('newtonMaxIter="25"', text)
+        self.assertIn('maxTimeStepCuts="10"', text)
+        self.assertIn("solver relaxed", note)
+
+    def test_never_lowers_a_generous_solver(self):
+        big = self.DECK.replace('"2"', '"50"').replace('"1"', '"20"')
+        _, changed, _ = CV.relax_solver(big)
+        self.assertFalse(changed)
+
+    def test_convert_case_relaxes_only_for_external(self):
+        tmp = Path(tempfile.mkdtemp(prefix="wb-rlx-"))
+        deck = ('<?xml version="1.0"?><Problem>'
+                '<Solvers><SolidMechanicsLagrangianFEM name="s">'
+                '<NonlinearSolverParameters newtonMaxIter="2" '
+                'maxTimeStepCuts="1"/></SolidMechanicsLagrangianFEM></Solvers>'
+                '<Constitutive><ElasticIsotropic name="rock" '
+                'defaultYoungModulus="1e10" defaultPoissonRatio="0.25"/>'
+                '</Constitutive></Problem>')
+        (tmp / "deck.xml").write_text(deck)
+        # built-in: untouched
+        CV.convert_case(tmp, tmp / "deck.xml", "builtin")
+        self.assertIn('newtonMaxIter="2"', (tmp / "deck.xml").read_text())
+        # external: relaxed in the variant
+        res = CV.convert_case(tmp, tmp / "deck.xml", "marmot",
+                              marmot_model="VONMISES")
+        text = res.deck.read_text()
+        self.assertIn('newtonMaxIter="25"', text)
+        self.assertIn('maxTimeStepCuts="10"', text)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -544,6 +544,39 @@ def output_tag(backend: str, *, marmot_model: str = "",
     return f"{backend}-{safe}"
 
 
+def relax_solver(deck_text: str, *, min_iter: int = 25,
+                 min_cuts: int = 10) -> tuple[str, bool, str]:
+    """Give a deck's nonlinear solver room to iterate (for external models).
+
+    A plastic / viscoelastic model needs more than a couple of Newton
+    iterations and at least one allowed time-step cut, but many sample decks
+    ship ``newtonMaxIter="2" maxTimeStepCuts="1"`` and never converge.  This
+    raises both to at least *min_iter* / *min_cuts* (it never lowers them).
+    """
+    try:
+        root = _parse(deck_text)
+    except ET.ParseError as exc:
+        return deck_text, False, f"not valid XML ({exc})"
+    changed = False
+    notes: list[str] = []
+    for nsp in root.iter("NonlinearSolverParameters"):
+        for attr, minimum in (("newtonMaxIter", min_iter),
+                              ("maxTimeStepCuts", min_cuts)):
+            raw = nsp.get(attr)
+            try:
+                cur = int(float(raw)) if raw not in (None, "") else None
+            except (TypeError, ValueError):
+                cur = None
+            if cur is None or cur < minimum:
+                nsp.set(attr, str(minimum))
+                changed = True
+                notes.append(f"{attr}={minimum}")
+    if not changed:
+        return deck_text, False, ""
+    return (_serialize(deck_text, root), True,
+            "solver relaxed: " + ", ".join(notes))
+
+
 def tag_output_root(deck_text: str, tag: str = "") -> tuple[str, bool, str]:
     """Set/normalize a deck's VTK output ``plotFileRoot``.
 
@@ -741,7 +774,7 @@ def _chain_files(deck: Path) -> list[Path]:
 def convert_case(case_dir: Path, deck: Path, backend: str, *,
                  suffix: str = "", assignments: dict | None = None,
                  wire_output: bool = True, fix_global_ids: bool = True,
-                 **opts) -> PrepareResult:
+                 adapt_solver: bool = True, **opts) -> PrepareResult:
     """Rewrite *deck* (and its includes) for *backend*, then wire output/repair.
 
     ``assignments`` selects the per-region (mixed) rewrite; otherwise every
@@ -831,4 +864,31 @@ def convert_case(case_dir: Path, deck: Path, backend: str, *,
             if f not in res.written:
                 res.written.append(f)
             res.report.append(f"{f.name}: {note}")
+    # An external (plastic/viscoelastic) model needs more Newton iterations and
+    # allowed time-step cuts than many sample decks ship — give it room.
+    external_run = (needs_rewrite(backend)
+                    or any((s.get("backend") or "").lower() in (MARMOT, MFRONT)
+                           for s in (assignments or {}).values()))
+    if adapt_solver and external_run:
+        seen2: set[Path] = set()
+        for f in [runnable, *chain]:
+            try:
+                rp = f.resolve()
+            except OSError:
+                continue
+            if rp in seen2 or not f.is_file():
+                continue
+            seen2.add(rp)
+            try:
+                text = f.read_text(errors="ignore")
+            except OSError:
+                continue
+            if "NonlinearSolverParameters" not in text:
+                continue
+            new_text, relaxed, note = relax_solver(text)
+            if relaxed:
+                f.write_text(new_text, encoding="utf-8")
+                if f not in res.written:
+                    res.written.append(f)
+                res.report.append(f"{f.name}: {note}")
     return res
