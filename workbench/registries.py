@@ -196,7 +196,7 @@ def marmot_registry(prefix: Path | str | None = None) -> list[ModelDescriptor]:
             notes="elastic" if spec.get("elastic") else ""))
     for name, hint in MARMOT_REGISTERED_NO_SPEC.items():
         out.append(ModelDescriptor(
-            id=name, family="marmot", label=f"{name} — {hint}",
+            id=name, family="marmot", label=hint,
             parameters=[], strain="", source="marmot/registered",
             notes="registered (needs its property list)"))
     return out
