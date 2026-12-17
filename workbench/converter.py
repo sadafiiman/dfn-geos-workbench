@@ -637,22 +637,36 @@ def convert_case(case_dir: Path, deck: Path, backend: str, *,
                             already=True)
 
     runnable = res.deck
-    # Post-process the runnable deck in place (output wiring).
+    # Post-process: wire the output into the file that owns <Events> (often an
+    # included *_base.xml), so the event uses the deck's real maxTime and does
+    # not conflict with an existing <Events> block.  Also repair GlobalIds
+    # across the whole include chain.
+    chain = _chain_files(runnable) if runnable.is_file() else []
     if wire_output and runnable.is_file():
-        text = runnable.read_text(errors="ignore")
+        target = runnable
+        for f in chain:
+            try:
+                if "<Events" in f.read_text(errors="ignore"):
+                    target = f
+                    break
+            except OSError:
+                continue
+        text = target.read_text(errors="ignore")
         new_text, added, note = inject_output(text)
         if added:
-            runnable.write_text(new_text, encoding="utf-8")
+            target.write_text(new_text, encoding="utf-8")
             res.output_added = True
-            if runnable not in res.written:
-                res.written.append(runnable)
-            res.report.append(f"{runnable.name}: {note}")
+            if target not in res.written:
+                res.written.append(target)
+            res.report.append(f"{target.name}: {note}")
         elif note:
-            res.report.append(f"{runnable.name}: {note}")
-    # Contract repair across the whole include chain.
+            res.report.append(f"{target.name}: {note}")
     if fix_global_ids and runnable.is_file():
-        for f in _chain_files(runnable):
-            text = f.read_text(errors="ignore")
+        for f in chain:
+            try:
+                text = f.read_text(errors="ignore")
+            except OSError:
+                continue
             if "useGlobalIds" not in text:
                 continue
             new_text, repaired = repair_global_ids(text, f.parent)
