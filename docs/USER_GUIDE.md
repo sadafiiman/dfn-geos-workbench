@@ -607,3 +607,23 @@ cd cases/<name>
 bash run_geos.sh          # re-run
 paraview "$(ls -1 *.pvd | tail -1)"
 ```
+
+## 11. Telling runs apart (built-in vs Marmot vs MFront)
+
+If you run the *same case* several times with different constitutive models
+(built-in, Marmot, MFront, or a per-region mix), each run writes its own
+ParaView output — the panel tags the VTK output root with the family, so the
+files never overwrite each other:
+
+```
+sneddon_embFrac__builtin.pvd   + sneddon_embFrac__builtin/…      (built-in GEOS)
+sneddon_embFrac__marmot.pvd    + sneddon_embFrac__marmot/…       (Marmot)
+sneddon_embFrac__mfront.pvd    + sneddon_embFrac__mfront/…       (MFront)
+sneddon_embFrac__regions.pvd   + sneddon_embFrac__regions/…      (per-region mix)
+```
+
+So **Download results (.zip)** keeps one time series per family: open the
+`*.pvd` whose suffix matches the model you want to compare. The rewrite of each
+run (which model replaced which solid, parameters, output wiring) is recorded
+in `logs/constitutive.log`, and each job's full solver output in
+`logs/job_<id>.log`.

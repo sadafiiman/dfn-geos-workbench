@@ -204,5 +204,37 @@ class TestConvertCase(unittest.TestCase):
         self.assertIn("Marmot", _tags((tmp / "base__marmot.xml").read_text()))
 
 
+class TestOutputTagging(unittest.TestCase):
+    VTK = ('<?xml version="1.0"?><Problem><Outputs>'
+           '<VTK name="vtkOutput" plotFileRoot="root"/></Outputs></Problem>')
+
+    def test_appends_tag_to_root(self):
+        text, changed, note = CV.tag_output_root(self.VTK, "marmot")
+        self.assertTrue(changed)
+        self.assertIn('plotFileRoot="root__marmot"', text)
+
+    def test_uses_output_name_without_root(self):
+        deck = ('<?xml version="1.0"?><Problem><Outputs>'
+                '<VTK name="vtkOutput"/></Outputs></Problem>')
+        text, changed, _ = CV.tag_output_root(deck, "builtin")
+        self.assertTrue(changed)
+        self.assertIn('plotFileRoot="vtkOutput__builtin"', text)
+
+    def test_idempotent_and_empty_tag(self):
+        text, changed, _ = CV.tag_output_root(self.VTK, "mfront")
+        text2, changed2, _ = CV.tag_output_root(text, "mfront")
+        self.assertFalse(changed2)
+        self.assertEqual(text, text2)
+        _, changed3, _ = CV.tag_output_root(self.VTK, "")
+        self.assertFalse(changed3)
+
+    def test_convert_case_tags_builtin(self):
+        tmp = Path(tempfile.mkdtemp(prefix="wb-tag-"))
+        (tmp / "deck.xml").write_text(self.VTK)
+        CV.convert_case(tmp, tmp / "deck.xml", "builtin")
+        self.assertIn('plotFileRoot="root__builtin"',
+                      (tmp / "deck.xml").read_text())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

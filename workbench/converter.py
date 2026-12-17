@@ -447,6 +447,38 @@ _DS_FILE_RE = re.compile(r'<DataSet\b[^>]*\bfile\s*=\s*"([^"]+)"')
 _GLOBALIDS_RE = re.compile(r'Name\s*=\s*"GlobalIds"', re.I)
 
 
+def tag_output_root(deck_text: str, tag: str) -> tuple[str, bool, str]:
+    """Give a deck's VTK output a backend-specific ``plotFileRoot``.
+
+    Without this, every run of the same case (built-in / Marmot / MFront /
+    per-region) writes to the *same* ``<plotFileRoot>.pvd`` folder and the last
+    run overwrites the previous ones, so the results ZIP could not be
+    attributed to a model.  Appends ``__<tag>`` to the root (or the output name
+    when no root is set).
+    """
+    if not tag:
+        return deck_text, False, ""
+    try:
+        root = _parse(deck_text)
+    except ET.ParseError as exc:
+        return deck_text, False, f"not valid XML ({exc})"
+    suffix = f"__{tag}"
+    changed = False
+    names: list[str] = []
+    for outs in root.iter("Outputs"):
+        for child in list(outs):
+            if not (isinstance(child.tag, str) and child.tag == "VTK"):
+                continue
+            base = child.get("plotFileRoot") or child.get("name") or "vtkOutput"
+            if not base.endswith(suffix):
+                child.set("plotFileRoot", f"{base}{suffix}")
+                changed = True
+            names.append(child.get("plotFileRoot"))
+    if not changed:
+        return deck_text, False, ""
+    return _serialize(deck_text, root), True, "output root -> " + ", ".join(names)
+
+
 def _vtk_has_global_ids(path: Path, _seen=None) -> bool | None:
     """True/False/None (unknown) whether *path* carries ``GlobalIds`` arrays."""
     _seen = _seen or set()
@@ -676,4 +708,29 @@ def convert_case(case_dir: Path, deck: Path, backend: str, *,
                 res.report.append(
                     f"{f.name}: useGlobalIds=0 (mesh lacks GlobalIds: "
                     f"{', '.join(repaired)})")
+    # Tag the VTK output root so each model's run writes its own .pvd/folder
+    # (built-in vs Marmot vs MFront vs per-region), instead of overwriting.
+    tag = (REGIONS_SUFFIX if assignments else
+           backend if needs_rewrite(backend) else "builtin")
+    seen_files: set[Path] = set()
+    for f in [runnable, *chain]:
+        try:
+            rp = f.resolve()
+        except OSError:
+            continue
+        if rp in seen_files or not f.is_file():
+            continue
+        seen_files.add(rp)
+        try:
+            text = f.read_text(errors="ignore")
+        except OSError:
+            continue
+        if "<VTK" not in text:
+            continue
+        new_text, tagged, note = tag_output_root(text, tag)
+        if tagged:
+            f.write_text(new_text, encoding="utf-8")
+            if f not in res.written:
+                res.written.append(f)
+            res.report.append(f"{f.name}: {note}")
     return res
