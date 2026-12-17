@@ -698,9 +698,11 @@ def case_results_html(case_id: int, jobs: list, deck) -> str:
                 f'<a class="btn primary" href="/case/{case_id}/download.zip">'
                 '⬇ Download results (.zip)</a></div>'
                 '<p class="muted">One ParaView time series per model run — '
-                'open the <code>.pvd</code> whose name matches the model '
-                '(<code>*__builtin</code> · <code>*__marmot</code> · '
-                '<code>*__mfront</code> · <code>*__regions</code>).</p>'
+                'open the <code>.pvd</code> named after the family and '
+                '<b>model</b> (e.g. <code>*__marmot-LinearElastic</code>, '
+                '<code>*__marmot-VONMISES</code>, '
+                '<code>*__mfront-&lt;behaviour&gt;</code>); a built-in run keeps '
+                'the deck\'s own name.</p>'
                 '<table><thead><tr><th>Model</th><th>ParaView (.pvd)</th>'
                 '<th>outputs</th><th>when</th><th></th></tr></thead><tbody>'
                 + "".join(rows) + '</tbody></table></div>')
@@ -1115,41 +1117,52 @@ class Handler(BaseHTTPRequestHandler):
 
         params = case["params"]
         backend_name = (params.get("constitutive") or CONST.BUILTIN).strip().lower()
-        if backend_name == CONST.MARMOT:
-            detail = ("Marmot model <code>%s</code>" % R.esc(
-                params.get("marmot_model") or "LinearElastic"))
-            detail += (", properties <code>%s</code>" % R.esc(params["marmot_properties"])
-                       if params.get("marmot_properties")
-                       else ", properties mapped from the deck's elastic moduli")
-        elif backend_name == CONST.MFRONT:
-            lib = params.get("mfront_library") or ""
-            behaviour = (params.get("mfront_behaviour") or "").strip()
-            if behaviour:
-                detail = ("MFront behaviour <code>%s</code>" % R.esc(behaviour))
-            elif lib:
-                detail = "MFront (behaviour name not set)"
-            else:
-                detail = ("MFront — the panel's built-in linear-elastic "
-                          "behaviour, prepared automatically")
-            if lib:
-                detail += " from <code>%s</code>" % R.esc(Path(lib).name)
-            if not params.get("mfront_properties"):
-                detail += (", properties mapped from the deck's elastic moduli"
-                           if behaviour or not lib else "")
+        marmot_model = params.get("marmot_model") or "LinearElastic"
+        marmot_props = params.get("marmot_properties") or ""
+        mfront_lib = params.get("mfront_library") or ""
+        mfront_behaviour = (params.get("mfront_behaviour") or "").strip()
+        mfront_props = params.get("mfront_properties") or ""
+
+        marmot_detail = (f"Marmot model <code>{R.esc(marmot_model)}</code>"
+                         + (f", properties <code>{R.esc(marmot_props)}</code>"
+                            if marmot_props else
+                            ", properties mapped from the deck's elastic moduli"))
+        if mfront_behaviour:
+            mfront_detail = ("MFront behaviour <code>%s</code>"
+                             % R.esc(mfront_behaviour))
+        elif mfront_lib:
+            mfront_detail = "MFront (behaviour name not set)"
         else:
-            detail = "Built-in GEOS models — the deck runs as uploaded."
-        if CONST.needs_rewrite(backend_name):
-            image = panel.config.geos_mat_image()
-            image_html = (f"<code>{R.esc(image)}</code>" if image else
-                          "<span class=\"warn\">no dfn-geos-mat image found</span>")
-            detail += (f"""<p class="muted">The deck's
-            <code>&lt;Constitutive&gt;</code> solid model is replaced (its name
-            kept) and the case runs in {image_html}. The variant deck(s) are
-            written next to the originals as
-            <code>*__{R.esc(backend_name)}.xml</code>; the rewrite report is in
-            <code>logs/constitutive.log</code>.</p>""")
-        constitutive_html = (f"<div class='card'><h3>Constitutive model</h3>"
-                             f"<p>{detail}</p></div>")
+            mfront_detail = ("MFront — the panel's built-in linear-elastic "
+                             "behaviour, prepared automatically")
+        if mfront_lib:
+            mfront_detail += " from <code>%s</code>" % R.esc(Path(mfront_lib).name)
+        if not mfront_props:
+            mfront_detail += ", properties mapped from the deck's elastic moduli"
+        builtin_detail = "Built-in GEOS models — the deck runs as uploaded."
+
+        def _cfg_row(name: str, detail: str, backend: str) -> str:
+            active = ("<span class='badge badge-done'>active</span> "
+                      if backend == backend_name else "")
+            return f"<tr><td>{active}<b>{name}</b></td><td>{detail}</td></tr>"
+
+        image = panel.config.geos_mat_image()
+        image_html = (f"<code>{R.esc(image)}</code>" if image else
+                      "<span class=\"warn\">no dfn-geos-mat image found</span>")
+        constitutive_html = (
+            "<div class='card'><div class='card-head'><h3>Constitutive model"
+            "</h3><span class='muted'>each family keeps its own settings"
+            "</span></div><table><tbody>"
+            + _cfg_row("Built-in GEOS", builtin_detail, CONST.BUILTIN)
+            + _cfg_row("Marmot", marmot_detail, CONST.MARMOT)
+            + _cfg_row("MFront", mfront_detail, CONST.MFRONT)
+            + "</tbody></table>"
+            + "<p class='muted'>The <b>active</b> family replaces the deck's "
+              "solid in a <code>*__marmot.xml</code> / <code>*__mfront.xml</code> "
+              f"variant and runs in {image_html}. Switching family does not "
+              "clear the other's settings; per-region assignments override this. "
+              "The rewrite report is in <code>logs/constitutive.log</code>.</p>"
+              "</div>")
         # per-region review: which model each layer/zone uses, with values
         deck = _resolve_deck(case, cdir)
         results_html = case_results_html(case_id, jobs, deck)

@@ -624,11 +624,16 @@ ParaView output — the panel tags the VTK output root with the family, so the
 files never overwrite each other (a built-in run keeps the deck's own root):
 
 ```
-sneddon_embFrac.pvd            + sneddon_embFrac/…            (built-in GEOS)
-sneddon_embFrac__marmot.pvd    + sneddon_embFrac__marmot/…    (Marmot)
-sneddon_embFrac__mfront.pvd    + sneddon_embFrac__mfront/…    (MFront)
-sneddon_embFrac__regions.pvd   + sneddon_embFrac__regions/…   (per-region mix)
+sneddon_embFrac.pvd                       (built-in GEOS — the deck's own root)
+sneddon_embFrac__marmot-LinearElastic.pvd (Marmot, LinearElastic)
+sneddon_embFrac__marmot-VONMISES.pvd      (Marmot, J2 plasticity)
+sneddon_embFrac__mfront-HoekBrownC2.pvd   (MFront, HoekBrownC2)
+sneddon_embFrac__regions-1a2b.pvd         (per-region mix)
 ```
+
+So running the **same case** with different models (e.g. LinearElastic, then
+J2, then MFront) leaves **one time series per model** — open the suffix that
+names the model you want to compare.
 
 The tag is re-derived from the deck every run (never accumulated), so changing
 the per-region assignment and re-running gives a fresh `__regions` time series

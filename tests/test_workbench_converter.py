@@ -268,8 +268,20 @@ class TestOutputTagging(unittest.TestCase):
                                                     "model": "LinearElastic"}})
         self.assertEqual(res.deck.name, "deck__regions.xml")
         text = res.deck.read_text()
-        self.assertIn('plotFileRoot="root__regions"', text)
+        self.assertIn('plotFileRoot="root__regions-', text)
         self.assertIn("Marmot", text)
+
+    def test_output_tag_is_per_model(self):
+        a = CV.output_tag("marmot", marmot_model="LinearElastic")
+        b = CV.output_tag("marmot", marmot_model="VONMISES")
+        self.assertEqual(a, "marmot-LinearElastic")
+        self.assertEqual(b, "marmot-VONMISES")
+        self.assertNotEqual(a, b)
+        self.assertEqual(CV.output_tag("builtin"), "")
+        self.assertEqual(CV.output_tag("mfront", mfront_behaviour="HoekBrownC2"),
+                         "mfront-HoekBrownC2")
+        self.assertTrue(CV.output_tag("builtin", assignments={
+            "rock": {"backend": "marmot"}}).startswith("regions-"))
 
 
 if __name__ == "__main__":

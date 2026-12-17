@@ -22,6 +22,8 @@ Three concerns, composed by :func:`convert_case`:
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -493,8 +495,32 @@ def inject_output(deck_text: str, name: str = "vtkOutput",
 _VTKMESH_RE = re.compile(r'(<VTKMesh\b[^>]*?)\buseGlobalIds\s*=\s*"1"')
 _DS_FILE_RE = re.compile(r'<DataSet\b[^>]*\bfile\s*=\s*"([^"]+)"')
 _GLOBALIDS_RE = re.compile(r'Name\s*=\s*"GlobalIds"', re.I)
-# a per-family suffix the converter appends to a VTK plotFileRoot
-_TAG_SUFFIX_RE = re.compile(r"__(?:builtin|marmot|mfront|regions)$")
+# a per-run suffix the converter appends to a VTK plotFileRoot, e.g.
+# __marmot-LinearElastic / __marmot-VONMISES / __mfront-HoekBrownC2 /
+# __regions-1a2b
+_TAG_SUFFIX_RE = re.compile(r"__(?:builtin|marmot|mfront|regions)(?:-[A-Za-z0-9_.]+)?$")
+
+
+def output_tag(backend: str, *, marmot_model: str = "",
+               mfront_behaviour: str = "",
+               assignments: dict | None = None) -> str:
+    """The per-run output suffix: family + model/behaviour (+ a mix hash).
+
+    ``marmot-LinearElastic`` · ``marmot-VONMISES`` ·
+    ``mfront-HoekBrownC2`` · ``regions-1a2b`` (per-region mix) · ``""`` for a
+    plain built-in run (keeps the deck's own root).
+    """
+    if assignments:
+        blob = json.dumps(assignments, sort_keys=True, default=str)
+        return f"{REGIONS_SUFFIX}-{hashlib.sha1(blob.encode()).hexdigest()[:4]}"
+    if not needs_rewrite(backend):
+        return ""
+    if backend == MARMOT:
+        name = marmot_model or "LinearElastic"
+    else:
+        name = mfront_behaviour or "builtin"
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "", name) or "model"
+    return f"{backend}-{safe}"
 
 
 def tag_output_root(deck_text: str, tag: str = "") -> tuple[str, bool, str]:
@@ -758,10 +784,11 @@ def convert_case(case_dir: Path, deck: Path, backend: str, *,
                 res.report.append(
                     f"{f.name}: useGlobalIds=0 (mesh lacks GlobalIds: "
                     f"{', '.join(repaired)})")
-    # Tag the VTK output root so each model's run writes its own .pvd/folder
-    # (built-in vs Marmot vs MFront vs per-region), instead of overwriting.
-    tag = (REGIONS_SUFFIX if assignments else
-           backend if needs_rewrite(backend) else "")
+    # Tag the VTK output root so each run writes its own .pvd/folder, per
+    # family AND per model/behaviour (LinearElastic vs VONMISES vs …).
+    tag = output_tag(backend, marmot_model=opts.get("marmot_model", ""),
+                     mfront_behaviour=opts.get("mfront_behaviour", ""),
+                     assignments=assignments)
     seen_files: set[Path] = set()
     for f in [runnable, *chain]:
         try:
