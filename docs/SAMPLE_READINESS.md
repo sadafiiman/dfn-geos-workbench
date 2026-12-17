@@ -18,7 +18,7 @@ Every runnable deck under `GEOS/inputFiles` (635), with its dependencies, whethe
 |---|---:|---:|---:|
 | builtin | 615 | 0 | 20 |
 | marmot | 148 | 153 | 334 |
-| mfront | 48 | 24 | 563 |
+| mfront | 9 | 63 | 563 |
 
 *Observed in the last local matrix* — where a run exists, the verdict above already reflects it.
 
@@ -210,10 +210,10 @@ Every runnable deck under `GEOS/inputFiles` (635), with its dependencies, whethe
 | `inducedSeismicity/SpringSliderExplicit_S_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `inducedSeismicity/SpringSliderImplicit_A_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `inducedSeismicity/SpringSliderImplicit_S_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
-| `initialization/gravityInducedStress_initialization_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `initialization/gravityInducedStress_initialization_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `initialization/userdefinedStress_initialization_benchmark.xml` | 1 xml, 7 data | yes — upload the XML + 8 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `initialization/userdefinedStress_initialization_smoke.xml` | 1 xml, 7 data | yes — upload the XML + 8 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | ✅ ✅ ✅ | ok |
+| `initialization/gravityInducedStress_initialization_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `initialization/gravityInducedStress_initialization_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `initialization/userdefinedStress_initialization_benchmark.xml` | 1 xml, 7 data | yes — upload the XML + 8 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `initialization/userdefinedStress_initialization_smoke.xml` | 1 xml, 7 data | yes — upload the XML + 8 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | ✅ ✅ ✅ | limited.runtime.solver |
 | `lagrangianContactMechanics/ALM_PassingCrack_smoke.xml` | 2 xml, 1 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
 | `lagrangianContactMechanics/ALM_SimpleCubes_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
 | `lagrangianContactMechanics/ALM_SingleFracCompression_benchmark.xml` | 2 xml, 1 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
@@ -226,7 +226,7 @@ Every runnable deck under `GEOS/inputFiles` (635), with its dependencies, whethe
 | `lagrangianContactMechanics/ALM_UnstructuredCrack_benchmark.xml` | 2 xml, 1 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
 | `lagrangianContactMechanics/ALM_UnstructuredCrack_smoke.xml` | 2 xml, 1 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🟡 limited | 🟡 limited | · · ✅ | limited.adapter-crash |
 | `lagrangianContactMechanics/ALM_slippingFault_horizontal_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
-| `lagrangianContactMechanics/ALM_slippingFault_vertical_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ ❌ ❌ | runtime.solver |
+| `lagrangianContactMechanics/ALM_slippingFault_vertical_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ ❌ ❌ | incompatible.runtime.solver |
 | `lagrangianContactMechanics/ContactMechanics_PEBICrack_smoke.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
 | `lagrangianContactMechanics/ContactMechanics_PassingCrack_smoke.xml` | 2 xml, 1 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
 | `lagrangianContactMechanics/ContactMechanics_SimpleCubes_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
@@ -247,20 +247,20 @@ Every runnable deck under `GEOS/inputFiles` (635), with its dependencies, whethe
 | `materialPointMethod/dfgMovingGrid/mpm_dfgMovingGrid.xml` | 0 xml, 1 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solver |
 | `materialPointMethod/particleRepartition/mpm_particleRepartition.xml` | 0 xml, 1 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solver |
 | `materialPointMethod/singleParticle/mpm_singleParticle.xml` | 0 xml, 1 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ 🚫 🚫 | incompatible.solver |
-| `meshGeneration/multiBodyMeshGen_smoke.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟢 compatible | ✅ ✅ ✅ | ok |
+| `meshGeneration/multiBodyMeshGen_smoke.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟡 limited | ✅ ✅ ✅ | limited.runtime.solver |
 | `multiphaseFlowFractures/deadOil_fractureMatrixFlow_edfm_horizontalFrac_smoke.xml` | 1 xml, 3 data | yes — upload the XML + 4 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ 🚫 🚫 | incompatible.fluid-only |
 | `multiphaseFlowFractures/deadOil_fractureMatrixFlow_edfm_inclinedFrac_smoke.xml` | 1 xml, 3 data | yes — upload the XML + 4 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `multiphaseFlowFractures/deadoil_3ph_corey_2d_edfm.xml` | 0 xml, 3 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `multiphaseFlowFractures/deadoil_3ph_corey_2d_impermeableFault.xml` | 0 xml, 3 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `multiphaseFlowFractures/deadoil_3ph_corey_edfm_1d.xml` | 0 xml, 3 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `multiphaseFlowFractures/deadoil_3ph_corey_pedfm_impermeableFault_smoke.xml` | 0 xml, 3 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
-| `multipleMeshBodies/testMultipleBodies.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟢 compatible | ✅ ✅ ✅ | ok |
+| `multipleMeshBodies/testMultipleBodies.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟡 limited | ✅ ✅ ✅ | limited.runtime.solver |
 | `multiscalePreconditioner/singlePhaseFlow/cube_amg.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ 🚫 🚫 | incompatible.fluid-only |
 | `multiscalePreconditioner/singlePhaseFlow/cube_msrsb.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
-| `multiscalePreconditioner/singlePhasePoromechanics/cube_amg.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `multiscalePreconditioner/singlePhasePoromechanics/cube_msrsb.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `multiscalePreconditioner/solidMechanics/cube_amg.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `multiscalePreconditioner/solidMechanics/cube_msrsb.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
+| `multiscalePreconditioner/singlePhasePoromechanics/cube_amg.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `multiscalePreconditioner/singlePhasePoromechanics/cube_msrsb.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `multiscalePreconditioner/solidMechanics/cube_amg.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `multiscalePreconditioner/solidMechanics/cube_msrsb.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
 | `phaseField/PhaseFieldFracture_CohesiveModel.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solver |
 | `phaseField/PhaseFieldFracture_DamageAndLoad.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solver |
 | `phaseField/PhaseFieldFracture_DamageOnly.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solver |
@@ -284,51 +284,51 @@ Every runnable deck under `GEOS/inputFiles` (635), with its dependencies, whethe
 | `phaseField/benchmark/threePointsBending/PhaseFieldFracture_ThreePointsBending_smoke.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ 🚫 🚫 | incompatible.solver |
 | `phaseField/benchmark/threePointsBendingWithHoles/PhaseFieldFracture_ThreePointsBendWithHoles_benchmark.xml` | 1 xml, 0 data, **1 missing** | no — missing data: ../../../../../GEOSDATA/DataSets/PhaseField/threePointsBendWithHoles/threePointsBendingWithHoles.vtu | 🔴 incompatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | inputs.missing-data |
 | `phaseField/benchmark/threePointsBendingWithHoles/PhaseFieldFracture_ThreePointsBendWithHoles_smoke.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solver |
-| `poromechanics/PoroDelftEggWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | ✅ ✅ ⏱ | runtime.solver |
+| `poromechanics/PoroDelftEggWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | ✅ ✅ ⏱ | incompatible.runtime.solver |
 | `poromechanics/PoroDruckerPragerWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solid |
 | `poromechanics/PoroDruckerPragerWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solid |
-| `poromechanics/PoroElasticWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `poromechanics/PoroElasticWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
+| `poromechanics/PoroElasticWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `poromechanics/PoroElasticWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
 | `poromechanics/PoroElastic_CarmanKozenyPermeability_fim_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · 🚫 | limited.wrapper |
 | `poromechanics/PoroElastic_CarmanKozenyPermeability_sequential_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · 🚫 | limited.wrapper |
-| `poromechanics/PoroElastic_Mandel_benchmark_fim.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `poromechanics/PoroElastic_Mandel_benchmark_sequential.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
+| `poromechanics/PoroElastic_Mandel_benchmark_fim.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `poromechanics/PoroElastic_Mandel_benchmark_sequential.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
 | `poromechanics/PoroElastic_Mandel_prism6_benchmark.xml` | 2 xml, 8 data, **1 missing** | no — missing data: ../../../GEOSDATA/DataSets/mandelMeshes/mandel_prism6_0430_cells.vtu | 🔴 incompatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | inputs.missing-data |
-| `poromechanics/PoroElastic_Mandel_prism6_iterative_smoke.xml` | 2 xml, 9 data | yes — upload the XML + 11 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `poromechanics/PoroElastic_Mandel_prism6_smoke.xml` | 2 xml, 9 data | yes — upload the XML + 11 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `poromechanics/PoroElastic_Mandel_smoke_fim.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `poromechanics/PoroElastic_Mandel_smoke_sequential.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `poromechanics/PoroElastic_Terzaghi_benchmark.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `poromechanics/PoroElastic_Terzaghi_iterative_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `poromechanics/PoroElastic_Terzaghi_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
+| `poromechanics/PoroElastic_Mandel_prism6_iterative_smoke.xml` | 2 xml, 9 data | yes — upload the XML + 11 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `poromechanics/PoroElastic_Mandel_prism6_smoke.xml` | 2 xml, 9 data | yes — upload the XML + 11 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `poromechanics/PoroElastic_Mandel_smoke_fim.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `poromechanics/PoroElastic_Mandel_smoke_sequential.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `poromechanics/PoroElastic_Terzaghi_benchmark.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `poromechanics/PoroElastic_Terzaghi_iterative_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `poromechanics/PoroElastic_Terzaghi_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
 | `poromechanics/PoroElastic_deadoil_3ph_baker_2d_fim.xml` | 1 xml, 3 data | yes — upload the XML + 4 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
 | `poromechanics/PoroElastic_deadoil_3ph_baker_2d_fim_iterative.xml` | 1 xml, 3 data | yes — upload the XML + 4 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
 | `poromechanics/PoroElastic_deadoil_3ph_baker_2d_sequential.xml` | 1 xml, 3 data | yes — upload the XML + 4 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `poromechanics/PoroElastic_gravity.xml` | 0 xml, 7 data | yes — upload the XML + 7 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `poromechanics/PoroElastic_hybridHexPrism_co2_fim_3d.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_hybridHexPrism_co2_sequential_3d.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_staircase_co2_3d_fim.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_staircase_co2_3d_fim_iterative.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_staircase_co2_3d_fim_stab.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_staircase_co2_3d_sequential.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_staircase_co2_3d_sequential_stab.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_staircase_singlephase_3d_fim.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_staircase_singlephase_3d_fim_iterative.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_staircase_singlephase_3d_fim_stab.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_staircase_singlephase_3d_sequential.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroElastic_staircase_singlephase_3d_sequential_stab.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `poromechanics/PoroModifiedCamClayWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `poromechanics/PoroViscoDruckerPrager_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
+| `poromechanics/PoroElastic_gravity.xml` | 0 xml, 7 data | yes — upload the XML + 7 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `poromechanics/PoroElastic_hybridHexPrism_co2_fim_3d.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_hybridHexPrism_co2_sequential_3d.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_staircase_co2_3d_fim.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_staircase_co2_3d_fim_iterative.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_staircase_co2_3d_fim_stab.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_staircase_co2_3d_sequential.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_staircase_co2_3d_sequential_stab.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_staircase_singlephase_3d_fim.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_staircase_singlephase_3d_fim_iterative.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_staircase_singlephase_3d_fim_stab.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_staircase_singlephase_3d_sequential.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroElastic_staircase_singlephase_3d_sequential_stab.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `poromechanics/PoroModifiedCamClayWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `poromechanics/PoroViscoDruckerPrager_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
 | `poromechanics/PoroViscoExtendedDruckerPrager_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solid |
-| `poromechanics/PoroViscoModifiedCamClay_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `poromechanics/ReservoirThermoPoroElastic_Circulation_debug.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
+| `poromechanics/PoroViscoModifiedCamClay_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `poromechanics/ReservoirThermoPoroElastic_Circulation_debug.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
 | `poromechanics/ReservoirThermoPoroElastic_Circulation_iterative_smoke.xml` | 1 xml, 8 data | yes — upload the XML + 9 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `poromechanics/impermeableFault_benchmark.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `poromechanics/impermeableFault_smoke.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
+| `poromechanics/impermeableFault_benchmark.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `poromechanics/impermeableFault_smoke.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
 | `poromechanics/nonlinearAcceleration/smallEggModel/smallEggModel.xml` | 0 xml, 0 data, **1 missing** | no — missing data: ../../../GEOSDATA/DataSets/Egg/egg_withBurdens_small.vts | 🔴 incompatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | inputs.missing-data |
-| `poromechanics/nonlinearAcceleration/validationCase/validationCase.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `poromechanics/permeableFault_benchmark.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `poromechanics/permeableFault_smoke.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
+| `poromechanics/nonlinearAcceleration/validationCase/validationCase.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `poromechanics/permeableFault_benchmark.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `poromechanics/permeableFault_smoke.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
 | `poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_inclinedFault_ESG_friction_cohesion_smoke.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
 | `poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_inclinedFault_ESG_smoke.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
 | `poromechanicsFractures/Contact/AugmentedLagrangianMultipliers/ALM_inclinedFault_ISG_DruckerPrager_smoke.xml` | 1 xml, 1 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solid |
@@ -508,38 +508,38 @@ Every runnable deck under `GEOS/inputFiles` (635), with its dependencies, whethe
 | `singlePhaseWell/staircase_single_phase_wells_3d_iterative.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `singlePhaseWell/staircase_single_phase_wells_hybrid_3d.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `singlePhaseWell/staircase_single_phase_wells_hybrid_3d_iterative.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
-| `solidMechanics/DruckerPragerWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `solidMechanics/DruckerPragerWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
+| `solidMechanics/DruckerPragerWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `solidMechanics/DruckerPragerWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
 | `solidMechanics/ExtendedDruckerPragerWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solid |
 | `solidMechanics/ExtendedDruckerPragerWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solid |
-| `solidMechanics/KirschProblem_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/KirschProblem_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/ModifiedCamClayWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `solidMechanics/ModifiedCamClayWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/OpenWellbore.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/beamBending_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/beamBending_hybridHexPrism_smoke.xml` | 0 xml, 1 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `solidMechanics/beamBending_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/beamBending_tetra_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/beamBending_vem_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `solidMechanics/beamBending_vem_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `solidMechanics/beamBending_vem_tetra_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `solidMechanics/benchmarks/SSLE-QS-small.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `solidMechanics/benchmarks/SSLE-io.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `solidMechanics/benchmarks/VerticalElasticWellbore.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/casedWellbore.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/elasticHollowCylinder_isotropic_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | ✅ ✅ ✅ | ok |
-| `solidMechanics/elasticHollowCylinder_orthotropic_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/elasticHollowCylinder_transverseIsotropic_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/gravity.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/mechanicsWithHeterogeneousMaterials.xml` | 0 xml, 8 data | yes — upload the XML + 8 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/plasticCubeReset.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `solidMechanics/sedov_finiteStrain_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/sedov_ssle_benchmark1.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/sedov_ssle_benchmark2.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `solidMechanics/sedov_ssle_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `solidMechanics/sedov_with_bias.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `solidMechanics/solidMechBlock.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
+| `solidMechanics/KirschProblem_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/KirschProblem_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/ModifiedCamClayWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `solidMechanics/ModifiedCamClayWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/OpenWellbore.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/beamBending_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/beamBending_hybridHexPrism_smoke.xml` | 0 xml, 1 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `solidMechanics/beamBending_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/beamBending_tetra_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/beamBending_vem_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `solidMechanics/beamBending_vem_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `solidMechanics/beamBending_vem_tetra_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `solidMechanics/benchmarks/SSLE-QS-small.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `solidMechanics/benchmarks/SSLE-io.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `solidMechanics/benchmarks/VerticalElasticWellbore.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/casedWellbore.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/elasticHollowCylinder_isotropic_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | ✅ ✅ ✅ | limited.runtime.solver |
+| `solidMechanics/elasticHollowCylinder_orthotropic_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/elasticHollowCylinder_transverseIsotropic_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/gravity.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/mechanicsWithHeterogeneousMaterials.xml` | 0 xml, 8 data | yes — upload the XML + 8 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/plasticCubeReset.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `solidMechanics/sedov_finiteStrain_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/sedov_ssle_benchmark1.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/sedov_ssle_benchmark2.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `solidMechanics/sedov_ssle_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `solidMechanics/sedov_with_bias.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `solidMechanics/solidMechBlock.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
 | `solidMechanics/viscoExtendedDruckerPrager_relaxation_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solid |
 | `solidMechanics/viscoExtendedDruckerPrager_relaxation_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solid |
 | `surfaceGeneration/DryFrac_StaticPenny_PrismElem.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
@@ -561,25 +561,25 @@ Every runnable deck under `GEOS/inputFiles` (635), with its dependencies, whethe
 | `thermalSinglePhaseFlowFractures/fractureMatrixThermalFlow_conforming_smoke.xml` | 3 xml, 0 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ 🚫 🚫 | incompatible.fluid-only |
 | `thermalSinglePhaseFlowFractures/fractureMatrixThermalFlow_edfm_benchmark.xml` | 3 xml, 0 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `thermalSinglePhaseFlowFractures/fractureMatrixThermalFlow_edfm_smoke.xml` | 3 xml, 0 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
-| `thermoPoromechanics/ThermoDruckerPrager_1DCooling_fim_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `thermoPoromechanics/ThermoElastic_1DCooling_fim_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `thermoPoromechanics/ThermoElastic_1DCooling_sq_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `thermoPoromechanics/ThermoPoroDruckerPrager_consolidation_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `thermoPoromechanics/ThermoPoroElastic_SinglePhase_ThermalGradient_benchmark_fim.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `thermoPoromechanics/ThermoPoroElastic_SinglePhase_ThermalGradient_benchmark_sequential.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `thermoPoromechanics/ThermoPoroElastic_SinglePhase_ThermalGradient_smoke_fim.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `thermoPoromechanics/ThermoPoroElastic_SinglePhase_ThermalGradient_smoke_sequential.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `thermoPoromechanics/ThermoPoroElastic_consolidation_benchmark_fim.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `thermoPoromechanics/ThermoPoroElastic_consolidation_benchmark_sequential.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `thermoPoromechanics/ThermoPoroElastic_consolidation_iterative_smoke_fim.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `thermoPoromechanics/ThermoPoroElastic_consolidation_smoke_fim.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | ✅ ✅ ⏱ | runtime.solver |
-| `thermoPoromechanics/ThermoPoroElastic_consolidation_smoke_sequential.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `thermoPoromechanics/ThermoPoroElastic_staircase_co2_iterative_smoke.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `thermoPoromechanics/ThermoPoroElastic_staircase_co2_smoke.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
+| `thermoPoromechanics/ThermoDruckerPrager_1DCooling_fim_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `thermoPoromechanics/ThermoElastic_1DCooling_fim_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `thermoPoromechanics/ThermoElastic_1DCooling_sq_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `thermoPoromechanics/ThermoPoroDruckerPrager_consolidation_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `thermoPoromechanics/ThermoPoroElastic_SinglePhase_ThermalGradient_benchmark_fim.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `thermoPoromechanics/ThermoPoroElastic_SinglePhase_ThermalGradient_benchmark_sequential.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `thermoPoromechanics/ThermoPoroElastic_SinglePhase_ThermalGradient_smoke_fim.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `thermoPoromechanics/ThermoPoroElastic_SinglePhase_ThermalGradient_smoke_sequential.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `thermoPoromechanics/ThermoPoroElastic_consolidation_benchmark_fim.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `thermoPoromechanics/ThermoPoroElastic_consolidation_benchmark_sequential.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `thermoPoromechanics/ThermoPoroElastic_consolidation_iterative_smoke_fim.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `thermoPoromechanics/ThermoPoroElastic_consolidation_smoke_fim.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | ✅ ✅ ⏱ | incompatible.runtime.solver |
+| `thermoPoromechanics/ThermoPoroElastic_consolidation_smoke_sequential.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `thermoPoromechanics/ThermoPoroElastic_staircase_co2_iterative_smoke.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `thermoPoromechanics/ThermoPoroElastic_staircase_co2_smoke.xml` | 0 xml, 0 data | yes — single XML | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
 | `thermoPoromechanics/ThermoPoroExtendedDruckerPrager_consolidation_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solid |
-| `thermoPoromechanics/ThermoPoroMCC_consolidation_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
+| `thermoPoromechanics/ThermoPoroMCC_consolidation_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
 | `thermoPoromechanicsFractures/ThermoPoroElastic_conforming_benchmark.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
-| `thermoPoromechanicsFractures/ThermoPoroElastic_conforming_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ ❌ ❌ | runtime.solver |
+| `thermoPoromechanicsFractures/ThermoPoroElastic_conforming_smoke.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ ❌ ❌ | incompatible.runtime.solver |
 | `thermoPoromechanicsFractures/ThermoPoroElastic_efem-edfm_eggModel_small.xml` | 0 xml, 0 data, **1 missing** | no — missing data: ../../../GEOSDATA/DataSets/Egg/egg_withBurdens_small.vts | 🔴 incompatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | inputs.missing-data |
 | `thermoPoromechanicsFractures/ThermoPoroElastic_efem-edfm_verticalFrac_benchmark.xml` | 3 xml, 0 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.mfront-embedded-fracture |
 | `thermoPoromechanicsFractures/ThermoPoroElastic_efem-edfm_verticalFrac_smoke.xml` | 3 xml, 0 data | yes — upload the XML + 3 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.mfront-embedded-fracture |
@@ -624,38 +624,38 @@ Every runnable deck under `GEOS/inputFiles` (635), with its dependencies, whethe
 | `wavePropagation/elas3D_vti_abc_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.solid |
 | `wellbore/CasedElasticWellbore_ImperfectInterfaces_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
 | `wellbore/CasedElasticWellbore_ImperfectInterfaces_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟡 limited | 🟡 limited | · · ✅ | limited.adapter-crash |
-| `wellbore/CasedElasticWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `wellbore/CasedElasticWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
+| `wellbore/CasedElasticWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `wellbore/CasedElasticWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
 | `wellbore/CasedThermoElasticWellbore_ImperfectInterfaces_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
 | `wellbore/CasedThermoElasticWellbore_ImperfectInterfaces_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟡 limited | 🔴 incompatible | · · ❌ | limited.adapter-crash |
-| `wellbore/CasedThermoElasticWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `wellbore/CasedThermoElasticWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ ❌ ❌ | runtime.solver |
-| `wellbore/DeviatedElasticWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `wellbore/DeviatedElasticWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟢 compatible | · · ✅ | ok |
-| `wellbore/DeviatedPoroElasticWellbore_Drilling_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `wellbore/DeviatedPoroElasticWellbore_Drilling_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `wellbore/DeviatedPoroElasticWellbore_Injection_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `wellbore/DeviatedPoroElasticWellbore_Injection_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | runtime.solver |
-| `wellbore/ThermoPoroElasticWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
-| `wellbore/ThermoPoroElasticWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | runtime.solver |
+| `wellbore/CasedThermoElasticWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `wellbore/CasedThermoElasticWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | ✅ ❌ ❌ | incompatible.runtime.solver |
+| `wellbore/DeviatedElasticWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `wellbore/DeviatedElasticWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🟡 limited | · · ✅ | limited.runtime.solver |
+| `wellbore/DeviatedPoroElasticWellbore_Drilling_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `wellbore/DeviatedPoroElasticWellbore_Drilling_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `wellbore/DeviatedPoroElasticWellbore_Injection_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `wellbore/DeviatedPoroElasticWellbore_Injection_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ❌ | incompatible.runtime.solver |
+| `wellbore/ThermoPoroElasticWellbore_benchmark.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
+| `wellbore/ThermoPoroElasticWellbore_smoke.xml` | 1 xml, 0 data | yes — upload the XML + 1 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · ⏱ | incompatible.runtime.solver |
 | `wellboreECP/compositionalMultiphaseFlow/level01/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `wellboreECP/compositionalMultiphaseFlow/level02/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `wellboreECP/compositionalMultiphaseFlow/level03/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `wellboreECP/compositionalMultiphaseFlow/level04/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `wellboreECP/compositionalMultiphaseFlow/level05/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `wellboreECP/compositionalMultiphaseFlow/level06/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
-| `wellboreECP/mechanics/level01/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level01/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level02/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level02/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level03/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level03/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level04/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level04/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level05/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level05/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level06/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
-| `wellboreECP/mechanics/level06/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | runtime.blocked |
+| `wellboreECP/mechanics/level01/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level01/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level02/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level02/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level03/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level03/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level04/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level04/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level05/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level05/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level06/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
+| `wellboreECP/mechanics/level06/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🟢 compatible | 🔴 incompatible | · · 🚫 | incompatible.runtime.blocked |
 | `wellboreECP/singlePhaseFlow/level01/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🔴 incompatible | 🔴 incompatible | 🔴 incompatible | ⏱ 🚫 🚫 | incompatible.fluid-only |
 | `wellboreECP/singlePhaseFlow/level01/ECP_Wellbore_gpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |
 | `wellboreECP/singlePhaseFlow/level02/ECP_Wellbore_cpu.xml` | 2 xml, 0 data | yes — upload the XML + 2 file(s) | 🟢 compatible | 🔴 incompatible | 🔴 incompatible | · · 🚫 | incompatible.fluid-only |

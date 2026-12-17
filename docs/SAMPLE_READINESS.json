@@ -16,8 +16,8 @@
       },
       "mfront": {
         "incompatible": 563,
-        "limited": 24,
-        "compatible": 48
+        "limited": 63,
+        "compatible": 9
       }
     }
   },
@@ -2038,7 +2038,7 @@
       "quick_process": "yes \u2014 upload the XML + 10 file(s)",
       "builtin_predicted": "compatible",
       "builtin_verdict": "incompatible",
-      "builtin_reason": "runtime.model-load",
+      "builtin_reason": "incompatible.runtime.model-load",
       "builtin_run": "fail",
       "marmot_predicted": "incompatible",
       "marmot_verdict": "incompatible",
@@ -3538,7 +3538,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -3563,7 +3563,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-nonconvergence",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -3600,7 +3600,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -3648,7 +3648,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -3671,7 +3671,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -3698,7 +3698,7 @@
       "marmot_run": "pass",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -3725,7 +3725,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -3750,7 +3750,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -3775,7 +3775,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -3800,7 +3800,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -3825,7 +3825,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -3850,7 +3850,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -3875,7 +3875,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -3900,7 +3900,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -3925,7 +3925,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -3950,7 +3950,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -3975,7 +3975,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-nonconvergence",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -4000,7 +4000,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -4025,7 +4025,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -4050,7 +4050,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4075,7 +4075,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -4100,7 +4100,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4125,7 +4125,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4150,7 +4150,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -4175,7 +4175,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4200,7 +4200,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4225,7 +4225,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -4250,7 +4250,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -4275,7 +4275,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4300,7 +4300,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4325,7 +4325,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -4350,7 +4350,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -4375,7 +4375,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4400,7 +4400,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4425,7 +4425,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -4450,7 +4450,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -4475,7 +4475,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4500,7 +4500,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4525,7 +4525,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4697,7 +4697,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4722,7 +4722,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4925,9 +4925,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -4950,9 +4950,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -4982,9 +4982,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5014,9 +5014,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "pass",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -5043,7 +5043,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5069,7 +5069,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5096,7 +5096,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5123,7 +5123,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -5149,7 +5149,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5175,7 +5175,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -5201,7 +5201,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5227,7 +5227,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5253,7 +5253,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -5280,7 +5280,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5307,7 +5307,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -5333,7 +5333,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5355,11 +5355,11 @@
       "builtin_run": "pass",
       "marmot_predicted": "limited",
       "marmot_verdict": "incompatible",
-      "marmot_reason": "runtime.solver",
+      "marmot_reason": "incompatible.runtime.solver",
       "marmot_run": "fail",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5385,7 +5385,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5412,7 +5412,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5438,7 +5438,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5465,7 +5465,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5492,7 +5492,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5518,7 +5518,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5544,7 +5544,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5570,7 +5570,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5596,7 +5596,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5622,7 +5622,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5649,7 +5649,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5676,7 +5676,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5702,7 +5702,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5728,7 +5728,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5786,7 +5786,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -5907,9 +5907,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "pass",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -6094,9 +6094,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "pass",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -6169,9 +6169,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -6194,9 +6194,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -6219,9 +6219,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -6244,9 +6244,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -6848,9 +6848,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "pass",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -6873,9 +6873,9 @@
       "marmot_verdict": "incompatible",
       "marmot_reason": "incompatible.solid",
       "marmot_run": "",
-      "mfront_predicted": "incompatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "incompatible.solid",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -6898,9 +6898,9 @@
       "marmot_verdict": "incompatible",
       "marmot_reason": "incompatible.solid",
       "marmot_run": "",
-      "mfront_predicted": "incompatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "incompatible.solid",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -6923,9 +6923,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -6948,9 +6948,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -6975,7 +6975,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -7000,7 +7000,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -7031,9 +7031,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -7064,9 +7064,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -7137,7 +7137,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -7172,7 +7172,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -7203,9 +7203,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -7236,9 +7236,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -7262,9 +7262,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -7288,9 +7288,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -7314,9 +7314,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -7429,9 +7429,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -7457,7 +7457,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7483,7 +7483,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7508,7 +7508,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7533,7 +7533,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7558,7 +7558,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7583,7 +7583,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7608,7 +7608,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7633,7 +7633,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7658,7 +7658,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7681,9 +7681,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7708,7 +7708,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7731,9 +7731,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -7756,9 +7756,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -7781,9 +7781,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -7806,9 +7806,9 @@
       "marmot_verdict": "incompatible",
       "marmot_reason": "incompatible.solid",
       "marmot_run": "",
-      "mfront_predicted": "incompatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "incompatible.solid",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -7831,9 +7831,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -7866,7 +7866,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -7923,9 +7923,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -7949,9 +7949,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -7997,9 +7997,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -8023,9 +8023,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -8049,9 +8049,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -8075,9 +8075,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8101,9 +8101,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8127,9 +8127,9 @@
       "marmot_verdict": "incompatible",
       "marmot_reason": "incompatible.solid",
       "marmot_run": "",
-      "mfront_predicted": "incompatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "incompatible.solid",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -8155,7 +8155,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -8206,9 +8206,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8233,9 +8233,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8261,7 +8261,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -8287,7 +8287,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -8311,9 +8311,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8337,9 +8337,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8365,7 +8365,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -8391,7 +8391,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -8415,9 +8415,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8441,9 +8441,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8469,7 +8469,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -8495,7 +8495,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -8520,7 +8520,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8546,7 +8546,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8572,7 +8572,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8598,7 +8598,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8624,7 +8624,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8650,7 +8650,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8676,7 +8676,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8702,7 +8702,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -8728,7 +8728,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -8754,7 +8754,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8780,7 +8780,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8806,7 +8806,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8832,7 +8832,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8856,9 +8856,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8882,9 +8882,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8916,9 +8916,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8952,7 +8952,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -8986,7 +8986,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9017,9 +9017,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9066,9 +9066,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9092,9 +9092,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9118,9 +9118,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9145,9 +9145,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9172,9 +9172,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9554,9 +9554,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9580,9 +9580,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9606,9 +9606,9 @@
       "marmot_verdict": "incompatible",
       "marmot_reason": "incompatible.solid",
       "marmot_run": "",
-      "mfront_predicted": "incompatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "incompatible.solid",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -9634,7 +9634,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -9685,9 +9685,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9712,9 +9712,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9740,7 +9740,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -9766,7 +9766,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -9790,9 +9790,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9816,9 +9816,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9844,7 +9844,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -9870,7 +9870,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -9894,9 +9894,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9920,9 +9920,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -9948,7 +9948,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -9974,7 +9974,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -9999,7 +9999,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10025,7 +10025,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10051,7 +10051,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10077,7 +10077,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10103,7 +10103,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10129,7 +10129,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10155,7 +10155,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10181,7 +10181,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -10207,7 +10207,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -10233,7 +10233,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10259,7 +10259,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10285,7 +10285,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10311,7 +10311,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10335,9 +10335,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10361,9 +10361,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10549,9 +10549,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10575,9 +10575,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10601,9 +10601,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10628,9 +10628,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -10655,9 +10655,9 @@
       "marmot_verdict": "limited",
       "marmot_reason": "limited.adapter-crash",
       "marmot_run": "",
-      "mfront_predicted": "limited",
+      "mfront_predicted": "incompatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -12738,9 +12738,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -12763,9 +12763,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -12788,9 +12788,9 @@
       "marmot_verdict": "incompatible",
       "marmot_reason": "incompatible.solid",
       "marmot_run": "",
-      "mfront_predicted": "incompatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "incompatible.solid",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -12813,9 +12813,9 @@
       "marmot_verdict": "incompatible",
       "marmot_reason": "incompatible.solid",
       "marmot_run": "",
-      "mfront_predicted": "incompatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "incompatible.solid",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -12838,9 +12838,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -12863,9 +12863,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -12888,9 +12888,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -12913,9 +12913,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -12936,9 +12936,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -12961,9 +12961,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -12986,9 +12986,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -13011,9 +13011,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13036,9 +13036,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13061,9 +13061,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -13086,9 +13086,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -13111,9 +13111,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -13134,9 +13134,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -13157,9 +13157,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -13180,9 +13180,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13203,9 +13203,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13228,9 +13228,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "pass",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13253,9 +13253,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13278,9 +13278,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13301,9 +13301,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13333,9 +13333,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13356,9 +13356,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -13381,9 +13381,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13407,9 +13407,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13433,9 +13433,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -13459,9 +13459,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13484,9 +13484,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -13507,9 +13507,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -13532,9 +13532,9 @@
       "marmot_verdict": "incompatible",
       "marmot_reason": "incompatible.solid",
       "marmot_run": "",
-      "mfront_predicted": "incompatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "incompatible.solid",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -13557,9 +13557,9 @@
       "marmot_verdict": "incompatible",
       "marmot_reason": "incompatible.solid",
       "marmot_run": "",
-      "mfront_predicted": "incompatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "incompatible.solid",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -14085,9 +14085,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -14110,9 +14110,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -14135,9 +14135,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -14160,9 +14160,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -14185,9 +14185,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -14210,9 +14210,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -14235,9 +14235,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -14260,9 +14260,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -14286,9 +14286,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -14312,9 +14312,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -14338,9 +14338,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -14364,9 +14364,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "pass",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -14390,9 +14390,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -14415,7 +14415,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -14438,7 +14438,7 @@
       "marmot_run": "",
       "mfront_predicted": "compatible",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-config"
     },
     {
@@ -14461,9 +14461,9 @@
       "marmot_verdict": "incompatible",
       "marmot_reason": "incompatible.solid",
       "marmot_run": "",
-      "mfront_predicted": "incompatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "incompatible.solid",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-unsupported"
     },
     {
@@ -14486,9 +14486,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -14514,7 +14514,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -14536,11 +14536,11 @@
       "builtin_run": "pass",
       "marmot_predicted": "limited",
       "marmot_verdict": "incompatible",
-      "marmot_reason": "runtime.solver",
+      "marmot_reason": "incompatible.runtime.solver",
       "marmot_run": "fail",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15611,7 +15611,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15636,7 +15636,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "limited",
-      "mfront_reason": "limited.adapter-crash",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -15659,9 +15659,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15684,9 +15684,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -15711,7 +15711,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15736,7 +15736,7 @@
       "marmot_run": "",
       "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15759,9 +15759,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15782,11 +15782,11 @@
       "builtin_run": "pass",
       "marmot_predicted": "compatible",
       "marmot_verdict": "incompatible",
-      "marmot_reason": "runtime.solver",
+      "marmot_reason": "incompatible.runtime.solver",
       "marmot_run": "fail",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15809,9 +15809,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15834,9 +15834,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
-      "mfront_verdict": "compatible",
-      "mfront_reason": "ok",
+      "mfront_predicted": "limited",
+      "mfront_verdict": "limited",
+      "mfront_reason": "limited.runtime.solver",
       "mfront_run": "pass"
     },
     {
@@ -15859,9 +15859,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15884,9 +15884,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -15909,9 +15909,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15934,9 +15934,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "fail"
     },
     {
@@ -15959,9 +15959,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -15984,9 +15984,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.solver",
+      "mfront_reason": "incompatible.runtime.solver",
       "mfront_run": "timeout"
     },
     {
@@ -16166,9 +16166,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16192,9 +16192,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16218,9 +16218,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16244,9 +16244,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16270,9 +16270,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16296,9 +16296,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16322,9 +16322,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16348,9 +16348,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16374,9 +16374,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16400,9 +16400,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16426,9 +16426,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16452,9 +16452,9 @@
       "marmot_verdict": "compatible",
       "marmot_reason": "ok",
       "marmot_run": "",
-      "mfront_predicted": "compatible",
+      "mfront_predicted": "limited",
       "mfront_verdict": "incompatible",
-      "mfront_reason": "runtime.blocked",
+      "mfront_reason": "incompatible.runtime.blocked",
       "mfront_run": "blocked-files"
     },
     {
@@ -16472,7 +16472,7 @@
       "quick_process": "yes \u2014 upload the XML + 2 file(s)",
       "builtin_predicted": "compatible",
       "builtin_verdict": "incompatible",
-      "builtin_reason": "runtime.solver",
+      "builtin_reason": "incompatible.runtime.solver",
       "builtin_run": "timeout",
       "marmot_predicted": "incompatible",
       "marmot_verdict": "incompatible",
