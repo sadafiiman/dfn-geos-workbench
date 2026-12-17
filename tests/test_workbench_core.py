@@ -181,6 +181,19 @@ class TestRegistries(unittest.TestCase):
         d = next(x for x in reg if x.id == "IsotropicLinearElasticity")
         self.assertEqual(d.param_names(), ["YoungModulus", "PoissonRatio"])
         self.assertEqual(D.validate_descriptor(d.to_dict()), [])
+        self.assertFalse(d.inelastic)          # the catalog's elastic entry
+
+    def test_inelastic_is_a_model_property_not_a_rule_special_case(self):
+        xsd = ROOT.parent / "GEOS" / "src" / "coreComponents" / "schema" / \
+            "schema.xsd"
+        builtin = {d.id: d.inelastic for d in R.builtin_registry(xsd)}
+        self.assertFalse(builtin["ElasticIsotropic"])
+        self.assertTrue(builtin["ModifiedCamClay"])
+        self.assertTrue(builtin["PerfectlyPlastic"])
+        marmot = {d.id: d.inelastic for d in R.marmot_registry()}
+        self.assertFalse(marmot["LinearElastic"])
+        self.assertTrue(marmot["VONMISES"])
+        self.assertTrue(marmot["B4"])          # creep, needs its own list too
 
 
 class TestCompat(unittest.TestCase):

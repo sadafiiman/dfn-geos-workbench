@@ -1342,7 +1342,7 @@ class Handler(BaseHTTPRequestHandler):
             if d.source != "marmot":
                 return (d.id, (d.label or d.id) +
                         " — needs its own property list (not available)", True)
-            if marmot_elastic_only and "elastic" not in (d.notes or ""):
+            if marmot_elastic_only and getattr(d, "inelastic", False):
                 return (d.id, (d.label or d.id) +
                         " — not available for this deck "
                         "(incompatible.marmot-embedded-fracture)", True)

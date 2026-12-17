@@ -112,8 +112,19 @@ def builtin_registry(xsd_path: Path | str) -> list[ModelDescriptor]:
                                 description=desc, required=required))
         out.append(ModelDescriptor(
             id=name, family="builtin", label=name, parameters=params,
-            source=f"schema:{xsd_path.name}", strain="small"))
+            source=f"schema:{xsd_path.name}", strain="small",
+            inelastic=name in INELASTIC_BUILTIN_SOLIDS))
     return out
+
+
+# Built-in solid models with an inelastic (plastic / viscous / creep) regime.
+# A solver that couples through the *elastic* stiffness cannot host them.
+INELASTIC_BUILTIN_SOLIDS = frozenset({
+    "DruckerPrager", "DruckerPragerExtended", "ModifiedCamClay",
+    "PerfectlyPlastic", "ViscoDelftEgg", "ViscoDruckerPrager",
+    "ViscoDruckerPragerExtended", "ViscoElasticIsotropic",
+    "ViscoModifiedCamClay",
+})
 
 
 # --------------------------------------------------------------- Marmot ------
@@ -193,12 +204,14 @@ def marmot_registry(prefix: Path | str | None = None) -> list[ModelDescriptor]:
         out.append(ModelDescriptor(
             id=name, family="marmot", label=spec.get("label", name),
             parameters=params, strain="small", source="marmot",
-            notes="elastic" if spec.get("elastic") else ""))
+            notes="elastic" if spec.get("elastic") else "",
+            inelastic=not spec.get("elastic")))
     for name, hint in MARMOT_REGISTERED_NO_SPEC.items():
         out.append(ModelDescriptor(
             id=name, family="marmot", label=hint,
             parameters=[], strain="", source="marmot/registered",
-            notes="registered (needs its property list)"))
+            notes="registered (needs its property list)",
+            inelastic=True))     # creep / damage / viscoelastic regimes
     return out
 
 
@@ -225,7 +238,8 @@ def mfront_registry(lib_dirs: list[Path | str] | None = None,
                 parameters=[Param(name=p) for p in props],
                 strain="small" if elastic else "",
                 source="built-in catalog",
-                notes="elastic (E;nu mapped)" if elastic else ""))
+                notes="elastic (E;nu mapped)" if elastic else "",
+                inelastic=not elastic))
     seen = {d.id for d in out}
     for d in lib_dirs or []:
         d = Path(d)

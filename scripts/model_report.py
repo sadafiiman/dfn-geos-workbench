@@ -75,7 +75,7 @@ def model_descriptors() -> list:
             id=hb["behaviour"], family="mfront",
             label="Hoek–Brown C2 (in the solver image)",
             parameters=[], strain="", source="mfront/image",
-            notes="ships in dfn-geos-mat"))
+            notes="ships in dfn-geos-mat", inelastic=True))
     return out
 
 

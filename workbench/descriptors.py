@@ -43,6 +43,10 @@ class ModelDescriptor:
     strain: str = ""                  # small | finite | ""
     source: str = ""                  # library path / xsd / "built-in"
     notes: str = ""
+    # True when the model has an inelastic (plastic/viscous/damage) regime.  A
+    # solver that couples through the *elastic* stiffness cannot host it, which
+    # is a property of the model, not a special case in a rule.
+    inelastic: bool = False
 
     def param_names(self) -> list[str]:
         return [p.name for p in self.parameters]

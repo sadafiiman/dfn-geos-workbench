@@ -252,7 +252,7 @@ def _external(catalog, model, ctx) -> CompatResult | None:
                 "aborts with 'Nonconverged solutions not allowed'. Built-in GEOS "
                 "and Marmot run this deck -- choose one of those.", [])
     if family == "marmot" and model is not None \
-            and "elastic" not in (model.notes or "") \
+            and bool(getattr(model, "inelastic", False)) \
             and solver_requires_elastic(catalog):
         # The solver couples through the elastic stiffness; a plastic model is
         # only wrong once it yields, so the run may pass on an easy load and
