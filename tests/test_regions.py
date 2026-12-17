@@ -292,6 +292,20 @@ class AssignmentTests(unittest.TestCase):
         self.assertEqual(RG.assignments_from_form(form, self.model)["rock2"],
                          {"backend": "builtin"})
 
+    def test_assignments_from_form_reads_builtin_parameters(self):
+        a = RG.assignments_from_form({
+            "backend__rock3": "builtin",
+            "bparam__rock3__defaultYoungModulus": "2e10",
+            "bparam__rock3__defaultPoissonRatio": "0.3"}, self.model)
+        self.assertEqual(a["rock3"]["params"],
+                         {"defaultYoungModulus": "2e10",
+                          "defaultPoissonRatio": "0.3"})
+
+    def test_default_assignment_carries_parameters(self):
+        entry = next(e for e in RG.all_entries(self.model) if e.name == "rock3")
+        spec = RG.default_assignment(entry)
+        self.assertIn("params", spec)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

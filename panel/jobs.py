@@ -876,9 +876,11 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
                                          backend_name, docker=(backend == "docker"))
     else:
         # Built-in GEOS: the constitutive block is untouched, but the deck is
-        # still prepared so every successful run writes VTK ParaView can read
-        # and any stale <VTKMesh useGlobalIds="1"> is repaired.
+        # still prepared so every successful run writes VTK ParaView can read,
+        # any stale <VTKMesh useGlobalIds="1"> is repaired, and any
+        # parameter edits saved in the review are applied.
         res = WCONV.convert_case(case_dir, xml, CONST.BUILTIN,
+                                 assignments=params.get("regions") or None,
                                  wire_output=not _NO_FIX,
                                  fix_global_ids=not _NO_FIX)
         xml = res.deck

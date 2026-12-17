@@ -137,7 +137,7 @@ The working screen, top to bottom:
 | **Header** | case name/description, **✎ Edit DFN**, **⬇ Full mesh (.inp)**, **⬇ dfnWorks output (.zip)**, **⬇ Results (.zip)** |
 | **Status banner** | only the **latest** job: a blocked/failed run shows its plain-language reason here; **once a later job succeeds the banner disappears** (no stale alerts). |
 | **Pipeline** | the three stage buttons — `1 · dfnWorks mesh`, `2 · Convert → GEOS`, `3 · Run GEOS` |
-| **Assign constitutive model per region** | one row per solid: backend (built-in/Marmot/MFront), model/behaviour, properties — what each layer runs with |
+| **Assign constitutive model per region** | one row per **constitutive entry**: backend (built-in/Marmot/MFront) + model/behaviour/properties, and **editable parameters** for built-in entries — every layer's model and values are applied at the GEOS stage |
 | **Jobs** | one row per run: stage, status, duration, return code, **log** link, **cancel** |
 | **Results** | **one row per successful GEOS run**, by model (`Built-in` · `Marmot · …` · `MFront · …` · `Mixed`): the ParaView `.pvd`, output count, when, the job log and `run_geos.sh`, plus **⬇ Download results (.zip)**. With no run yet but a deck present, it shows the ready state and an **⬇ Inputs (.zip)** button. |
 | **Constitutive model / Compatibility / review** | the active family + each family's saved settings, the up-front verdicts, and the per-region review |
@@ -687,3 +687,29 @@ and under the per-region table on the case page.
 > If a plastic run still prints *“Nonconverged solutions not allowed”*, the
 > yield strength is too low for the load step — set a larger `yieldStress`, or
 > reduce the load step (`forceDt`/`maxEventDt` in the deck's `<Events>`).
+
+## 13. Editing a layer's parameters in the review
+
+The **Assign constitutive model per region** table (case page) is the editable
+constitutive review. Every `<Constitutive>` entry the deck defines gets a row:
+
+* **Backend** — built-in GEOS / Marmot / MFront (only for replaceable solids).
+* **Model / behaviour** + **Properties** — for Marmot/MFront.
+* **Parameters (editable)** — the built-in entry's own attributes (e.g. a
+  fluid's `defaultViscosity`, a porosity's `defaultReferencePorosity`), each an
+  input box. Save, then **3 · Run GEOS**: the values are written into the
+  deck's `<Constitutive>` entry (a `__regions.xml` variant) before the run.
+  Only attributes the deck already declares can be changed — a typo cannot
+  invent an unknown GEOS attribute.
+
+### Why some decks can't use Marmot/MFront (e.g. `FieldCaseTutorial3`)
+
+The model choice only applies where there is a **solid**. A **flow-only** deck
+(`SinglePhaseFVM`, compositional/immiscible/thermal flow, `CompressibleSolid*`
+porous solids) has **no solid-mechanics solver and no replaceable solid**, so
+Marmot and MFront are `incompatible.fluid-only` — there is nothing for them to
+act on. **No parameter can change that**: it is the physics, not a setting. To
+use an external solid model you need a deck with mechanics — e.g. a
+`SolidMechanicsLagrangianFEM` or `SinglePhasePoromechanics` deck (the workbench
+ships many compatible ones; see `docs/SAMPLE_READINESS.md`). Built-in GEOS is
+correct for flow-only decks, and its parameters are still editable here.

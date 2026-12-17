@@ -1237,10 +1237,13 @@ class Handler(BaseHTTPRequestHandler):
         backends, its model/behaviour and property values — the place the user
         confirms or changes what each layer runs with before the GEOS stage.
         """
-        entries = RG.solid_entries(model)
+        entries = RG.all_entries(model)
         if not entries:
             return ""
         panel = self.panel
+        assignable = {e.name for e in RG.solid_entries(model)}
+        by_tag = {d.id: d for d in unified_registry(panel.config)
+                  if d.family == CONST.BUILTIN}
         libs = _list_compiled_libraries(panel.materials_root)
         backend_pairs = [(CONST.BUILTIN, "built-in GEOS"),
                          (CONST.MARMOT, "Marmot"),
@@ -1278,48 +1281,76 @@ class Handler(BaseHTTPRequestHandler):
         rows = []
         for entry in entries:
             spec = saved.get(entry.name) or RG.default_assignment(entry)
-            backend = spec.get("backend") or CONST.BUILTIN
+            backend = spec.get("backend") or entry.backend
             used = RG.regions_using(model, entry.name)
             used_label = f"{len(used)} region(s)"
             if used:
                 used_label += ": " + ", ".join(used[:3]) + \
                     ("…" if len(used) > 3 else "")
             n = R.esc(entry.name)
+            if entry.name in assignable:
+                backend_cell = (f'<select name="backend__{n}" '
+                                f'class="backend-sel">'
+                                f'{opts(backend_pairs, backend)}</select>')
+                model_cell = (
+                    f'<span data-when="marmot"><select name="model__{n}">'
+                    f'{opts(marmot_pairs, spec.get("model") or "LinearElastic")}'
+                    f'</select></span>'
+                    f'<span data-when="mfront"><select name="library__{n}">'
+                    f'{opts(lib_pairs, spec.get("library") or "")}</select>'
+                    f'<input name="behaviour__{n}" '
+                    f'value="{R.esc(spec.get("behaviour") or "")}" '
+                    f'placeholder="behaviour name"></span>'
+                    f'<span data-when="builtin" class="muted">parameters →'
+                    f'</span>')
+                prop_cell = (f'<input name="properties__{n}" '
+                             f'value="{R.esc(spec.get("properties") or "")}" '
+                             f'data-when="marmot mfront" '
+                             f'placeholder="automatic from the deck">')
+            else:
+                backend_cell = '<span class="muted">built-in only</span>'
+                model_cell = prop_cell = '<span class="muted">—</span>'
+            # editable builtin parameters (registry names, then the deck's own)
+            desc = by_tag.get(entry.tag)
+            saved_params = spec.get("params") or dict(entry.param_pairs())
+            inputs, seen = [], set()
+            for p in (desc.parameters if desc else []):
+                seen.add(p.name)
+                unit = f' title="{R.esc(p.unit)}"' if p.unit else ""
+                inputs.append(
+                    f'<label class="p">{R.esc(p.name)}'
+                    f'<input name="bparam__{n}__{R.esc(p.name)}" '
+                    f'value="{R.esc(saved_params.get(p.name, p.default))}"'
+                    f'{unit}></label>')
+            for k, v in entry.param_pairs():
+                if k in seen:
+                    continue
+                inputs.append(
+                    f'<label class="p">{R.esc(k)}'
+                    f'<input name="bparam__{n}__{R.esc(k)}" '
+                    f'value="{R.esc(saved_params.get(k, v))}"></label>')
+            params_cell = ('<div class="params">' + "".join(inputs) + '</div>'
+                           if inputs else '<span class="muted">—</span>')
             rows.append(f"""<tr>
               <td><code>{n}</code><div class="muted">{R.esc(entry.tag)}</div></td>
               <td class="muted">{R.esc(used_label)}</td>
-              <td><select name="backend__{n}" class="backend-sel">
-                {opts(backend_pairs, backend)}</select></td>
-              <td>
-                <span data-when="marmot">
-                  <select name="model__{n}">
-                    {opts(marmot_pairs, spec.get("model") or "LinearElastic")}
-                  </select></span>
-                <span data-when="mfront">
-                  <select name="library__{n}">
-                    {opts(lib_pairs, spec.get("library") or "")}
-                  </select>
-                  <input name="behaviour__{n}"
-                         value="{R.esc(spec.get("behaviour") or "")}"
-                         placeholder="behaviour name">
-                </span>
-              </td>
-              <td><input name="properties__{n}"
-                         value="{R.esc(spec.get("properties") or "")}"
-                         data-when="marmot mfront"
-                         placeholder="automatic from the deck"></td>
+              <td>{backend_cell}</td>
+              <td>{model_cell}</td>
+              <td>{prop_cell}</td>
+              <td>{params_cell}</td>
             </tr>""")
 
         return f"""<div class="card"><div class="card-head">
           <h3>Assign constitutive model per region</h3>
-          <span class="muted">one row per solid — layers sharing a solid
-          share its model</span></div>
+          <span class="muted">edit each layer's model and its parameters — the
+          GEOS stage applies them</span></div>
         <form method="post" action="/case/{case_id}/regions" class="stack">
           <table class="assign"><thead><tr><th>Solid</th><th>Used by</th>
             <th>Backend</th><th>Model / behaviour</th><th>Properties</th>
+            <th>Parameters (editable)</th>
           </tr></thead><tbody>{"".join(rows)}</tbody></table>
           <div class="btn-row">
-            <button class="btn primary">Save assignments</button>
+            <button class="btn primary">Save assignments &amp; parameters</button>
             <button class="btn" type="button"
                     onclick="assignAll('builtin')">All built-in</button>
             <button class="btn" type="button"
@@ -1329,8 +1360,9 @@ class Handler(BaseHTTPRequestHandler):
           </div>
           <p class="muted">Saved choices are applied when the GEOS stage runs:
           each solid is rewritten to the backend it names (a
-          <code>__regions.xml</code> variant), so one deck can mix built-in,
-          Marmot and MFront models.</p>
+          <code>__regions.xml</code> variant) and its parameters are written
+          into the <code>&lt;Constitutive&gt;</code> entry, so one deck can mix
+          built-in, Marmot and MFront models with your values.</p>
         </form>
         {_marmot_property_help()}
         <script>

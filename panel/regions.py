@@ -45,8 +45,16 @@ _MFRONT_TAGS = ("MFront", "PorousMFront")
 
 _FILE_RE = re.compile(r'<File\b[^>]*\bname\s*=\s*"([^"]+)"')
 
-# Attributes that are bookkeeping rather than model parameters.
-_NON_PARAM_ATTRS = frozenset({"name", "component"})
+# Attributes that are bookkeeping or structural references, not parameters.
+_NON_PARAM_ATTRS = frozenset({
+    "name", "component",
+    "solidModelName", "porosityModelName", "permeabilityModelName",
+    "fluidModelName", "solidInternalEnergyModelName",
+    "relativePermeabilityModelName", "capillaryPressureModelName",
+    "thermalConductivityModelName", "thermalExpansionModelName",
+    "reactionModelName", "dispersionModelName", "diffusionModelName",
+    "materialModelName", "constitutiveModelName", "contactModelName",
+})
 
 
 def backend_for_tag(tag: str) -> str:
@@ -388,6 +396,11 @@ def solid_entries(model: DeckModel) -> list[ConstitutiveEntry]:
     return out
 
 
+def all_entries(model: DeckModel) -> list[ConstitutiveEntry]:
+    """Every named constitutive entry (so its parameters can be edited)."""
+    return [e for e in model.constitutive.values() if e.name]
+
+
 def regions_using(model: DeckModel, name: str) -> list[str]:
     """Regions that reference solid *name* (directly or via a wrapper)."""
     out: list[str] = []
@@ -409,6 +422,7 @@ def default_assignment(entry: ConstitutiveEntry) -> dict:
         spec["library"] = entry.params.get("library") or ""
         spec["behaviour"] = entry.params.get("behaviour") or ""
         spec["properties"] = entry.params.get("materialProperties") or ""
+    spec["params"] = dict(entry.param_pairs())
     return spec
 
 
@@ -420,28 +434,38 @@ def default_assignments(model: DeckModel) -> dict:
 def assignments_from_form(form: dict, model: DeckModel) -> dict:
     """Read a submitted ``regions`` form into an assignments map.
 
-    Fields are named ``backend__<solid>`` / ``model__<solid>`` /
-    ``properties__<solid>`` / ``library__<solid>`` / ``behaviour__<solid>``.
-    Only solids the deck actually defines are kept, so a stale form cannot
-    invent models.
+    Fields: ``backend__<name>`` (assignable solids) / ``model__<name>`` /
+    ``properties__<name>`` / ``library__<name>`` / ``behaviour__<name>``, and
+    ``bparam__<name>__<attribute>`` for editing a builtin entry's parameters.
+    Only entries the deck actually defines are kept.
     """
+    assignable = {e.name for e in solid_entries(model)}
     out: dict = {}
-    for name in {entry.name for entry in solid_entries(model)}:
+    for entry in all_entries(model):
+        name = entry.name
+        spec: dict = {}
         key = f"backend__{name}"
-        if key not in form:
-            continue
-        backend = (form.get(key) or BUILTIN).strip().lower()
-        if backend not in (BUILTIN, MARMOT, MFRONT):
-            backend = BUILTIN
-        spec: dict = {"backend": backend}
-        if backend == MARMOT:
-            spec["model"] = form.get(f"model__{name}") or "LinearElastic"
-            spec["properties"] = form.get(f"properties__{name}") or ""
-        elif backend == MFRONT:
-            spec["library"] = form.get(f"library__{name}") or ""
-            spec["behaviour"] = form.get(f"behaviour__{name}") or ""
-            spec["properties"] = form.get(f"properties__{name}") or ""
-        out[name] = spec
+        if name in assignable and key in form:
+            backend = (form.get(key) or BUILTIN).strip().lower()
+            if backend not in (BUILTIN, MARMOT, MFRONT):
+                backend = BUILTIN
+            spec["backend"] = backend
+            if backend == MARMOT:
+                spec["model"] = form.get(f"model__{name}") or "LinearElastic"
+                spec["properties"] = form.get(f"properties__{name}") or ""
+            elif backend == MFRONT:
+                spec["library"] = form.get(f"library__{name}") or ""
+                spec["behaviour"] = form.get(f"behaviour__{name}") or ""
+                spec["properties"] = form.get(f"properties__{name}") or ""
+        params = {}
+        prefix = f"bparam__{name}__"
+        for k, v in form.items():
+            if k.startswith(prefix) and v not in (None, ""):
+                params[k[len(prefix):]] = v
+        if params:
+            spec["params"] = params
+        if spec:
+            out[name] = spec
     return out
 
 

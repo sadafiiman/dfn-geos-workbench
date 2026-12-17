@@ -361,6 +361,22 @@ def rewrite_deck_mixed(deck_text: str, assignments: dict, *,
 
     by_name = {c.get("name"): c for c in list(const)
                if isinstance(c.tag, str) and c.get("name")}
+
+    # Attribute overrides for any constitutive entry (builtin parameters and a
+    # builtin region's Y;nu;density, edited in the review).  Only attributes
+    # the deck already declares are touched, so a typo cannot invent an
+    # unknown GEOS attribute.
+    for name, spec in assignments.items():
+        leaf = by_name.get(name)
+        params = spec.get("params") or {}
+        if leaf is None or not params:
+            continue
+        for k, v in params.items():
+            if v in (None, "") or k not in leaf.attrib:
+                continue
+            if leaf.get(k) != str(v):
+                leaf.set(k, str(v))
+                changed = True
     wrapper_by_solid: dict = {}
     for child in list(const):
         if isinstance(child.tag, str) and child.tag.startswith("Porous"):

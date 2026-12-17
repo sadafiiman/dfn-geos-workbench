@@ -109,6 +109,20 @@ class TestRewrite(unittest.TestCase):
         r = CV.rewrite_deck(text, "marmot", marmot_model="VONMISES")
         self.assertTrue(r.needs_inputs)
 
+    def test_builtin_parameter_override(self):
+        r = CV.rewrite_deck_mixed(SOLID, {"rock": {"params": {
+            "defaultYoungModulus": "2.0e10", "bogusAttr": "9"}}})
+        self.assertTrue(r.changed)
+        el = next(ET.fromstring(r.text).iter("ElasticIsotropic"))
+        self.assertEqual(el.get("defaultYoungModulus"), "2.0e10")
+        self.assertIsNone(el.get("bogusAttr"))      # never invent an attribute
+        self.assertEqual(el.get("defaultPoissonRatio"), "0.25")
+
+    def test_builtin_parameter_no_change_is_a_noop(self):
+        r = CV.rewrite_deck_mixed(SOLID, {"rock": {"params": {
+            "defaultYoungModulus": "1.0e10"}}})
+        self.assertFalse(r.changed)
+
     def test_non_elastic_marmot_fills_registry_defaults(self):
         r = CV.rewrite_deck(SOLID, "marmot", marmot_model="VONMISES")
         self.assertTrue(r.changed)
