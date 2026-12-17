@@ -54,13 +54,19 @@ def summarize(runs: list[dict]) -> dict:
     by_family: dict[str, Counter] = defaultdict(Counter)
     for r in runs:
         by_family[r.get("model_family", "?")][r.get("status", "?")] += 1
+    blocked = ("blocked-unsupported", "blocked-files")
     per_family = {}
     for fam, counts in by_family.items():
         total = sum(counts.values())
+        attempts = total - sum(counts.get(b, 0) for b in blocked)
+        passed = counts.get("pass", 0)
         per_family[fam] = {
-            "total": total, "pass": counts.get("pass", 0),
-            "pass_rate": round(100.0 * counts.get("pass", 0) / total, 1)
-            if total else 0.0,
+            "total": total, "pass": passed,
+            "attempts": attempts,
+            "blocked": total - attempts,
+            "pass_rate": round(100.0 * passed / total, 1) if total else 0.0,
+            "pass_rate_attempts": round(100.0 * passed / attempts, 1)
+            if attempts else 0.0,
             "statuses": dict(counts.most_common()),
         }
     return {"runs": len(runs),
@@ -102,11 +108,14 @@ def render_markdown(runs: list[dict], census: dict, taxonomy: dict | None,
 
     # per-family pass rates
     w("## Per-family pass rates\n\n")
-    w("| family | pass | total | rate | statuses |\n|---|---:|---:|---:|---|\n")
+    w("| family | pass | attempts | total | pass/attempt | statuses |\n")
+    w("|---|---:|---:|---:|---:|---|\n")
     for fam, d in sorted(s["per_family"].items()):
         st = ", ".join(f"{k}={v}" for k, v in d["statuses"].items())
-        w(f"| {fam} | {d['pass']} | {d['total']} | {d['pass_rate']}% | {st} |\n")
-    w("\n")
+        w(f"| {fam} | {d['pass']} | {d['attempts']} | {d['total']} | "
+          f"{d['pass_rate_attempts']}% | {st} |\n")
+    w("\n_attempts = total minus the up-front blocks (fluid-only, missing "
+      "data); pass/attempt is the honest rate._\n\n")
 
     # category table
     if taxonomy:
