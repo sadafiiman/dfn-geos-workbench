@@ -220,16 +220,31 @@ def error_excerpt(path: Path, n: int = 12) -> str:
 
 
 # ------------------------------------------------------------------- runner --
+class _PrepTimeout(Exception):
+    """The run preparation (deck rewrite / behaviour compilation) timed out."""
+
+
 class Headless:
     """Mirror of :meth:`panel.jobs.JobRunner._run` with a per-run timeout."""
 
     def __init__(self, config: Config, db: Database, cases_root: Path,
-                 timeout: int):
+                 timeout: int, prep_timeout: int = 600):
         self.config = config
         self.db = db
         self.cases_root = Path(cases_root)
         self.timeout = timeout
+        self.prep_timeout = prep_timeout
         self.runner = JobRunner(config, db, cases_root)  # for _dockerize
+
+    def _prepare(self, case: dict, case_dir: Path):
+        """Build the run command, bounding the (possibly compiling) prep."""
+        with ThreadPoolExecutor(max_workers=1) as ex:
+            fut = ex.submit(stage_geos_run, self.config, case, case_dir)
+            try:
+                return fut.result(timeout=self.prep_timeout)
+            except TimeoutError as exc:
+                self._kill_named(case)
+                raise _PrepTimeout() from exc
 
     def _backend_for(self, stage: str, case: dict):
         params = case.get("params") or {}
@@ -245,7 +260,13 @@ class Headless:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         t0 = time.time()
         try:
-            argv, env, cwd, _shell = stage_geos_run(self.config, case, case_dir)
+            argv, env, cwd, _shell = self._prepare(case, case_dir)
+        except _PrepTimeout:
+            with open(log_path, "a", encoding="utf-8") as fh:
+                fh.write("\nPREP TIMEOUT: the run preparation did not finish "
+                         "in time\n")
+            return self._result("fail", -4, round(time.time() - t0, 2),
+                                "preparation timed out", log_path, "model-load")
         except StageBlocked as blocked:
             with open(log_path, "a", encoding="utf-8") as fh:
                 fh.write(f"BLOCKED ({blocked.status}): {blocked}\n")
@@ -358,6 +379,23 @@ def copy_sample(deck: Path, inputs: Path, case_dir: Path) -> Path:
     return rel_dir / deck.name
 
 
+def _one_per_family(decks: list[Path], inputs: Path) -> list[Path]:
+    """Smallest deck per top-level family (smoke preferred) — a fast tier."""
+    best: dict[str, Path] = {}
+    for d in decks:
+        fam = d.relative_to(inputs).parts[0]
+        cand = best.get(fam)
+        if cand is None:
+            best[fam] = d
+            continue
+        # prefer a smoke deck, then the smaller file
+        d_key = ("smoke" not in d.name.lower(), d.stat().st_size)
+        c_key = ("smoke" not in cand.name.lower(), cand.stat().st_size)
+        if d_key < c_key:
+            best[fam] = d
+    return [best[f] for f in sorted(best)]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--inputs", default=str(ROOT.parent / "GEOS" / "inputFiles"))
@@ -366,7 +404,12 @@ def main() -> int:
     ap.add_argument("--results", default=str(ROOT / "docs" / "refactor" /
                                              "baseline" / "matrix.jsonl"))
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--timeout", type=int, default=180)
+    ap.add_argument("--timeout", type=int, default=180,
+                    help="per-run GEOS timeout (seconds)")
+    ap.add_argument("--prep-timeout", type=int, default=600,
+                    help="per-run preparation timeout (rewrite/compile)")
+    ap.add_argument("--one-per-family", action="store_true",
+                    help="one (smoke) deck per top-level family")
     ap.add_argument("--families", default="builtin,marmot,mfront")
     ap.add_argument("--geos-family", default="",
                     help="only decks whose top-level dir matches this")
@@ -388,7 +431,7 @@ def main() -> int:
     # The baseline always runs in docker (the only GEOS in this environment).
     config["geos_backend"] = config["geos_backend"] or "auto"
     db = Database(work / "baseline.db")
-    hl = Headless(config, db, cases_root, args.timeout)
+    hl = Headless(config, db, cases_root, args.timeout, args.prep_timeout)
 
     fams = [f.strip() for f in args.families.split(",") if f.strip()]
     decks = runnable_decks(inputs)
@@ -397,6 +440,8 @@ def main() -> int:
                  if d.relative_to(inputs).parts[0] == args.geos_family]
     if args.sample:
         decks = [d for d in decks if args.sample in str(d.relative_to(inputs))]
+    if args.one_per_family:
+        decks = _one_per_family(decks, inputs)
     if args.max_decks:
         decks = decks[:args.max_decks]
 
