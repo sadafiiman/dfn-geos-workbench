@@ -53,6 +53,11 @@ make test-matrix MODEL=LinearElastic   # one model/behaviour
 make test-matrix FAILED_ONLY=1         # re-run only the cache's non-passes
 ```
 
+The fast integration tier is one smoke deck per top-level family
+(`--one-per-family`); the full corpus is the slow tier. Both bound the
+*preparation* phase (deck rewrite / behaviour compilation) with
+`--prep-timeout`, not just the solver run.
+
 Equivalent CLI:
 
 ```bash

@@ -58,13 +58,15 @@ test: test-fast
 # --------------------------------------------------------------- integration --
 test-smoke:
 	$(PY) scripts/baseline_matrix.py --inputs $(INPUTS) \
-		--results $(MATRIX) --sample smoke \
-		--families $(FAMILY) --jobs $(JOBS) --timeout 120 $(EXTRA)
+		--results $(MATRIX) --one-per-family \
+		--families $(FAMILY) --jobs $(JOBS) --timeout 120 \
+		--prep-timeout 300 $(EXTRA)
 
 test-matrix:
 	$(PY) scripts/baseline_matrix.py --inputs $(INPUTS) \
 		--results $(MATRIX) \
-		--families $(FAMILY) --jobs $(JOBS) --timeout $(TIMEOUT) $(EXTRA)
+		--families $(FAMILY) --jobs $(JOBS) --timeout $(TIMEOUT) \
+		--prep-timeout 600 $(EXTRA)
 
 coverage:
 	$(PY) scripts/run_coverage.py --min-line 90 --html docs/coverage.html
