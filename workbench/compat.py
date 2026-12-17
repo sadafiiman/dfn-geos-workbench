@@ -36,6 +36,17 @@ ADAPTER_UNSAFE_SOLVERS = {
     "Hydrofracture": "limited.adapter-nonconvergence",
 }
 
+# Solvers whose constitutive pass-through does not accept an external solid
+# model at all (they look up a concrete built-in type): attempting them is a
+# guaranteed runtime failure, so they are incompatible up front.
+UNSUPPORTED_SOLVERS = {
+    "SolidMechanics_MPM": "incompatible.solver",
+    "SeismicityRate": "incompatible.solver",
+    "PhaseFieldDamageFEM": "incompatible.solver",
+    "PhaseFieldFracture": "incompatible.solver",
+    "PhaseFieldPoromechanics": "incompatible.solver",
+}
+
 # Wrappers with an external-model counterpart (plain `Porous<Solid>`).
 POROUS_WRAPPER_PREFIX = "Porous"
 
@@ -76,6 +87,14 @@ def _solver_unsafe(catalog: cat_mod.Catalog) -> str:
     return ""
 
 
+def _solver_unsupported(catalog: cat_mod.Catalog) -> str:
+    for tag in catalog.solvers:
+        for prefix, reason in UNSUPPORTED_SOLVERS.items():
+            if tag.startswith(prefix):
+                return reason
+    return ""
+
+
 # ------------------------------------------------------------------ rules ----
 def _builtin(catalog, model, ctx) -> CompatResult | None:
     if catalog.missing_files:
@@ -107,6 +126,10 @@ def _external(catalog, model, ctx) -> CompatResult | None:
             "incompatible", "incompatible.fluid-only",
             f"The deck is {', '.join(catalog.physics) or 'flow-only'}: there is "
             f"no solid for {family} to stand in for. Choose built-in GEOS.")
+    if family in catalog.external_models:
+        return CompatResult(
+            "compatible", "ok",
+            f"The deck already declares a <{family}> solid; it runs as-is.")
     if not catalog.solid_models:
         tags = sorted({c.tag for c in catalog.constitutive})
         return CompatResult(
@@ -123,6 +146,12 @@ def _external(catalog, model, ctx) -> CompatResult | None:
             "limited", "limited.wrapper",
             "Porous wrapper has no external form; that solid is left built-in: "
             + ", ".join(bad), bad)
+    unsupported = _solver_unsupported(catalog)
+    if unsupported:
+        return CompatResult(
+            "incompatible", unsupported,
+            f"The deck's solver ({', '.join(catalog.solvers)}) does not accept "
+            f"an external solid model; use built-in GEOS.", [])
     unsafe = _solver_unsafe(catalog)
     if unsafe:
         return CompatResult(

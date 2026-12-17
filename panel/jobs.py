@@ -728,6 +728,23 @@ def _prepare_regions_deck(config: Config, params: dict, case_dir: Path,
     return result.deck
 
 
+def _guard_compat(xml: Path, family: str) -> None:
+    """Reject an incompatible (deck × family) up front, with the reason.
+
+    Uses the same compatibility engine the UI badges use, so the panel and the
+    run can never disagree.  ``limited`` verdicts are allowed (they run with a
+    labelled caveat); ``incompatible`` stops the stage with the reason.
+    """
+    try:
+        from workbench import catalog as WCAT, compat as WCOMPAT
+        cat = WCAT.load_catalog(xml)
+        verdict = WCOMPAT.evaluate(cat, family)
+    except Exception:  # noqa: BLE001 - never let the guard crash a valid run
+        return
+    if verdict.verdict == "incompatible":
+        raise StageBlocked(BLOCKED_UNSUPPORTED, verdict.message)
+
+
 def stage_geos_run(config: Config, case: dict, case_dir: Path):
     """Run GEOS on the generated or uploaded input deck.
 
@@ -780,6 +797,7 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
             "No GEOS input deck found in this case. Run the conversion "
                            "stage first (or upload an XML deck)")
     if external:
+        _guard_compat(xml, backend_name if not per_region else CONST.BUILTIN)
         if per_region:
             xml = _prepare_regions_deck(config, params, case_dir, xml,
                                         docker=(backend == "docker"))

@@ -121,8 +121,9 @@ def categorize(row: dict, logtext: str) -> str:
     if "redistributed3d" in blob:
         return "mesh-error"
     if any(n in blob for n in ("segmentation fault", "signal encountered",
-                               "signal handler", "externaterror",
-                               "externallerror", "externalerror")):
+                               "signal handler", "signal error",
+                               "externaterror", "externallerror",
+                               "externalerror")):
         if "marmot" in blob or "mfront" in blob:
             return "adapter-crash"
         return "geos-crash"
