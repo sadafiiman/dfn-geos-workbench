@@ -104,3 +104,35 @@ failure to an allow-listed reason *is* moving detection earlier.
 
 The full 635-deck matrix (`make test-matrix`) closes coverage; `make report`
 compares it against this baseline.
+
+---
+
+## 7. Verified result (pre-fix baseline → post-fix final)
+
+The fixes were measured with the same harness on the same deck set
+(`--one-per-family`: one smoke deck per top-level family, 32 decks × 3 families
+= 96 runs), the only difference being `DFN_WORKBENCH_NO_FIX=1` for the baseline.
+
+| family | baseline pass | final pass | attempts | pass/attempt |
+|---|---:|---:|---:|---:|
+| built-in GEOS | 24/32 | **30/32** | 32 | 93.8% |
+| Marmot | 8/32 | **11/32** | 14 | 78.6% |
+| MFront | 4/32 | **6/32** | 14 | 42.9% |
+| **total** | **36/96** | **47/96** | 60 | 78.3% |
+
+* **+11 passes, 0 regressions.** The 11 flips are decks whose output was never
+  wired (`buckleyLeverett_smoke`, `triaxialDriver_ModifiedCamClay`,
+  `multiBodyMeshGen_smoke`, `kdgEdgeBased_C3D6_smoke`,
+  `FlowProppantTransport2d_smoke`, × families).
+* `attempts` excludes the up-front blocks (fluid-only decks, missing data);
+  pass/attempt is the honest rate.
+* Final statuses: `pass 47 · blocked-unsupported 36 · fail 12 · timeout 1`.
+  Of the 12 fails, 9 are genuine defects (non-convergence / signal with the
+  substituted model on coupled decks) and 3 are allow-listed
+  (`mesh-error`, `adapter-crash`).
+* The full static compatibility matrix (`compat_matrix.json`) covers all **635
+  decks × 3 families**: built-in 617 compatible / 18 missing-data; Marmot and
+  MFront each 149 compatible, 155 limited (adapter caveats), 331 incompatible —
+  every non-compatible with a stable reason token.
+
+The residual defects and their causes are listed in `report/REPORT.md`.
