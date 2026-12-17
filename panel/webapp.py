@@ -544,6 +544,26 @@ def _discovered_behaviours(c: Config, exclude=()) -> list[tuple[str, str]]:
     return [(n, p) for n, p in found if p not in skip]
 
 
+def _marmot_property_help() -> str:
+    """A collapsible reference: the property order of every Marmot model."""
+    rows = []
+    for model, spec in WREG.MARMOT_MODELS.items():
+        props = spec.get("props", [])
+        units = spec.get("units", [""] * len(props))
+        defaults = spec.get("defaults") or [None] * len(props)
+        cells = ", ".join(
+            f"{n}{' [' + u + ']' if u else ''}{' = ' + d if d else ''}"
+            for n, u, d in zip(props, units, defaults))
+        rows.append(f"<tr><td><code>{R.esc(model)}</code></td>"
+                    f"<td class='muted'>{R.esc(cells)}</td></tr>")
+    return ("<details class='muted'><summary><b>Marmot property order</b> — leave "
+            "“Material properties” blank to map the deck's <code>E;nu;density</code> "
+            "and use the shown default for the rest (flagged in the report)."
+            "</summary><table><thead><tr><th>model</th>"
+            "<th>properties (in order)</th></tr></thead><tbody>"
+            + "".join(rows) + "</tbody></table></details>")
+
+
 def _env_rows_html(env: dict) -> str:
     def ok(cell):     return f"<span class='badge badge-done'>{cell}</span>"
     def warn(cell):   return f"<span class='warn'>⚠ {cell}</span>"
@@ -1285,6 +1305,7 @@ class Handler(BaseHTTPRequestHandler):
           <code>__regions.xml</code> variant), so one deck can mix built-in,
           Marmot and MFront models.</p>
         </form>
+        {_marmot_property_help()}
         <script>
         (function () {{
           function sync(sel) {{
@@ -1374,6 +1395,7 @@ class Handler(BaseHTTPRequestHandler):
                 + "".join(_mopt(d, " · may not be supported")
                           for d in _discovered) + '</optgroup>')
         compiled = _list_compiled_libraries(panel.materials_root)
+        marmot_help = _marmot_property_help()
         discovered = _discovered_behaviours(panel.config, compiled)
         seen_paths: set[str] = set()
         lib_pairs: list[tuple[str, str, str]] = []      # (path, name, label)
@@ -1443,6 +1465,7 @@ class Handler(BaseHTTPRequestHandler):
             <label>Material properties — leave blank to use the deck's moduli
               <input name="marmot_properties"
                      placeholder="automatic from the deck (E;nu)"></label>
+            {marmot_help}
           </fieldset>
           <fieldset id="mfront-fields" hidden class="stack sub">
             <legend>MFront — optional</legend>

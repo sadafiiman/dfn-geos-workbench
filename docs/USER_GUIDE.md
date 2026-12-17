@@ -639,3 +639,24 @@ So **Download results (.zip)** keeps one time series per family: open the
 run (which model replaced which solid, parameters, output wiring) is recorded
 in `logs/constitutive.log`, and each job's full solver output in
 `logs/job_<id>.log`. The case page's **Results** card lists them per run.
+
+## 12. Marmot models that need more than E;nu
+
+Some Marmot models are not 2-value elastic. `VONMISES` (J2 plasticity) needs
+`young;poisson;yieldStress;HLin;deltaYieldStress;delta;density`; `RANKINE…`
+needs `…;tensileStrength;…`.
+
+You do **not** have to type them all: when you leave **Material properties**
+blank the panel maps what the deck provides (`young`, `poisson`, `density`) and
+fills the rest from each property's **registry default**, which is **flagged in
+the report**:
+
+```
+logs/constitutive.log:
+  rock: Marmot defaults used (yieldStress=1.0e6, HLin=0.0, deltaYieldStress=0.0, delta=1.0e-3)
+```
+
+To set real values instead, type them in model order, e.g.
+`2.5e10;0.25;3.0e7;1.0e9;0.0;1.0e-3;2700`. The property order (and each
+default) is shown in the **Marmot property order** reference on the Quick page
+and under the per-region table on the case page.

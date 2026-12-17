@@ -150,34 +150,70 @@ def _mfront_properties(given: str, attrib) -> str:
     return ";".join(entries)
 
 
+def _marmot_properties(model: str, attrib) -> tuple[str | None, list[str]]:
+    """``(properties, defaulted)`` for a Marmot model's flat property array.
+
+    Fills ``young``/``poisson`` from the deck's elastic moduli and ``density``
+    from the solid, then any remaining property from its registry default —
+    returned in ``defaulted`` so the report flags it.  ``(None, [])`` when a
+    value cannot be found.
+    """
+    from .registries import marmot_property_spec
+    spec = marmot_property_spec(model)
+    moduli = elastic_moduli(attrib)
+    density = (attrib or {}).get("defaultDensity")
+    if spec is None:
+        if model in MARMOT_ELASTIC_MODELS and moduli:
+            return f"{_num(moduli[0])};{_num(moduli[1])}", []
+        return None, []
+    vals: list[str] = []
+    defaulted: list[str] = []
+    for nm, dflt in spec:
+        low = nm.lower()
+        if low in ("young", "youngmodulus", "e") and moduli:
+            vals.append(_num(moduli[0]))
+        elif low in ("poisson", "poissonratio", "nu") and moduli:
+            vals.append(_num(moduli[1]))
+        elif low in ("density", "massdensity", "rho") and density:
+            vals.append(str(density))
+        elif dflt is not None:
+            vals.append(str(dflt))
+            defaulted.append(f"{nm}={dflt}")
+        else:
+            return None, []
+    return ";".join(vals), defaulted
+
+
 def _build_external(backend: str, name: str, spec: dict,
-                    attrib) -> tuple[ET.Element | None, str, str]:
+                    attrib) -> tuple[ET.Element | None, str, str, list[str]]:
+    """``(element|None, reason, kind, defaulted_properties)``."""
     el = ET.Element(EXTERNAL_TAG[backend])
     if name:
         el.set("name", name)
+    defaulted: list[str] = []
     if backend == MARMOT:
         model = spec.get("model") or "LinearElastic"
         props = (spec.get("properties") or "").strip()
         if not props:
-            # Marmot takes a flat numeric property array in model order; only a
-            # 2-value elastic model can be filled from the deck's E;nu.
-            if model not in MARMOT_ELASTIC_MODELS:
-                return None, (f"Marmot '{model}' needs its full property list "
-                              "(it is not a 2-value elastic model)"), "inputs"
-            moduli = elastic_moduli(attrib)
-            if moduli is None:
-                return None, "no elastic moduli to map", "unsupported"
-            props = f"{_num(moduli[0])};{_num(moduli[1])}"
+            # Marmot takes a flat numeric property array in model order; fill
+            # what the deck provides and fall back to registry defaults (flagged).
+            props, defaulted = _marmot_properties(model, attrib)
+            if props is None:
+                if model in MARMOT_ELASTIC_MODELS:
+                    return None, "no elastic moduli to map", "unsupported", []
+                return None, (f"Marmot '{model}' needs a property the deck does "
+                              "not provide (give its full property list)"), \
+                    "inputs", []
         el.set("model", model)
         el.set("materialProperties", props)
     else:
         library = (spec.get("library") or "").strip()
         behaviour = (spec.get("behaviour") or "").strip()
         if not (library and behaviour):
-            return None, "library/behaviour not given", "inputs"
+            return None, "library/behaviour not given", "inputs", []
         props = _mfront_properties(spec.get("properties") or "", attrib)
         if not props:
-            return None, "no material properties given", "inputs"
+            return None, "no material properties given", "inputs", []
         el.set("library", library)
         el.set("behaviour", behaviour)
         el.set("materialProperties", props)
@@ -185,7 +221,7 @@ def _build_external(backend: str, name: str, spec: dict,
         value = (attrib or {}).get(attr)
         if value is not None:
             el.set(attr, value)
-    return el, "", ""
+    return el, "", "", defaulted
 
 
 def _parse(text: str):
@@ -256,7 +292,11 @@ def rewrite_deck(deck_text: str, backend: str, *,
                     if backend == MARMOT else
                     {"library": mfront_library, "behaviour": mfront_behaviour,
                      "properties": mfront_properties})
-            element, why, kind = _build_external(backend, name, spec, leaf.attrib)
+            element, why, kind, defaulted = _build_external(backend, name, spec,
+                                                            leaf.attrib)
+            if defaulted:
+                res.notes.append(f"{name}: Marmot defaults used ("
+                                 + ", ".join(defaulted) + ")")
             if element is None:
                 skipped_msgs.append(f"{name} ({why})")
                 if kind == "inputs":
@@ -331,7 +371,11 @@ def rewrite_deck_mixed(deck_text: str, assignments: dict, *,
             continue
         leaf = by_name.get(name)
         if leaf is None:
-            element, why, kind = _build_external(backend, name, spec, {})
+            element, why, kind, defaulted = _build_external(backend, name, spec,
+                                                            {})
+            if defaulted:
+                res.notes.append(f"{name}: Marmot defaults used ("
+                                 + ", ".join(defaulted) + ")")
             if element is None:
                 res.needs_inputs.append(f"{name} ({why})")
                 continue
@@ -349,7 +393,11 @@ def rewrite_deck_mixed(deck_text: str, assignments: dict, *,
             res.skipped.append((name, blockers[0].tag))
             res.notes.append(f"{name}: wrapped by <{blockers[0].tag}>")
             continue
-        element, why, kind = _build_external(backend, name, spec, leaf.attrib)
+        element, why, kind, defaulted = _build_external(backend, name, spec,
+                                                        leaf.attrib)
+        if defaulted:
+            res.notes.append(f"{name}: Marmot defaults used ("
+                             + ", ".join(defaulted) + ")")
         if element is None:
             (res.needs_inputs if kind == "inputs"
              else res.skipped).append(f"{name} ({why})")
@@ -602,9 +650,10 @@ def _walk(case_dir: Path, deck: Path, suffix: str, rewrite) -> PrepareResult:
         written.append(out)
         variant_of[path] = out
         detail = ("replaced " + ", ".join(result.replaced)) if result.replaced \
-            else ("added " + ", ".join(result.added)) if result.added \
-            else "; ".join(result.notes)
-        report.append(f"{path.name} -> {out.name}: {detail}")
+            else ("added " + ", ".join(result.added)) if result.added else ""
+        if result.notes:
+            detail = (detail + "; " if detail else "") + "; ".join(result.notes)
+        report.append(f"{path.name} -> {out.name}: {detail or 'rewritten'}")
         return out
 
     variant = visit(deck)

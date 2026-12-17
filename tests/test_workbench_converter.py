@@ -109,6 +109,18 @@ class TestRewrite(unittest.TestCase):
         r = CV.rewrite_deck(text, "marmot", marmot_model="VONMISES")
         self.assertTrue(r.needs_inputs)
 
+    def test_non_elastic_marmot_fills_registry_defaults(self):
+        r = CV.rewrite_deck(SOLID, "marmot", marmot_model="VONMISES")
+        self.assertTrue(r.changed)
+        el = next(ET.fromstring(r.text).iter("Marmot"))
+        self.assertEqual(el.get("model"), "VONMISES")
+        # 7 values in model order: young;poisson;yieldStress;HLin;
+        # deltaYieldStress;delta;density
+        vals = el.get("materialProperties").split(";")
+        self.assertEqual(len(vals), 7)
+        self.assertIn("10000000000", vals[0])          # young from the deck
+        self.assertIn("defaults used", "; ".join(r.notes))
+
 
 class TestOutputWiring(unittest.TestCase):
     def test_adds_vtk_and_event(self):

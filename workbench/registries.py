@@ -119,39 +119,58 @@ def builtin_registry(xsd_path: Path | str) -> list[ModelDescriptor]:
 
 # --------------------------------------------------------------- Marmot ------
 # Property lists (in order) for the Marmot models the GEOS <Marmot> adapter can
-# drive.  Names are the ones Marmot registers natively.  Values are hints; the
-# real defaults come from the model and are shown in the panel.
+# drive.  Names are the ones Marmot registers natively.  ``defaults`` holds a
+# fallback per property (``None`` = must come from the deck, e.g. young/poisson/
+# density); a value is used when the user gives no property list, and the
+# fallback is flagged in the run report.
 MARMOT_MODELS: dict[str, dict] = {
     "LinearElastic": {
         "props": ["young", "poisson"],
-        "units": ["Pa", "-"], "elastic": True,
+        "units": ["Pa", "-"], "defaults": [None, None], "elastic": True,
         "label": "linear elastic (E;nu — mapped from the deck)"},
     "VONMISES": {
         "props": ["young", "poisson", "yieldStress", "HLin",
                   "deltaYieldStress", "delta", "density"],
         "units": ["Pa", "-", "Pa", "Pa", "Pa", "-", "kg/m^3"],
+        "defaults": [None, None, "1.0e6", "0.0", "0.0", "1.0e-3", None],
         "label": "J2 (von Mises) plasticity"},
     "RANKINESOFTENINGPLASTICITY": {
         "props": ["young", "poisson", "tensileStrength", "beta",
                   "HLin", "delta", "density"],
         "units": ["Pa", "-", "Pa", "-", "Pa", "-", "kg/m^3"],
+        "defaults": [None, None, "1.0e6", "0.0", "0.0", "1.0e-3", None],
         "label": "Rankine tension-softening"},
     "LINEARVISCOELASTICWIECHERT": {
         "props": ["young", "poisson", "density"],
-        "units": ["Pa", "-", "kg/m^3"], "label": "linear viscoelastic"},
+        "units": ["Pa", "-", "kg/m^3"], "defaults": [None, None, "2700"],
+        "label": "linear viscoelastic"},
     "B4": {
         "props": ["young", "poisson", "density"],
-        "units": ["Pa", "-", "kg/m^3"], "label": "B4 creep (small strain)"},
+        "units": ["Pa", "-", "kg/m^3"], "defaults": [None, None, "2700"],
+        "label": "B4 creep (small strain)"},
     "GM7": {
         "props": ["young", "poisson", "density"],
-        "units": ["Pa", "-", "kg/m^3"], "label": "GM7 viscoelasticity"},
+        "units": ["Pa", "-", "kg/m^3"], "defaults": [None, None, "2700"],
+        "label": "GM7 viscoelasticity"},
     "HUGHESWINGET": {
         "props": ["young", "poisson", "density"],
-        "units": ["Pa", "-", "kg/m^3"], "label": "Hughes–Winget viscoelasticity"},
+        "units": ["Pa", "-", "kg/m^3"], "defaults": [None, None, "2700"],
+        "label": "Hughes–Winget viscoelasticity"},
     "DUVAUTLIONSVISCOSITY": {
         "props": ["young", "poisson", "density"],
-        "units": ["Pa", "-", "kg/m^3"], "label": "Duvaut–Lions viscosity"},
+        "units": ["Pa", "-", "kg/m^3"], "defaults": [None, None, "2700"],
+        "label": "Duvaut–Lions viscosity"},
 }
+
+
+def marmot_property_spec(model: str) -> list[tuple[str, str | None]] | None:
+    """Ordered ``(name, default)`` for a curated Marmot model, or ``None``."""
+    spec = MARMOT_MODELS.get((model or "").upper()) or MARMOT_MODELS.get(model)
+    if not spec:
+        return None
+    props = spec.get("props", [])
+    defaults = spec.get("defaults") or [None] * len(props)
+    return list(zip(props, defaults))
 
 # Marmot model class headers we can drive (non-AD); used to discover extra
 # models from a prefix and to filter the header listing.
