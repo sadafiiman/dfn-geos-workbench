@@ -28,6 +28,56 @@ class TestRegistryApi(unittest.TestCase):
         self.assertTrue(any(d.family == "mfront" for d in reg))
 
 
+class TestCasePageHelpers(unittest.TestCase):
+    """The status banner (latest job wins) and the per-model results table."""
+
+    def _job(self, jid, stage, status, details=None, created=1.0):
+        return {"id": jid, "stage": stage, "status": status,
+                "details": details or {}, "created_at": created}
+
+    def test_no_jobs_no_banner(self):
+        self.assertEqual(webapp.case_status_html([]), "")
+
+    def test_latest_success_clears_an_old_failure(self):
+        jobs = [self._job(2, "run_geos", "done"),
+                self._job(1, "run_geos", "failed", {"hint": "boom"})]
+        self.assertEqual(webapp.case_status_html(jobs), "")
+
+    def test_latest_blocked_shows_the_reason(self):
+        jobs = [self._job(3, "run_geos", "needs-files",
+                          {"message": "missing tables"})]
+        html = webapp.case_status_html(jobs)
+        self.assertIn("missing tables", html)
+        self.assertIn("needs-files", html)
+
+    def test_latest_failed_shows_the_hint(self):
+        jobs = [self._job(4, "run_geos", "failed",
+                          {"hint": "reduce the time step"})]
+        html = webapp.case_status_html(jobs)
+        self.assertIn("reduce the time step", html)
+
+    def test_results_lists_successful_runs_per_model(self):
+        jobs = [self._job(5, "run_geos", "done", {
+            "model": "Marmot · LinearElastic", "deck": "d__marmot.xml",
+            "plots": ["a__marmot.pvd", "a__marmot/000000/x.vtu"],
+            "time_series": "a__marmot.pvd"}),
+            self._job(4, "run_geos", "failed", {"model": "Built-in GEOS"})]
+        html = webapp.case_results_html(7, jobs, "deck.xml")
+        self.assertIn("Marmot · LinearElastic", html)
+        self.assertIn("a__marmot.pvd", html)
+        self.assertIn("Download results (.zip)", html)
+        self.assertNotIn("Built-in GEOS", html)   # failed runs are not results
+
+    def test_results_ready_state_without_runs(self):
+        html = webapp.case_results_html(7, [], "deck.xml")
+        self.assertIn("ready to run", html)
+        self.assertIn("Inputs (.zip)", html)
+
+    def test_results_empty_without_a_deck(self):
+        html = webapp.case_results_html(7, [], None)
+        self.assertIn("No deck yet", html)
+
+
 class TestCompatCard(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp(prefix="wb-ui2-"))

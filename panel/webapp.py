@@ -600,6 +600,89 @@ def _env_rows_html(env: dict) -> str:
             <tr><td>Marmot</td><td>{marmot}</td></tr>"""
 
 
+def case_status_html(jobs: list) -> str:
+    """A single banner for the *latest* job only.
+
+    A blocked/failed run shows its plain-language reason at the top; once a
+    later job succeeds, the stale alert disappears (jobs arrive newest-first).
+    """
+    if not jobs:
+        return ""
+    job = jobs[0]
+    status = job["status"]
+    details = job.get("details") or {}
+    stage = R.esc(str(job.get("stage", "")))
+    if status in BLOCKED_STATUSES:
+        return (f'<div class="card {status}"><h3>'
+                f'<span class="{R.STATUS_BADGE[status]}">{R.esc(status)}</span> '
+                f'{R.esc(R.BLOCKED_LABEL.get(status, "needs attention"))}</h3>'
+                f'<p>{R.esc(details.get("message", ""))}</p>'
+                f'<p class="muted">stage: {stage} · '
+                f'<a href="/job/{job["id"]}">job #{job["id"]} →</a></p></div>')
+    if status == "failed":
+        msg = (details.get("hint") or details.get("error")
+               or "The stage failed — open the job log for the full output.")
+        return (f'<div class="card error"><h3>'
+                f'<span class="{R.STATUS_BADGE["failed"]}">failed</span> '
+                f'{stage}</h3><p>{R.esc(msg)}</p>'
+                f'<p class="muted"><a href="/job/{job["id"]}">'
+                f'job #{job["id"]} · full log →</a></p></div>')
+    if status in ("running", "queued"):
+        return (f'<div class="card"><h3>⏳ {R.esc(status)} — {stage}</h3>'
+                f'<p class="muted">job #{job["id"]} · '
+                f'<a href="/job/{job["id"]}">watch the log →</a></p></div>')
+    return ""            # latest job succeeded: no alert
+
+
+def case_results_html(case_id: int, jobs: list, deck) -> str:
+    """The results, one row per successful GEOS run (so per model)."""
+    runs = [j for j in jobs
+            if j.get("stage") == STAGE_GEOS_RUN and j.get("status") == "done"]
+    if runs:
+        rows = []
+        for j in runs:
+            d = j.get("details") or {}
+            model = d.get("model") or "—"
+            deckname = d.get("deck") or ""
+            plots = d.get("plots") or []
+            pvd = d.get("time_series") or next(
+                (p for p in plots if p.endswith(".pvd")), "")
+            link = (f'<a href="/case/{case_id}/file?path='
+                    f'{urllib.parse.quote(pvd)}">{R.esc(pvd)}</a>'
+                    if pvd else '<span class="muted">no .pvd</span>')
+            launch = d.get("launch_script") or ""
+            extra = f' · <a href="/case/{case_id}/file?path=' \
+                    f'{urllib.parse.quote(launch)}&raw=1">run_geos.sh</a>' \
+                    if launch else ""
+            rows.append(
+                f'<tr><td><b>{R.esc(model)}</b>'
+                f'<div class="muted">{R.esc(deckname)}</div></td>'
+                f'<td>{link}</td><td>{len(plots)}</td>'
+                f'<td class="muted">{R.fmt_ts(j.get("created_at"))}</td>'
+                f'<td><a href="/job/{j["id"]}">log</a>{extra}</td></tr>')
+        return ('<div class="card"><div class="card-head"><h3>Results</h3>'
+                f'<a class="btn primary" href="/case/{case_id}/download.zip">'
+                '⬇ Download results (.zip)</a></div>'
+                '<p class="muted">One ParaView time series per model run — '
+                'open the <code>.pvd</code> whose name matches the model '
+                '(<code>*__builtin</code> · <code>*__marmot</code> · '
+                '<code>*__mfront</code> · <code>*__regions</code>).</p>'
+                '<table><thead><tr><th>Model</th><th>ParaView (.pvd)</th>'
+                '<th>outputs</th><th>when</th><th></th></tr></thead><tbody>'
+                + "".join(rows) + '</tbody></table></div>')
+    if deck:
+        return ('<div class="card"><div class="card-head"><h3>Results</h3>'
+                f'<a class="btn" href="/case/{case_id}/download/dfnworks">'
+                '⬇ Inputs (.zip)</a></div>'
+                '<p>No GEOS results yet — the case is ready to run.</p>'
+                f'<p class="muted">Deck <code>{R.esc(Path(deck).name)}</code>· '
+                'use <b>3 · Run GEOS</b> above; the per-model results appear '
+                'here.</p></div>')
+    return ('<div class="card"><div class="card-head"><h3>Results</h3></div>'
+            '<p>No deck yet. Run <b>1 · dfnWorks mesh</b>, then <b>2 · Convert'
+            '</b> — or upload a GEOS XML deck / dfnWorks outputs.</p></div>')
+
+
 class Panel:
     """Application state shared by request handlers."""
 
@@ -989,29 +1072,8 @@ class Handler(BaseHTTPRequestHandler):
 
         jobs = panel.db.list_jobs(case_id)
         job_rows = "".join(R.job_row(j) for j in jobs)
-        # a blocked job is not a failure: say what is missing and what to do
-        notice = ""
-        for j in jobs:
-            details = j.get("details") or {}
-            if j["status"] in BLOCKED_STATUSES:
-                status = j["status"]          # from the BLOCKED_STATUSES whitelist
-                notice = (
-                    f'<div class="card {status}"><h3>'
-                    f'<span class="{R.STATUS_BADGE[status]}">'
-                    f'{R.esc(status)}</span> '
-                    f'{R.esc(R.BLOCKED_LABEL.get(status, "blocked"))}'
-                    f'</h3><p>{R.esc(details.get("message", ""))}</p></div>')
-                break
-            if j["status"] == "failed" and details.get("hint"):
-                notice = ('<div class="card error"><h3>Why it failed</h3>'
-                          f'<p>{R.esc(details["hint"])}</p></div>')
-                break
-
-        art_rows = "".join(
-            f"<tr><td>{R.esc(a['kind'])}</td>"
-            f"<td><a href=\"/case/{case_id}/file?path={urllib.parse.quote(a['rel_path'])}\">{R.esc(a['rel_path'])}</a></td>"
-            f"<td>{R.fmt_size(a['size'])}</td></tr>"
-            for a in panel.db.list_artifacts(case_id))
+        # one alert for the *latest* job only: a later success clears it
+        notice = case_status_html(jobs)
 
         stage_buttons = "".join(
             R.stage_button(case_id, stage, label, sub)
@@ -1056,6 +1118,7 @@ class Handler(BaseHTTPRequestHandler):
                              f"<p>{detail}</p></div>")
         # per-region review: which model each layer/zone uses, with values
         deck = _resolve_deck(case, cdir)
+        results_html = case_results_html(case_id, jobs, deck)
         review_html = RG.review_html(RG.analyze_deck(deck)) if deck else ""
         try:
             compat_html = compat_card(case, deck, unified_registry(panel.config))
@@ -1066,6 +1129,7 @@ class Handler(BaseHTTPRequestHandler):
                         if deck else "")
         net_html = PV.case_preview_html(cdir, params) or \
             PV.params_preview_html(params)
+        params_json = R.esc(json.dumps(params, indent=2))
         body = f"""
         <div class="card-head">
           <h2>{R.esc(case['name'])}</h2>
@@ -1080,40 +1144,36 @@ class Handler(BaseHTTPRequestHandler):
           </span>
         </div>
         {notice}
-        <div class="cards">
-          <div class="card"><h3>Pipeline</h3><div class="stages">{stage_buttons}</div></div>
-          <div class="card"><h3>Parameters</h3>
-            <pre>{R.esc(json.dumps(params, indent=2))}</pre></div>
-          {constitutive_html}
-          {compat_html}
-          {review_html}
-          {regions_html}
-          <div class="card"><h3>Upload input files</h3>
-            <form method="post" action="/case/{case_id}/upload"
-                  enctype="multipart/form-data" class="stack">
-              <label>Sub-directory (optional, e.g. <code>geos_case</code>)
-                <input name="subdir" value=""></label>
-              <input type="file" name="files" multiple>
-              <button class="btn">Upload</button>
-            </form>
-            <p class="muted">A dfnGen input deck (<code>*.dat</code>) pre-fills
-            the <a href="/case/{case_id}/edit">DFN editor</a>; a GEOS XML deck
-            becomes the default for stage 3. Other files land in the case
-            directory.</p>
-          </div>
-        </div>
+        <div class="card"><div class="card-head"><h2>Pipeline</h2>
+          <span class="muted">run in order — each job logged below</span></div>
+          <div class="stages">{stage_buttons}</div></div>
+        {results_html}
+        {constitutive_html}
+        {compat_html}
+        {review_html}
+        {regions_html}
         <div class="card"><div class="card-head"><h2>Fracture network preview</h2></div>
           {net_html}</div>
+        <details class="card"><summary><b>Parameters (JSON)</b></summary>
+          <pre>{params_json}</pre></details>
+        <details class="card"><summary><b>Upload input files</b></summary>
+          <form method="post" action="/case/{case_id}/upload"
+                enctype="multipart/form-data" class="stack">
+            <label>Sub-directory (optional, e.g. <code>geos_case</code>)
+              <input name="subdir" value=""></label>
+            <input type="file" name="files" multiple>
+            <button class="btn">Upload</button>
+          </form>
+          <p class="muted">A dfnGen input deck (<code>*.dat</code>) pre-fills
+          the <a href="/case/{case_id}/edit">DFN editor</a>; a GEOS XML deck
+          becomes the default for stage 3.</p></details>
         <div class="card"><div class="card-head"><h2>Jobs</h2></div>
           <table><thead><tr><th>#</th><th>Stage</th><th>Status</th><th>Backend</th>
           <th>Created</th><th>Duration</th><th></th></tr></thead>
           <tbody>{job_rows or '<tr><td colspan=7 class="empty">No jobs yet.</td></tr>'}</tbody></table></div>
-        <div class="card"><div class="card-head"><h2>Artifacts</h2></div>
-          <table><thead><tr><th>Kind</th><th>Path</th><th>Size</th></tr></thead>
-          <tbody>{art_rows or '<tr><td colspan=3 class="empty">None yet.</td></tr>'}</tbody></table></div>
-        <div class="card"><div class="card-head"><h2>Files</h2></div>
+        <details class="card"><summary><b>Files ({len(files)})</b></summary>
           <table class="files"><thead><tr><th>Path</th><th>Size</th><th></th></tr></thead>
-          <tbody>{rows or '<tr><td colspan=3 class="empty">Empty case.</td></tr>'}</tbody></table></div>
+          <tbody>{rows or '<tr><td colspan=3 class="empty">Empty case.</td></tr>'}</tbody></table></details>
         """
         self._html(200, case["name"], body, active="")
 

@@ -130,17 +130,25 @@ field. **Create** makes `cases/<name>/` and opens the case page.
 
 ### 1.4 Case page
 
-The working screen, six areas top to bottom:
+The working screen, top to bottom:
 
 | Area | Contents |
 |---|---|
 | **Header** | case name/description, **✎ Edit DFN**, **⬇ Full mesh (.inp)**, **⬇ dfnWorks output (.zip)**, **⬇ Results (.zip)** |
+| **Status banner** | only the **latest** job: a blocked/failed run shows its plain-language reason here; **once a later job succeeds the banner disappears** (no stale alerts). |
 | **Pipeline** | the three stage buttons — `1 · dfnWorks mesh`, `2 · Convert → GEOS`, `3 · Run GEOS` |
-| **Fracture network preview** | the network as SVG (XY / XZ / YZ): real generated polygons after a mesh run, otherwise a preview from the current parameters |
-| **Jobs** | one row per run: stage, status (queued/running/done/failed), duration, return code, **log** link, **cancel** |
-| **Upload input files** | send files into the case; a dfnGen `.dat` deck pre-fills the DFN editor, a GEOS XML deck becomes the stage-3 default |
-| **Artifacts** | the notable outputs each successful job registered automatically (click to preview/download) |
-| **Files** | the complete case tree — `output/`, `dfm_mesh/`, `geos_case/`, `geos_case_edfm/`, `dfn_edfm/`, `logs/`, uploads — with preview / `raw` download / `del` |
+| **Results** | **one row per successful GEOS run**, by model (`Built-in` · `Marmot · …` · `MFront · …` · `Mixed`): the ParaView `.pvd`, output count, when, the job log and `run_geos.sh`, plus **⬇ Download results (.zip)**. With no run yet but a deck present, it shows the ready state and an **⬇ Inputs (.zip)** button. |
+| **Constitutive model / Compatibility / review / assignments** | what each region/layer runs with, the up-front verdicts, and the per-region editor |
+| **Fracture network preview** | the network as SVG (XY / XZ / YZ) |
+| **Parameters (JSON)** *(collapsed)* | the full case parameters |
+| **Upload input files** *(collapsed)* | send files into the case |
+| **Jobs** | one row per run: stage, status, duration, return code, **log** link, **cancel** |
+| **Files** *(collapsed)* | the complete case tree with preview / `raw` download / `del` |
+
+Each model's run writes its **own** ParaView time series
+(`…__builtin.pvd` / `…__marmot.pvd` / `…__mfront.pvd` / `…__regions.pvd`), so
+the results ZIP keeps every run — open the suffix that matches the model you
+want (see §11).
 
 The three downloads are deliberately separate: **Full mesh** is just
 `full_mesh.inp` (the final surface mesh), **dfnWorks output** bundles the
