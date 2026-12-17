@@ -3,6 +3,7 @@
 
 Run from the workbench root:  python3 tests/test_workbench_core.py
 """
+import json
 import sys
 import tempfile
 import unittest
@@ -185,6 +186,18 @@ class TestRegistries(unittest.TestCase):
 class TestCompat(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="wb-compat-"))
+        # the runtime-derived rules are tested separately; assert the *static*
+        # engine here so a learned rule cannot make a static expectation drift
+        self._obs_file = compat._OBSERVED_FILE
+        self._obs_cache = dict(compat._observed_cache)
+        compat._OBSERVED_FILE = self.tmp / "no-observed.json"
+        compat._observed_cache.clear()
+        self.addCleanup(self._restore_observed)
+
+    def _restore_observed(self):
+        compat._OBSERVED_FILE = self._obs_file
+        compat._observed_cache.clear()
+        compat._observed_cache.update(self._obs_cache)
 
     def _cat(self, name, text):
         p = self.tmp / name
@@ -258,16 +271,6 @@ class TestCompat(unittest.TestCase):
             self.assertEqual(r.reason, "incompatible.marmot-embedded-fracture")
             self.assertIn(r.reason, compat.GUARDED_REASONS)
 
-    def test_plastic_marmot_on_a_plain_solid_solver_is_fine(self):
-        c = self._cat("solid.xml", BASE)
-        reg = {d.id: d for d in R.marmot_registry()}
-        self.assertFalse(compat.solver_requires_elastic(c))
-        # on an ordinary solid solver a plastic Marmot model is only "limited"
-        # (needs its full property list) -- never "incompatible"
-        v = compat.evaluate(c, "marmot", reg["VONMISES"])
-        self.assertNotEqual(v.verdict, "incompatible")
-        self.assertNotEqual(v.reason, "incompatible.marmot-embedded-fracture")
-
     def test_a_deck_already_declaring_mfront_is_still_refused(self):
         """The pass-through for an existing <MFront> must not hide the block."""
         text = BASE.replace("SolidMechanicsLagrangianFEM",
@@ -278,6 +281,156 @@ class TestCompat(unittest.TestCase):
         c = self._cat("efm.xml", text)
         self.assertEqual(compat.evaluate(c, "mfront").reason,
                          "incompatible.mfront-embedded-fracture")
+
+    def test_plastic_marmot_on_a_plain_solid_solver_is_fine(self):
+        c = self._cat("solid.xml", BASE)
+        reg = {d.id: d for d in R.marmot_registry()}
+        self.assertFalse(compat.solver_requires_elastic(c))
+        # on an ordinary solid solver a plastic Marmot model is only "limited"
+        # (needs its full property list) -- never "incompatible"
+        v = compat.evaluate(c, "marmot", reg["VONMISES"])
+        self.assertNotEqual(v.verdict, "incompatible")
+        self.assertNotEqual(v.reason, "incompatible.marmot-embedded-fracture")
+
+
+class TestObservedRules(unittest.TestCase):
+    """Rules learned from the runtime matrix (scripts/learn_compat.py)."""
+
+    def setUp(self):
+        self._file = compat._OBSERVED_FILE
+        self._cache = dict(compat._observed_cache)
+        self.tmp = Path(tempfile.mkdtemp(prefix="wb-observed-"))
+        compat._OBSERVED_FILE = self.tmp / "compat_observed.json"
+        compat._observed_cache.clear()
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        compat._OBSERVED_FILE = self._file
+        compat._observed_cache.clear()
+        compat._observed_cache.update(self._cache)
+
+    def _write(self, signatures):
+        compat._OBSERVED_FILE.write_text(json.dumps(
+            {"version": 1, "signatures": signatures}))
+
+    def test_no_learned_file_is_a_no_op(self):
+        cat = self._cat_of(BASE)
+        self.assertEqual(compat.observed_rules(), {})
+        self.assertIsNone(compat.observed_verdict(cat, "mfront"))
+        self.assertEqual(compat.evaluate(cat, "mfront").verdict, "compatible")
+
+    def test_a_never_worked_signature_is_refused(self):
+        self._write([{"family": "mfront", "solver": "SolidMechanicsLagrangianFEM",
+                      "physics": ["solid-mechanics"], "runs": 4, "pass": 0,
+                      "fail": 4, "timeout": 0, "blocked": 0, "stage": "solver",
+                      "samples": ["a.xml"],
+                      "verdict": "incompatible",
+                      "reason": "incompatible.runtime.solver",
+                      "message": "4 of 4 runs failed."}])
+        cat = self._cat_of(BASE)
+        v = compat.evaluate(cat, "mfront")
+        self.assertEqual(v.verdict, "incompatible")
+        self.assertEqual(v.reason, "incompatible.runtime.solver")
+        self.assertIn("4 of 4", v.message)
+        self.assertTrue(compat.is_guarded(v.reason))
+
+    def test_a_sometimes_works_signature_is_limited(self):
+        self._write([{"family": "mfront", "solver": "SolidMechanicsLagrangianFEM",
+                      "physics": ["solid-mechanics"], "runs": 5, "pass": 1,
+                      "fail": 4, "timeout": 0, "blocked": 0, "stage": "solver",
+                      "samples": [],
+                      "verdict": "limited", "reason": "limited.runtime.solver",
+                      "message": "1 of 5 passed."}])
+        v = compat.evaluate(self._cat_of(BASE), "mfront")
+        self.assertEqual((v.verdict, v.reason),
+                         ("limited", "limited.runtime.solver"))
+        self.assertFalse(compat.is_guarded(v.reason))
+
+    def test_other_family_and_builtin_are_not_affected(self):
+        self._write([{"family": "mfront", "solver": "SolidMechanicsLagrangianFEM",
+                      "physics": ["solid-mechanics"], "runs": 4, "pass": 0,
+                      "fail": 4, "timeout": 0, "blocked": 0, "stage": "solver",
+                      "samples": [], "verdict": "incompatible",
+                      "reason": "incompatible.runtime.solver",
+                      "message": ""}])
+        cat = self._cat_of(BASE)
+        self.assertEqual(compat.evaluate(cat, "builtin").verdict, "compatible")
+        # marmot has no learned signature for this solver/physics
+        self.assertEqual(compat.evaluate(cat, "marmot").verdict, "compatible")
+
+    def test_a_different_physics_does_not_match(self):
+        self._write([{"family": "mfront", "solver": "SolidMechanicsLagrangianFEM",
+                      "physics": ["single-phase-flow"], "runs": 4, "pass": 0,
+                      "fail": 4, "timeout": 0, "blocked": 0, "stage": "solver",
+                      "samples": [], "verdict": "incompatible",
+                      "reason": "incompatible.runtime.solver",
+                      "message": ""}])
+        self.assertEqual(compat.evaluate(self._cat_of(BASE),
+                                         "mfront").verdict, "compatible")
+
+    def test_is_guarded_covers_static_and_runtime_tokens(self):
+        for r in ("incompatible.solver", "incompatible.marmot-params",
+                  "incompatible.mfront-embedded-fracture",
+                  "incompatible.marmot-embedded-fracture",
+                  "incompatible.runtime.solver", "incompatible.runtime.timeout"):
+            self.assertTrue(compat.is_guarded(r), r)
+        for r in ("limited.properties", "limited.runtime.solver", "ok", ""):
+            self.assertFalse(compat.is_guarded(r), r)
+
+    def _cat_of(self, text):
+        p = self.tmp / "obs.xml"
+        p.write_text(text)
+        return C.build(loader.load(p), sample=p.name, base=p.parent)
+
+
+def _cat_of_base(tmp, name="obs.xml"):
+    p = Path(tmp) / name
+    p.write_text(BASE)
+    return C.build(loader.load(p), sample=name, base=p.parent)
+
+
+class TestLearnCompat(unittest.TestCase):
+    """scripts/learn_compat.py: matrix → signature rules."""
+
+    def test_learns_refusal_and_limit_from_a_matrix(self):
+        import json as _json
+        import subprocess
+        from scripts import learn_compat as _lc
+        self.assertTrue(_lc.LEARNED_FAMILIES == ("marmot", "mfront"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inputs = root / "inputFiles"
+            inputs.mkdir()
+            (inputs / "a.xml").write_text(BASE)
+            matrix = root / "matrix.jsonl"
+            rows = ([{"sample": "a.xml", "model_family": "mfront",
+                      "status": "fail", "stage": "solver"}] * 4
+                    + [{"sample": "a.xml", "model_family": "mfront",
+                        "status": "pass"}]
+                    + [{"sample": "a.xml", "model_family": "builtin",
+                        "status": "fail", "stage": "solver"}] * 4)
+            matrix.write_text("".join(_json.dumps(r) + "\n" for r in rows))
+            out = root / "compat_observed.json"
+            rc = subprocess.call([sys.executable, str(ROOT / "scripts" /
+                                  "learn_compat.py"), "--inputs", str(inputs),
+                                  "--matrix", str(matrix), "--out", str(out),
+                                  "--min-clean", "2", "--min-mixed", "2"],
+                                 cwd=str(ROOT))
+            self.assertEqual(rc, 0)
+            data = _json.loads(out.read_text())
+            sigs = {(s["family"], s["verdict"]) for s in data["signatures"]}
+            self.assertIn(("mfront", "limited"), sigs)      # 1 pass of 5
+            self.assertNotIn(("builtin", "incompatible"), sigs)
+            # the engine picks the learned file up
+            compat._OBSERVED_FILE = out
+            compat._observed_cache.clear()
+            try:
+                cat = C.build(loader.load(inputs / "a.xml"), sample="a.xml",
+                              base=inputs)
+                v = compat.evaluate(cat, "mfront")
+                self.assertEqual(v.verdict, "limited")
+            finally:
+                compat._observed_cache.clear()
 
 
 if __name__ == "__main__":

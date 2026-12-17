@@ -874,7 +874,7 @@ def _guard_compat(xml: Path, family: str, model_id: str = "") -> None:
     except Exception:  # noqa: BLE001 - never let the guard crash a valid run
         return
     if verdict.verdict == "incompatible" and \
-            verdict.reason in WCOMPAT.GUARDED_REASONS:
+            WCOMPAT.is_guarded(verdict.reason):
         # The downstream rewrite cannot detect these (the deck looks replaceable
         # but the solver's pass-through rejects the external model), so stop it
         # here with the engine's reason.  Other incompatibilities are already

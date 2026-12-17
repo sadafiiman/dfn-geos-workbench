@@ -19,7 +19,9 @@ allow-list the test matrix gates on.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from . import catalog as cat_mod
 from .descriptors import ModelDescriptor
@@ -140,6 +142,77 @@ def solver_requires_elastic(catalog: cat_mod.Catalog) -> bool:
                for tag in catalog.solvers)
 
 
+# Solver tags that never host a constitutive model; a signature must not key on
+# them or it would group unrelated physics together.
+_HOUSEKEEPING_SOLVERS = frozenset({
+    "PackCollection", "SurfaceGenerator", "EmbeddedSurfaceGenerator",
+    "CellToCellDataCollection", "Events",
+})
+
+
+def primary_solver(catalog: cat_mod.Catalog) -> str:
+    """The solver tag a compatibility signature keys on.
+
+    Housekeeping solvers are skipped so, say, a poromechanics deck and a pure
+    flow deck that both also collect a field are not merged into one signature.
+    """
+    tags = [t for t in catalog.solvers if t not in _HOUSEKEEPING_SOLVERS]
+    if tags:
+        return tags[0]
+    return catalog.solvers[0] if catalog.solvers else "?"
+
+
+def signature(catalog: cat_mod.Catalog) -> tuple[str, str, str]:
+    """``(family-independent key)``: ``primary_solver | physics`` joined."""
+    return (primary_solver(catalog), ",".join(sorted(catalog.physics)))
+
+
+# ---------------------------------------------------- runtime-derived rules --
+# Learned by scripts/learn_compat.py from the local runtime matrix: a signature
+# every observed run of which failed is refused, one that only sometimes works
+# is downgraded to limited.  Keyed by solver + physics, so it applies to any
+# deck, not just the one it was measured on.
+_OBSERVED_FILE = Path(__file__).with_name("compat_observed.json")
+_observed_cache: dict[int, dict] = {}
+
+
+def observed_rules() -> dict:
+    """The learned signature rules, or ``{}`` when none have been learned."""
+    try:
+        stamp = _OBSERVED_FILE.stat().st_mtime_ns
+    except OSError:
+        _observed_cache.clear()
+        return {}
+    if stamp not in _observed_cache:
+        try:
+            _observed_cache[stamp] = json.loads(
+                _OBSERVED_FILE.read_text(errors="ignore"))
+        except Exception:  # noqa: BLE001 - a bad file must not break the engine
+            _observed_cache[stamp] = {}
+    for stale in [k for k in _observed_cache if k != stamp]:
+        _observed_cache.pop(stale)
+    return _observed_cache[stamp]
+
+
+def observed_verdict(catalog: cat_mod.Catalog,
+                     family: str) -> CompatResult | None:
+    """The runtime-derived verdict for this deck's signature, or ``None``."""
+    if family not in ("marmot", "mfront"):
+        return None
+    rules = observed_rules()
+    solver, physics = signature(catalog)
+    for entry in rules.get("signatures") or ():
+        if entry.get("family") != family:
+            continue
+        if entry.get("solver") != solver:
+            continue
+        if tuple(entry.get("physics") or ()) != tuple(physics.split(",")):
+            continue
+        return CompatResult(entry["verdict"], entry["reason"],
+                            entry["message"], list(entry.get("samples") or []))
+    return None
+
+
 # ------------------------------------------------------------------ rules ----
 def _builtin(catalog, model, ctx) -> CompatResult | None:
     if catalog.missing_files:
@@ -191,6 +264,12 @@ def _external(catalog, model, ctx) -> CompatResult | None:
             "stiffness: once the material yields the system becomes "
             "inconsistent and the run stalls. Use a linear-elastic Marmot model "
             "or built-in GEOS for this deck.", [])
+    # Runtime evidence (scripts/learn_compat.py): a solver/physics combination
+    # the local matrix has already measured.  Refused when it never worked,
+    # downgraded to limited when it only sometimes does.
+    observed = observed_verdict(catalog, family)
+    if observed is not None:
+        return observed
     if family in catalog.external_models:
         return CompatResult(
             "compatible", "ok",
@@ -282,3 +361,12 @@ def evaluate(catalog: cat_mod.Catalog, family: str,
 def is_allowed_reason(reason: str, allowlist: set[str]) -> bool:
     """True when a non-pass ``reason`` is on the reviewed allow-list."""
     return reason in allowlist
+
+
+def is_guarded(reason: str) -> bool:
+    """True when the run stage must refuse this reason up front.
+
+    Covers the hand-written blocks and every runtime-derived
+    ``incompatible.runtime.*`` learned from the local matrix.
+    """
+    return reason in GUARDED_REASONS or reason.startswith("incompatible.runtime.")
