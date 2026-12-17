@@ -39,6 +39,26 @@ _FILE_RE = re.compile(
 _INCLUDE_RE = re.compile(r'<File\b[^>]*\bname\s*=\s*"([^"]+)"')
 
 _BADGE = {"compatible": "pass", "limited": "limited", "incompatible": "no"}
+# Colored status for the Markdown report (GitHub strips inline CSS, so circles).
+_EMOJI = {"compatible": "🟢", "limited": "🟡", "incompatible": "🔴"}
+_RUN_EMOJI = {"pass": "✅", "fail": "❌", "timeout": "⏱", "harness-error": "⚠"}
+
+
+def _badge(verdict: str) -> str:
+    return f"{_EMOJI.get(verdict, '⚪')} {verdict}"
+
+
+def _run_cell(r: dict) -> str:
+    cells = []
+    for fam in FAMILIES:
+        st = r.get(f"{fam}_run") or ""
+        if not st:
+            cells.append("·")
+        elif st.startswith("blocked"):
+            cells.append("🚫")
+        else:
+            cells.append(_RUN_EMOJI.get(st, st[:1]))
+    return " ".join(cells)
 
 
 def _split_refs(value: str) -> list[str]:
@@ -150,11 +170,7 @@ def main() -> int:
             by_family[fam][r[f"{fam}_verdict"]] += 1
 
     def last_run(r: dict) -> str:
-        cells = []
-        for fam in FAMILIES:
-            st = r.get(f"{fam}_run") or "—"
-            cells.append({"pass": "✓", "fail": "✗", "timeout": "t"}.get(st, st[:4]))
-        return "/".join(cells)
+        return _run_cell(r)
 
     out = io.StringIO()
     w = out.write
@@ -166,18 +182,20 @@ def main() -> int:
     w("- **Quick process** — `yes — single XML` (drop just the deck), "
       "`yes — upload the XML + N file(s)` (upload the listed files with it), or "
       "`no — missing data` (the corpus omits a mesh/table).\n")
-    w("- **Verdict** — `compatible` (green) runs as-is; `limited` (amber) runs "
-      "with a labelled approximation; `incompatible` (red) cannot run for that "
-      "family (the reason is shown).\n")
+    w("- **Verdict** — 🟢 `compatible` runs as-is; 🟡 `limited` runs with a "
+      "labelled approximation; 🔴 `incompatible` cannot run for that family "
+      "(the reason is shown).\n")
     w("- **run (b/m/f)** — the observed runtime status from the last local "
-      "matrix: `✓` pass · `✗` fail · `t` timeout · `bloc…` blocked · `—` not "
-      "run yet. `SAMPLE_READINESS.csv` has the full per-family detail.\n\n")
+      "matrix: ✅ pass · ❌ fail · ⏱ timeout · 🚫 blocked · `·` not run yet.\n")
+    w("- A colored **HTML** version (real green/red) is written alongside this "
+      "file: `SAMPLE_READINESS.html`.\n\n")
 
     w("## Summary\n\n")
     w(f"* decks: **{len(rows)}**  ·  quick-process-able: **{quickable}** "
       f"(**{single}** as a single XML)  ·  blocked (missing data): "
       f"**{blocked}**\n\n")
-    w("| family | compatible | limited | incompatible |\n|---|---:|---:|---:|\n")
+    w("| family | 🟢 compatible | 🟡 limited | 🔴 incompatible |\n"
+      "|---|---:|---:|---:|\n")
     for fam in FAMILIES:
         c = by_family[fam]
         w(f"| {fam} | {c.get('compatible', 0)} | {c.get('limited', 0)} | "
@@ -192,11 +210,57 @@ def main() -> int:
         reason = (r["marmot_reason"] if r["marmot_verdict"] != "compatible"
                   else r["mfront_reason"])
         w(f"| `{r['sample']}` | {deps} | {r['quick_process']} | "
-          f"{r['builtin_verdict']} | {r['marmot_verdict']} | "
-          f"{r['mfront_verdict']} | {last_run(r)} | {reason} |\n")
+          f"{_badge(r['builtin_verdict'])} | {_badge(r['marmot_verdict'])} | "
+          f"{_badge(r['mfront_verdict'])} | {last_run(r)} | {reason} |\n")
 
     Path(args.out).write_text(out.getvalue())
     print(f"wrote {args.out}")
+
+    # ---- colored HTML (real green/red) --------------------------------
+    def esc(s):
+        return (str(s).replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;"))
+
+    h = io.StringIO()
+    h.write("<!doctype html><html><head><meta charset='utf-8'>"
+            "<title>GEOS inputFiles — sample readiness</title><style>"
+            "body{font-family:system-ui,sans-serif;margin:1.5em;color:#222}"
+            "table{border-collapse:collapse;font-size:12px}"
+            "th,td{border:1px solid #d0d7de;padding:3px 6px}"
+            "th{background:#f6f8fa;position:sticky;top:0}"
+            ".compat{color:#0a7d28;font-weight:600}"
+            ".limited{color:#b8860b;font-weight:600}"
+            ".no{color:#b00020;font-weight:600}"
+            "td.mono,th.mono{font-family:ui-monospace,monospace}"
+            "tr.no td{background:#fff5f5}</style></head><body>")
+    h.write("<h1>GEOS <code>inputFiles</code> — sample readiness</h1>")
+    h.write(f"<p>{len(rows)} decks · quick-process-able <b>{quickable}</b> "
+            f"(<b>{single}</b> single XML) · blocked <b>{blocked}</b></p>")
+    h.write("<p><span class='compat'>compatible</span> runs · "
+            "<span class='limited'>limited</span> labelled approximation · "
+            "<span class='no'>incompatible</span> cannot run</p>")
+    h.write("<table><thead><tr><th>deck</th><th>deps</th>"
+            "<th>quick process</th><th>built-in</th><th>marmot</th>"
+            "<th>mfront</th><th>run (b/m/f)</th><th>reason</th></tr></thead>"
+            "<tbody>")
+    cls = {"compatible": "compat", "limited": "limited", "incompatible": "no"}
+    for r in sorted(rows, key=lambda x: x["sample"]):
+        deps = f"{r['deps_xml']} xml, {r['deps_data']} data"
+        if r["missing"]:
+            deps += f", {len(r['missing'])} missing"
+        reason = (r["marmot_reason"] if r["marmot_verdict"] != "compatible"
+                  else r["mfront_reason"])
+        h.write("<tr>")
+        h.write(f"<td class='mono'>{esc(r['sample'])}</td><td>{esc(deps)}</td>"
+                f"<td>{esc(r['quick_process'])}</td>")
+        for fam in FAMILIES:
+            v = r[f"{fam}_verdict"]
+            h.write(f"<td class='{cls.get(v,'')}'>{esc(v)}</td>")
+        h.write(f"<td>{_run_cell(r)}</td><td>{esc(reason)}</td></tr>")
+    h.write("</tbody></table></body></html>")
+    html_path = Path(args.out).with_suffix(".html")
+    html_path.write_text(h.getvalue())
+    print(f"wrote {html_path}")
 
     csv_path = Path(args.out).with_suffix(".csv")
     cols = ["sample", "family", "physics", "solid", "quick_process",
