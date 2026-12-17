@@ -174,11 +174,3 @@ _attempts = total minus the up-front blocks (fluid-only, missing data); pass/att
 | wellboreECP/singlePhaseFlow/level01/ECP_Wellbore_cpu.xml | builtin | builtin | timeout | -1 | 301.61 | solver | 4 |
 | wellboreECP/singlePhaseFlow/level01/ECP_Wellbore_cpu.xml | marmot | LinearElastic | blocked-unsupported | -3 | 2.13 |  | 0 |
 | wellboreECP/singlePhaseFlow/level01/ECP_Wellbore_cpu.xml | mfront | mfront | blocked-unsupported | -3 | 0.01 |  | 0 |
-
-## Baseline vs final
-
-| metric | baseline | final | Δ |
-|---|---:|---:|---:|
-| runs | 96 | 96 | +0 |
-| pass | 36 | 47 | +11 |
-| pass rate | 37.5% | 49.0% | |
