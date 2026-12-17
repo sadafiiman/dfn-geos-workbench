@@ -594,3 +594,16 @@ ParaView output: the panel adds a `<VTK>` output and an event targeting it, and
 records the addition in `logs/constitutive.log`. It also repairs
 `<VTKMesh useGlobalIds="1">` when the mesh carries no `GlobalIds`, following the
 `.vtm → .vtu` references. Nothing is silent: every change is in the run report.
+
+## 10. Re-running a case (`run_geos.sh`)
+
+Every Run-GEOS stage writes **`run_geos.sh`** into the case folder: the exact
+command the panel used (native or `docker run … dfn-geos-mat …`), plus the path
+of the newest `.pvd` time series for ParaView. Register it as an artifact so the
+run is reproducible outside the panel:
+
+```bash
+cd cases/<name>
+bash run_geos.sh          # re-run
+paraview "$(ls -1 *.pvd | tail -1)"
+```

@@ -728,6 +728,33 @@ def _prepare_regions_deck(config: Config, params: dict, case_dir: Path,
     return result.deck
 
 
+def _write_launch_script(case_dir: Path, xml: Path, geos: str,
+                         image: str, backend: str) -> None:
+    """Write ``run_geos.sh`` next to the deck so the run is reproducible.
+
+    A user can re-run the exact command (native or docker) and open the outputs
+    in ParaView; the script also prints the expected ``.pvd`` time series.
+    """
+    case_dir = Path(case_dir)
+    rel = xml.relative_to(case_dir).as_posix() if xml.parent.is_relative_to(
+        case_dir) else xml.name
+    if backend == "docker":
+        cmd = (f'docker run --rm -v "$(cd "$(dirname "$0")" && pwd):/app" '
+               f'-w /app --user "$(id -u):$(id -g)" -e HOME=/tmp {image} '
+               f'{geos} -i /app/{rel}')
+    else:
+        cmd = f'{geos} -i {rel}'
+    (case_dir / "run_geos.sh").write_text(
+        "#!/usr/bin/env bash\n"
+        "# Re-run this case with GEOS (written by the dfn-GEOS Workbench).\n"
+        "# ParaView: open the newest *.pvd in this folder.\n"
+        "set -euo pipefail\n"
+        'cd "$(dirname "$0")"\n'
+        f"{cmd}\n"
+        'echo "ParaView time series: $(ls -1 *.pvd 2>/dev/null | tail -1)"\n',
+        encoding="utf-8")
+
+
 def _guard_compat(xml: Path, family: str) -> None:
     """Reject an incompatible (deck × family) up front, with the reason.
 
@@ -835,6 +862,12 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
             "works when it is self-contained (e.g. geos_dfn_edfm.xml, which "
             "builds its own mesh and needs no tables).")
     nproc = str(case.get("params", {}).get("geos_nproc", 1))
+    try:
+        _write_launch_script(case_dir, xml,
+                             geos if backend != "docker" else geos,
+                             image, backend)
+    except Exception:  # noqa: BLE001 - a launch script must never break a run
+        pass
     if nproc and nproc != "1":
         return ["mpiexec", "-np", nproc, geos, "-i", str(xml)], \
             _base_env(config), xml.parent, False
@@ -873,6 +906,8 @@ def collect_artifacts(stage: str, case_dir: Path, config: Config, rc: int) -> di
             seen.add(p)
             keep.append(str(p.relative_to(case_dir)))
         details["plots"] = keep[:40]
+        if (case_dir / "run_geos.sh").is_file():
+            details["launch_script"] = "run_geos.sh"
         pvds = [p for p in keep if p.endswith(".pvd")]
         if pvds:
             details["time_series"] = pvds[0]
