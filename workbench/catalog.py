@@ -62,6 +62,7 @@ SOLVER_PHYSICS = (
     ("SinglePhaseReservoir", "single-phase-flow"),
     ("SinglePhaseWell", "well"),
     ("WellManager", "well"),
+    ("TriaxialDriver", "constitutive-driver"),
     ("LaplaceFEM", "simple-pde"),
     ("Multiscale", "multiscale"),
 )

@@ -45,6 +45,7 @@ UNSUPPORTED_SOLVERS = {
     "PhaseFieldDamageFEM": "incompatible.solver",
     "PhaseFieldFracture": "incompatible.solver",
     "PhaseFieldPoromechanics": "incompatible.solver",
+    "TriaxialDriver": "incompatible.solver",
 }
 
 # Wrappers with an external-model counterpart (plain `Porous<Solid>`).
@@ -121,15 +122,21 @@ def _external(catalog, model, ctx) -> CompatResult | None:
     if catalog.errors:
         return CompatResult("incompatible", "parse.error",
                             "; ".join(catalog.errors), list(catalog.errors))
-    if catalog.solvers and not catalog.has_solid_physics:
-        return CompatResult(
-            "incompatible", "incompatible.fluid-only",
-            f"The deck is {', '.join(catalog.physics) or 'flow-only'}: there is "
-            f"no solid for {family} to stand in for. Choose built-in GEOS.")
     if family in catalog.external_models:
         return CompatResult(
             "compatible", "ok",
             f"The deck already declares a <{family}> solid; it runs as-is.")
+    unsupported = _solver_unsupported(catalog)
+    if unsupported:
+        return CompatResult(
+            "incompatible", unsupported,
+            f"The deck's solver ({', '.join(catalog.solvers)}) does not accept "
+            f"an external solid model; use built-in GEOS.", [])
+    if catalog.physics and not catalog.has_solid_physics:
+        return CompatResult(
+            "incompatible", "incompatible.fluid-only",
+            f"The deck is {', '.join(catalog.physics)}: there is no solid for "
+            f"{family} to stand in for. Choose built-in GEOS.")
     if not catalog.solid_models:
         tags = sorted({c.tag for c in catalog.constitutive})
         return CompatResult(
@@ -146,12 +153,15 @@ def _external(catalog, model, ctx) -> CompatResult | None:
             "limited", "limited.wrapper",
             "Porous wrapper has no external form; that solid is left built-in: "
             + ", ".join(bad), bad)
-    unsupported = _solver_unsupported(catalog)
-    if unsupported:
+    if not catalog.physics:
+        # an unknown/driver solver with a replaceable solid: attempt it, but
+        # flag it as experimental rather than claim it works.
+        unsafe = _solver_unsafe(catalog) or "limited.unknown-solver"
         return CompatResult(
-            "incompatible", unsupported,
-            f"The deck's solver ({', '.join(catalog.solvers)}) does not accept "
-            f"an external solid model; use built-in GEOS.", [])
+            "limited", unsafe,
+            f"The solver ({', '.join(catalog.solvers) or 'unknown'}) is not a "
+            f"known solid solver; {family} is attempted and labelled.",
+            [unsafe])
     unsafe = _solver_unsafe(catalog)
     if unsafe:
         return CompatResult(

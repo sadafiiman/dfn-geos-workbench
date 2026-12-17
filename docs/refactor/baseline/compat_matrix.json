@@ -12,12 +12,12 @@
       "builtin:incompatible": 18
     },
     "reasons": {
-      "incompatible.fluid-only": 476,
+      "incompatible.fluid-only": 410,
       "limited.adapter-crash": 228,
-      "incompatible.solid": 138,
+      "incompatible.solid": 128,
+      "incompatible.solver": 88,
       "limited.adapter-nonconvergence": 78,
       "inputs.missing-data": 54,
-      "incompatible.solver": 12,
       "limited.wrapper": 4
     }
   },
@@ -171,15 +171,19 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CO2BrinePhillipsThermalFluid.",
+        "details": [
+          "<CO2BrinePhillipsThermalFluid>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CO2BrinePhillipsThermalFluid.",
+        "details": [
+          "<CO2BrinePhillipsThermalFluid>"
+        ]
       }
     },
     "compositionalMultiphaseFlow/benchmarks/buckleyLeverettProblem/buckleyLeverett_benchmark.xml": {
@@ -1693,15 +1697,21 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CO2BrinePhillipsFluid, CompositionalTwoPhaseFluid.",
+        "details": [
+          "<CO2BrinePhillipsFluid>",
+          "<CompositionalTwoPhaseFluid>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CO2BrinePhillipsFluid, CompositionalTwoPhaseFluid.",
+        "details": [
+          "<CO2BrinePhillipsFluid>",
+          "<CompositionalTwoPhaseFluid>"
+        ]
       }
     },
     "constitutiveDriver/testPVT_CO2Brine.xml": {
@@ -1713,15 +1723,23 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CO2BrineEzrokhiFluid, CO2BrinePhillipsFluid, CO2BrinePhillipsThermalFluid.",
+        "details": [
+          "<CO2BrineEzrokhiFluid>",
+          "<CO2BrinePhillipsFluid>",
+          "<CO2BrinePhillipsThermalFluid>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CO2BrineEzrokhiFluid, CO2BrinePhillipsFluid, CO2BrinePhillipsThermalFluid.",
+        "details": [
+          "<CO2BrineEzrokhiFluid>",
+          "<CO2BrinePhillipsFluid>",
+          "<CO2BrinePhillipsThermalFluid>"
+        ]
       }
     },
     "constitutiveDriver/testPVT_CO2BrineTables.xml": {
@@ -1733,15 +1751,19 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CO2BrinePhillipsFluid.",
+        "details": [
+          "<CO2BrinePhillipsFluid>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CO2BrinePhillipsFluid.",
+        "details": [
+          "<CO2BrinePhillipsFluid>"
+        ]
       }
     },
     "constitutiveDriver/testPVT_Compositional.xml": {
@@ -1753,15 +1775,19 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CompositionalTwoPhaseFluid.",
+        "details": [
+          "<CompositionalTwoPhaseFluid>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CompositionalTwoPhaseFluid.",
+        "details": [
+          "<CompositionalTwoPhaseFluid>"
+        ]
       }
     },
     "constitutiveDriver/testPVT_PhaseComposition.xml": {
@@ -1773,15 +1799,23 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are BlackOilFluid, CompositionalTwoPhaseFluid, DeadOilFluid.",
+        "details": [
+          "<BlackOilFluid>",
+          "<CompositionalTwoPhaseFluid>",
+          "<DeadOilFluid>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are BlackOilFluid, CompositionalTwoPhaseFluid, DeadOilFluid.",
+        "details": [
+          "<BlackOilFluid>",
+          "<CompositionalTwoPhaseFluid>",
+          "<DeadOilFluid>"
+        ]
       }
     },
     "constitutiveDriver/testPVT_ThreePhaseCompositional.xml": {
@@ -1793,15 +1827,19 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CompositionalThreePhaseFluidLohrenzBrayClark.",
+        "details": [
+          "<CompositionalThreePhaseFluidLohrenzBrayClark>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CompositionalThreePhaseFluidLohrenzBrayClark.",
+        "details": [
+          "<CompositionalThreePhaseFluidLohrenzBrayClark>"
+        ]
       }
     },
     "constitutiveDriver/testPVT_docExample.xml": {
@@ -1813,15 +1851,19 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CO2BrinePhillipsFluid.",
+        "details": [
+          "<CO2BrinePhillipsFluid>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are CO2BrinePhillipsFluid.",
+        "details": [
+          "<CO2BrinePhillipsFluid>"
+        ]
       }
     },
     "constitutiveDriver/testRelperm_3_phase_example.xml": {
@@ -1833,15 +1875,19 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are TableRelativePermeability.",
+        "details": [
+          "<TableRelativePermeability>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are TableRelativePermeability.",
+        "details": [
+          "<TableRelativePermeability>"
+        ]
       }
     },
     "constitutiveDriver/testRelperm_BrooksCorey.xml": {
@@ -1853,15 +1899,21 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are BrooksCoreyBakerRelativePermeability, BrooksCoreyStone2RelativePermeability.",
+        "details": [
+          "<BrooksCoreyBakerRelativePermeability>",
+          "<BrooksCoreyStone2RelativePermeability>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are BrooksCoreyBakerRelativePermeability, BrooksCoreyStone2RelativePermeability.",
+        "details": [
+          "<BrooksCoreyBakerRelativePermeability>",
+          "<BrooksCoreyStone2RelativePermeability>"
+        ]
       }
     },
     "constitutiveDriver/testRelperm_TableHyst2ph.xml": {
@@ -1873,15 +1925,19 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are TableRelativePermeabilityHysteresis.",
+        "details": [
+          "<TableRelativePermeabilityHysteresis>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are TableRelativePermeabilityHysteresis.",
+        "details": [
+          "<TableRelativePermeabilityHysteresis>"
+        ]
       }
     },
     "constitutiveDriver/testRelperm_Table_2_phase.xml": {
@@ -1893,15 +1949,21 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are TableRelativePermeability, TableRelativePermeabilityHysteresis.",
+        "details": [
+          "<TableRelativePermeability>",
+          "<TableRelativePermeabilityHysteresis>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are TableRelativePermeability, TableRelativePermeabilityHysteresis.",
+        "details": [
+          "<TableRelativePermeability>",
+          "<TableRelativePermeabilityHysteresis>"
+        ]
       }
     },
     "constitutiveDriver/testRelperm_Table_3_phase.xml": {
@@ -1913,15 +1975,21 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are TableRelativePermeability, TableRelativePermeabilityHysteresis.",
+        "details": [
+          "<TableRelativePermeability>",
+          "<TableRelativePermeabilityHysteresis>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are TableRelativePermeability, TableRelativePermeabilityHysteresis.",
+        "details": [
+          "<TableRelativePermeability>",
+          "<TableRelativePermeabilityHysteresis>"
+        ]
       }
     },
     "constitutiveDriver/testRelperm_VanGenuchten.xml": {
@@ -1933,15 +2001,21 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are VanGenuchtenBakerRelativePermeability, VanGenuchtenStone2RelativePermeability.",
+        "details": [
+          "<VanGenuchtenBakerRelativePermeability>",
+          "<VanGenuchtenStone2RelativePermeability>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are VanGenuchtenBakerRelativePermeability, VanGenuchtenStone2RelativePermeability.",
+        "details": [
+          "<VanGenuchtenBakerRelativePermeability>",
+          "<VanGenuchtenStone2RelativePermeability>"
+        ]
       }
     },
     "constitutiveDriver/testRelperm_docExample.xml": {
@@ -1953,15 +2027,21 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are TableRelativePermeability, TableRelativePermeabilityHysteresis.",
+        "details": [
+          "<TableRelativePermeability>",
+          "<TableRelativePermeabilityHysteresis>"
+        ]
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
-        "details": []
+        "reason": "incompatible.solid",
+        "message": "No replaceable solid model; the deck's solids are TableRelativePermeability, TableRelativePermeabilityHysteresis.",
+        "details": [
+          "<TableRelativePermeability>",
+          "<TableRelativePermeabilityHysteresis>"
+        ]
       }
     },
     "constitutiveDriver/testTriaxial_delftEggCase1.xml": {
@@ -1973,14 +2053,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -1993,14 +2073,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2013,14 +2093,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2033,14 +2113,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2053,14 +2133,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2073,14 +2153,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2093,14 +2173,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2113,14 +2193,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2133,14 +2213,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2153,14 +2233,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2173,14 +2253,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2193,14 +2273,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2213,14 +2293,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2233,14 +2313,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2253,14 +2333,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2273,14 +2353,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -2293,14 +2373,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is flow-only: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (TriaxialDriver) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -3637,14 +3717,14 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is induced-seismicity: there is no solid for marmot to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PackCollection, SeismicityRate) does not accept an external solid model; use built-in GEOS.",
         "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.fluid-only",
-        "message": "The deck is induced-seismicity: there is no solid for mfront to stand in for. Choose built-in GEOS.",
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PackCollection, SeismicityRate) does not accept an external solid model; use built-in GEOS.",
         "details": []
       }
     },
@@ -4917,19 +4997,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldFracture_DamageAndLoad.xml": {
@@ -4941,19 +5017,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageElasticIsotropic.",
-        "details": [
-          "<DamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageElasticIsotropic.",
-        "details": [
-          "<DamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldFracture_DamageOnly.xml": {
@@ -4965,19 +5037,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageElasticIsotropic.",
-        "details": [
-          "<DamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageElasticIsotropic.",
-        "details": [
-          "<DamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldFracture_MultiRegion.xml": {
@@ -5009,19 +5077,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageElasticIsotropic.",
-        "details": [
-          "<DamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageElasticIsotropic.",
-        "details": [
-          "<DamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldFracture_Nucleation_calibration.xml": {
@@ -5033,19 +5097,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageElasticIsotropic.",
-        "details": [
-          "<DamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageElasticIsotropic.",
-        "details": [
-          "<DamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldFracture_Nucleation_smoke.xml": {
@@ -5057,19 +5117,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageElasticIsotropic.",
-        "details": [
-          "<DamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageElasticIsotropic.",
-        "details": [
-          "<DamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldFracture_SpectralSplit_Brittle.xml": {
@@ -5081,19 +5137,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldFracture_SpectralSplit_Cohesive.xml": {
@@ -5105,19 +5157,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldFracture_VolDevSplit_Brittle.xml": {
@@ -5129,19 +5177,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageVolDevElasticIsotropic.",
-        "details": [
-          "<DamageVolDevElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageVolDevElasticIsotropic.",
-        "details": [
-          "<DamageVolDevElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldFracture_VolDevSplit_Cohesive.xml": {
@@ -5153,19 +5197,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageVolDevElasticIsotropic.",
-        "details": [
-          "<DamageVolDevElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageVolDevElasticIsotropic.",
-        "details": [
-          "<DamageVolDevElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldPoromechanics_Nucleation_Injection.xml": {
@@ -5177,27 +5217,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are BiotPorosity, CompressibleSinglePhaseFluid, DamageElasticIsotropic, DamagePermeability, PorousDamageElasticIsotropic.",
-        "details": [
-          "<BiotPorosity>",
-          "<CompressibleSinglePhaseFluid>",
-          "<DamageElasticIsotropic>",
-          "<DamagePermeability>",
-          "<PorousDamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldPoromechanics, SinglePhaseHybridFVM, SinglePhasePoromechanics, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are BiotPorosity, CompressibleSinglePhaseFluid, DamageElasticIsotropic, DamagePermeability, PorousDamageElasticIsotropic.",
-        "details": [
-          "<BiotPorosity>",
-          "<CompressibleSinglePhaseFluid>",
-          "<DamageElasticIsotropic>",
-          "<DamagePermeability>",
-          "<PorousDamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldPoromechanics, SinglePhaseHybridFVM, SinglePhasePoromechanics, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldPoromechanics_Nucleation_Wellbore.xml": {
@@ -5209,27 +5237,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are BiotPorosity, CompressibleSinglePhaseFluid, DamageElasticIsotropic, DamagePermeability, PorousDamageElasticIsotropic.",
-        "details": [
-          "<BiotPorosity>",
-          "<CompressibleSinglePhaseFluid>",
-          "<DamageElasticIsotropic>",
-          "<DamagePermeability>",
-          "<PorousDamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldPoromechanics, SinglePhaseHybridFVM, SinglePhasePoromechanics, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are BiotPorosity, CompressibleSinglePhaseFluid, DamageElasticIsotropic, DamagePermeability, PorousDamageElasticIsotropic.",
-        "details": [
-          "<BiotPorosity>",
-          "<CompressibleSinglePhaseFluid>",
-          "<DamageElasticIsotropic>",
-          "<DamagePermeability>",
-          "<PorousDamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldPoromechanics, SinglePhaseHybridFVM, SinglePhasePoromechanics, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldPoromechanics_Nucleation_smoke.xml": {
@@ -5241,27 +5257,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are BiotPorosity, CompressibleSinglePhaseFluid, DamageElasticIsotropic, DamagePermeability, PorousDamageElasticIsotropic.",
-        "details": [
-          "<BiotPorosity>",
-          "<CompressibleSinglePhaseFluid>",
-          "<DamageElasticIsotropic>",
-          "<DamagePermeability>",
-          "<PorousDamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldPoromechanics, SinglePhaseHybridFVM, SinglePhasePoromechanics, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are BiotPorosity, CompressibleSinglePhaseFluid, DamageElasticIsotropic, DamagePermeability, PorousDamageElasticIsotropic.",
-        "details": [
-          "<BiotPorosity>",
-          "<CompressibleSinglePhaseFluid>",
-          "<DamageElasticIsotropic>",
-          "<DamagePermeability>",
-          "<PorousDamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldPoromechanics, SinglePhaseHybridFVM, SinglePhasePoromechanics, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/PhaseFieldPoromechanics_multiCracks.xml": {
@@ -5273,27 +5277,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are BiotPorosity, CompressibleSinglePhaseFluid, DamageElasticIsotropic, DamagePermeability, PorousDamageElasticIsotropic.",
-        "details": [
-          "<BiotPorosity>",
-          "<CompressibleSinglePhaseFluid>",
-          "<DamageElasticIsotropic>",
-          "<DamagePermeability>",
-          "<PorousDamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldPoromechanics, SinglePhaseHybridFVM, SinglePhasePoromechanics, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are BiotPorosity, CompressibleSinglePhaseFluid, DamageElasticIsotropic, DamagePermeability, PorousDamageElasticIsotropic.",
-        "details": [
-          "<BiotPorosity>",
-          "<CompressibleSinglePhaseFluid>",
-          "<DamageElasticIsotropic>",
-          "<DamagePermeability>",
-          "<PorousDamageElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldPoromechanics, SinglePhaseHybridFVM, SinglePhasePoromechanics, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/benchmark/singleEdgeNotch/PhaseFieldFracture_SingleEdgeNotchShear_benchmark.xml": {
@@ -5305,19 +5297,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/benchmark/singleEdgeNotch/PhaseFieldFracture_SingleEdgeNotchShear_smoke.xml": {
@@ -5329,19 +5317,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/benchmark/singleEdgeNotch/PhaseFieldFracture_SingleEdgeNotchTension_benchmark.xml": {
@@ -5353,19 +5337,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/benchmark/singleEdgeNotch/PhaseFieldFracture_SingleEdgeNotchTension_smoke.xml": {
@@ -5377,19 +5357,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/benchmark/threePointsBending/PhaseFieldFracture_ThreePointsBending_benchmark.xml": {
@@ -5423,19 +5399,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "phaseField/benchmark/threePointsBendingWithHoles/PhaseFieldFracture_ThreePointsBendWithHoles_benchmark.xml": {
@@ -5469,19 +5441,15 @@
       },
       "marmot": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       },
       "mfront": {
         "verdict": "incompatible",
-        "reason": "incompatible.solid",
-        "message": "No replaceable solid model; the deck's solids are DamageSpectralElasticIsotropic.",
-        "details": [
-          "<DamageSpectralElasticIsotropic>"
-        ]
+        "reason": "incompatible.solver",
+        "message": "The deck's solver (PhaseFieldDamageFEM, PhaseFieldFracture, SolidMechanicsLagrangianFEM, SurfaceGenerator) does not accept an external solid model; use built-in GEOS.",
+        "details": []
       }
     },
     "poromechanics/PoroDelftEggWellbore_smoke.xml": {
