@@ -501,6 +501,63 @@ class ConstitutiveStageTests(unittest.TestCase):
         self.assertNotIn("__marmot", " ".join(argv))
         self.assertFalse((self.case_dir / "deck__marmot.xml").exists())
 
+    # --- MFront + embedded-fracture solver: refused up front ----------------
+    _EF_DECK = """<?xml version="1.0" ?>
+<Problem>
+  <Solvers>
+    <SolidMechanicsEmbeddedFractures name="mechSolve" initialDt="10"/>
+  </Solvers>
+  <Constitutive>
+    <ElasticIsotropic name="rock" defaultDensity="2700"
+      defaultYoungModulus="14.95e9" defaultPoissonRatio="0.15"/>
+  </Constitutive>
+</Problem>
+"""
+
+    def _write_ef_deck(self):
+        p = self.case_dir / "ef.xml"
+        p.write_text(self._EF_DECK)
+        return p
+
+    def test_mfront_on_the_embedded_fracture_solver_is_refused(self):
+        """The coupled residual stalls and GEOS aborts; block it, don't run it."""
+        deck = self._write_ef_deck()
+        with self.assertRaises(jobs.StageBlocked) as ctx:
+            jobs._guard_compat(deck, "mfront")
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_UNSUPPORTED)
+        msg = str(ctx.exception)
+        self.assertIn("Nonconverged", msg)
+        self.assertIn("Built-in GEOS", msg)             # names the way out
+
+    def test_builtin_and_marmot_on_the_embedded_fracture_solver_pass(self):
+        deck = self._write_ef_deck()
+        jobs._guard_compat(deck, "builtin")             # must not raise
+        jobs._guard_compat(deck, "marmot")              # must not raise
+
+    def test_a_per_region_mfront_assignment_is_refused_before_the_run(self):
+        self._write_ef_deck()
+        case = {"name": "c", "params": {
+            "deck": "ef.xml",
+            "regions": {"rock": {"backend": "mfront",
+                                 "library": "", "behaviour": ""}}}}
+        with self.assertRaises(jobs.StageBlocked) as ctx:
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        self.assertEqual(ctx.exception.status, jobs.BLOCKED_UNSUPPORTED)
+        self.assertIn("Nonconverged", str(ctx.exception))
+
+    def test_a_per_region_marmot_assignment_is_not_refused_by_the_guard(self):
+        self._write_ef_deck()
+        case = {"name": "c", "params": {
+            "deck": "ef.xml",
+            "regions": {"rock": {"backend": "marmot",
+                                 "model": "LinearElastic"}}}}
+        # The guard must let Marmot through; preparation may still want Docker,
+        # so assert only that the block is *not* the compatibility refusal.
+        try:
+            jobs.stage_geos_run(self.Config(), case, self.case_dir)
+        except jobs.StageBlocked as exc:
+            self.assertNotIn("Nonconverged", str(exc))
+
     def test_mfront_library_is_copied_and_referenced_relative(self):
         lib = self.case_dir.parent / "libHoekBrownC2.so"
         lib.write_bytes(b"\x7fELF")

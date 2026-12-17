@@ -653,6 +653,14 @@ def _regions_external(params: dict) -> bool:
                for spec in regions.values())
 
 
+def _assigned_families(params: dict) -> set[str]:
+    """The distinct external families the per-region map selects."""
+    regions = params.get("regions") or {}
+    return {(spec.get("backend") or "").lower() for spec in regions.values()
+            if (spec.get("backend") or "").lower() in (CONST.MARMOT,
+                                                       CONST.MFRONT)}
+
+
 def model_label(params: dict) -> str:
     """A short, human label for the constitutive setup a run will use.
 
@@ -806,9 +814,9 @@ def _guard_compat(xml: Path, family: str) -> None:
         verdict = WCOMPAT.evaluate(cat, family)
     except Exception:  # noqa: BLE001 - never let the guard crash a valid run
         return
-    if verdict.verdict == "incompatible" and verdict.reason in (
-            "incompatible.solver", "incompatible.marmot-params"):
-        # The downstream rewrite cannot detect this (the deck looks replaceable
+    if verdict.verdict == "incompatible" and \
+            verdict.reason in WCOMPAT.GUARDED_REASONS:
+        # The downstream rewrite cannot detect these (the deck looks replaceable
         # but the solver's pass-through rejects the external model), so stop it
         # here with the engine's reason.  Other incompatibilities are already
         # reported by the rewrite step with their own message.
@@ -867,7 +875,15 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
             "No GEOS input deck found in this case. Run the conversion "
                            "stage first (or upload an XML deck)")
     if external:
-        _guard_compat(xml, backend_name if not per_region else CONST.BUILTIN)
+        if per_region:
+            # A per-region map can mix families; check every external family it
+            # selects, so an unsupported combination (e.g. MFront on an
+            # embedded-fracture solver) is refused before the run, not after a
+            # 10-minute non-convergence.
+            for fam in sorted(_assigned_families(params)):
+                _guard_compat(xml, fam)
+        else:
+            _guard_compat(xml, backend_name)
         if per_region:
             xml = _prepare_regions_deck(config, params, case_dir, xml,
                                         docker=(backend == "docker"))
