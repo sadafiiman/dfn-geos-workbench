@@ -280,7 +280,8 @@ class JobRunner:
             image = self.config["dfnworks_docker_image"]
         else:
             params = (case or {}).get("params") or {}
-            if CONST.needs_rewrite(params.get("constitutive")):
+            if (CONST.needs_rewrite(params.get("constitutive"))
+                    or _regions_external(params)):
                 # Marmot/MFront only exist in the materials-enabled build
                 image = self.config.geos_mat_image()
             else:

@@ -299,6 +299,16 @@ class ConstitutiveStageTests(unittest.TestCase):
         self.assertIn("marmot", log)
         self.assertIn("replaced rock", log)
 
+    def test_per_region_marmot_uses_the_materials_image(self):
+        """A __regions.xml case must run in dfn-geos-mat, not plain dfn-geos."""
+        runner = jobs.JobRunner(self.Config(), _FakeDB(), self.case_dir)
+        case = {"name": "c", "params": {
+            "regions": {"rock": {"backend": "marmot",
+                                 "model": "LinearElastic"}}}}
+        argv, _env = runner._dockerize(["geosx", "-i", "deck.xml"], {},
+                                       self.case_dir, jobs.STAGE_GEOS_RUN, case)
+        self.assertIn(self.Config.MAT, " ".join(argv))
+
     def test_missing_mat_image_is_a_clear_error(self):
         case = {"name": "c", "params": {"deck": "deck.xml",
                                         "constitutive": "marmot"}}
