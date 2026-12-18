@@ -301,14 +301,107 @@ def build(loaded: loader.LoadedDeck, sample: str = "",
                 cat.events[key] = ev.get(key)
 
     cat.missing_files = _missing_files(loaded, base)
-    # Virtual-element discretisation: any `<VirtualElement…>` tag (GEOS names
-    # the space `VirtualElementOrder1`, dispatched as
-    # `ConformingVirtualElementOrder1<…>`).  Scanned across the merged tree so
-    # an included file counts too.
-    cat.virtual_elements = any(
-        isinstance(n.tag, str) and "VirtualElement" in n.tag
-        for n in root.iter())
+    cat.virtual_elements = _uses_virtual_elements(loaded, root, base)
     return cat
+
+
+# GEOS forces VEM for any `Prism*` element shape, whatever the input says
+# (FiniteElementDiscretization::factory: "On more general polyhedra, we always
+# use VEM").  The VTK reader maps VTK_HEXAGONAL_PRISM to Prism6 and
+# VTK_POLYHEDRON to Prism5..Prism11; for the standard shapes VEM is opt-in
+# through `useVirtualElements="1"`.  So a deck is VEM when it asks for it *or*
+# its mesh carries one of those cells.
+_VEM_VTK_CELL_TYPES = frozenset({16, 42})       # VTK_HEXAGONAL_PRISM, VTK_POLYHEDRON
+_MESH_SUFFIXES = (".vtk", ".vtu", ".vtm", ".pvtu")
+_VEM_SCAN_LIMIT = 8 << 20                       # 8 MiB per file
+
+
+def _cell_types_have_vem(text: str) -> bool:
+    """True when a VTK file's CELL_TYPES array holds a VEM-only cell type.
+
+    Only arrays that are genuinely readable are trusted: a legacy ``.vtk`` must
+    declare ``ASCII``, and an XML ``types`` DataArray must be plain integers.
+    A binary or compressed array (``compressor=...``) is binary noise when read
+    as text -- digits inside it are meaningless -- so it counts as "no
+    evidence": a miss costs a warning, a false hit would block a valid run.
+    """
+    m = re.search(r"CELL_TYPES\s+(\d+)\s*", text, re.I)
+    if m and re.search(r"^\s*ASCII\s*$", text, re.M):
+        count = int(m.group(1))
+        tail = text[m.end():m.end() + 32 * count + 512]
+        nums = re.findall(r"-?\d+", tail)[:count]
+        if len(nums) == count:
+            return any(int(n) in _VEM_VTK_CELL_TYPES for n in nums)
+        return False
+    for m in re.finditer(
+            r'<DataArray[^>]*Name\s*=\s*"types"[^>]*>([\s\S]*?)</DataArray>',
+            text, re.I):
+        body = m.group(1).strip()
+        if not body or not re.fullmatch(r"[\d\s]+", body):
+            continue                     # binary/compressed: not readable
+        if any(int(n) in _VEM_VTK_CELL_TYPES for n in body.split()):
+            return True
+    return False
+
+
+def _uses_virtual_elements(loaded, root, base: Path) -> bool:
+    """VEM discretisation at run time: an explicit flag, or the mesh cells."""
+    # (a) the merged deck tree: an explicit `<VirtualElement…>` space (older
+    # decks) or `useVirtualElements="1"` on a finite-element space.
+    for n in root.iter():
+        if not isinstance(n.tag, str):
+            continue
+        if "VirtualElement" in n.tag:
+            return True
+        if "useVirtualElements" in n.attrib:
+            try:
+                if int(str(n.get("useVirtualElements")).strip() or 0) == 1:
+                    return True
+            except ValueError:
+                pass
+    # (b) an internal mesh that names a VEM-only element type.
+    if re.search(r"elementTypes\s*=\s*\"[^\"]*\b(Prism\d*|Polyhedron)\b",
+                 _text_of_files(loaded, base)):
+        return True
+    # (c) the VTK mesh itself (external mesh files, followed by reference).
+    return any(_cell_types_have_vem(t) for t in _mesh_texts(loaded, base))
+
+
+def _text_of_files(loaded, base: Path) -> str:
+    out = []
+    for f in loaded.files:
+        try:
+            out.append(f.read_text(errors="ignore"))
+        except OSError:
+            continue
+    return "\n".join(out)
+
+
+def _mesh_texts(loaded, base: Path):
+    """Text of every mesh file the decks reference (bounded read, text only)."""
+    seen: set[Path] = set()
+    for f in loaded.files:
+        try:
+            text = f.read_text(errors="ignore")
+        except OSError:
+            continue
+        for _attr, value in _FILE_ATTR_RE.findall(text):
+            for ref in re.split(r"[,\s]+", value.strip().strip("{}")):
+                ref = ref.strip().strip("'\"")
+                if not ref or not ref.lower().endswith(_MESH_SUFFIXES):
+                    continue
+                cand = f.parent / ref
+                if not cand.is_file():
+                    cand = base / ref
+                if not cand.is_file() or cand in seen:
+                    continue
+                seen.add(cand)
+                try:
+                    if cand.stat().st_size > _VEM_SCAN_LIMIT:
+                        continue
+                    yield cand.read_text(errors="ignore")
+                except OSError:
+                    continue
 
 
 def load_catalog(deck: Path, inputs_root: Path | None = None) -> Catalog:

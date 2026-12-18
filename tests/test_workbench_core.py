@@ -233,24 +233,40 @@ class TestCompat(unittest.TestCase):
         self.assertEqual(compat.evaluate(c, "mfront").verdict, "compatible")
 
     def test_virtual_elements_are_detected(self):
+        # (a) an explicit `useVirtualElements="1"` on the FE space
         text = BASE.replace(
-            "<Solvers>",
-            "<NumericalMethods><FiniteElements>"
-            "<VirtualElementOrder1 name=\"FE1\"/></FiniteElements>"
-            "</NumericalMethods><Solvers>")
-        c = self._cat("vem.xml", text)
+            '<InternalMesh name="mesh" elementTypes="{ C3D8 }"',
+            '<InternalMesh name="mesh" elementTypes="{ C3D8 }" '
+            'useVirtualElements="1"')
+        c = self._cat("vem-flag.xml", text)
         self.assertTrue(c.virtual_elements)
+        # (b) an internal mesh naming a VEM-only element type
+        c = self._cat("vem-mesh.xml",
+                      BASE.replace('elementTypes="{ C3D8 }"',
+                                   'elementTypes="{ Prism6 }"'))
+        self.assertTrue(c.virtual_elements)
+        # (c) a VTK mesh whose cells are prisms (VTK_HEXAGONAL_PRISM = 16):
+        # GEOS maps them to Prism6, which always uses VEM.
+        (self.tmp / "prisms.vtk").write_text(
+            "# vtk DataFile Version 2.0\nprism mesh\nASCII\n"
+            "DATASET UNSTRUCTURED_GRID\nPOINTS 12 float\n"
+            "CELL_TYPES 2\n16\n16\n")
+        text = BASE.replace(
+            '<InternalMesh name="mesh" elementTypes="{ C3D8 }"\n'
+            '      xCoords="{ 0, 1 }" yCoords="{ 0, 1 }" zCoords="{ 0, 1 }"\n'
+            '      nx="{ 2 }" ny="{ 2 }" nz="{ 2 }" cellBlockNames="{ cb0 }"/>',
+            '<VTKMesh name="mesh" file="prisms.vtk"/>')
+        c = self._cat("vem-file.xml", text)
+        self.assertTrue(c.virtual_elements)
+        # a plain hexahedron mesh is not VEM
         self.assertFalse(self._cat("solid2.xml", BASE).virtual_elements)
 
     def test_external_on_virtual_elements_is_incompatible(self):
         # VEM region + external solid model: the image registers Marmot/MFront
         # for H1 elements only, so GEOS dies in the kernel dispatch.  Refused
         # up front, for both families, and stays built-in-compatible.
-        text = BASE.replace(
-            "<Solvers>",
-            "<NumericalMethods><FiniteElements>"
-            "<VirtualElementOrder1 name=\"FE1\"/></FiniteElements>"
-            "</NumericalMethods><Solvers>")
+        text = BASE.replace('elementTypes="{ C3D8 }"',
+                            'elementTypes="{ Prism6 }"')
         c = self._cat("vem.xml", text)
         for family in ("marmot", "mfront"):
             r = compat.evaluate(c, family)
