@@ -86,10 +86,11 @@ def job_row(j) -> str:
     if j["started_at"]:
         end = j["ended_at"] or time.time()
         dur = f"{end - j['started_at']:.0f}s"
+    active = ' data-job-active' if j['status'] in ('queued', 'running') else ''
     return f"""<tr>
   <td>#{j['id']}</td>
   <td><code>{esc(j['stage'])}</code></td>
-  <td><span class="{badge}">{esc(j['status'])}</span></td>
+  <td><span class="{badge}"{active}>{esc(j['status'])}</span></td>
   <td>{esc(j['backend'])}</td>
   <td>{fmt_ts(j['created_at'])}</td>
   <td>{dur}</td>

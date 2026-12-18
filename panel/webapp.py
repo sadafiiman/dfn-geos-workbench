@@ -728,7 +728,7 @@ def case_status_html(jobs: list) -> str:
                 f'<p class="muted"><a href="/job/{job["id"]}">'
                 f'job #{job["id"]} · full log →</a></p></div>')
     if status in ("running", "queued"):
-        return (f'<div class="card"><h3>⏳ {R.esc(status)} — {stage}</h3>'
+        return (f'<div class="card" data-job-active><h3>⏳ {R.esc(status)} — {stage}</h3>'
                 f'<p class="muted">job #{job["id"]} · '
                 f'<a href="/job/{job["id"]}">watch the log →</a></p></div>')
     return ""            # latest job succeeded: no alert

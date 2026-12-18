@@ -71,8 +71,11 @@
 
   // Auto-refresh case/dashboard pages while any job is queued or running,
   // so an upload-and-process flow shows results without manual reloads.
+  // The probe is a dedicated marker on real job-status badges — the styled
+  // .badge-running/.badge-queued classes are also used for Marmot/MFront
+  // model labels, compat verdicts and canceled jobs, which must not reload.
   if (!logbox) {
-    const busy = document.querySelector(".badge-running, .badge-queued");
+    const busy = document.querySelector("[data-job-active]");
     if (busy) {
       setTimeout(() => location.reload(), 4000);
     }
