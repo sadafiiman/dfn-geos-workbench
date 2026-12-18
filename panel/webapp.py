@@ -747,9 +747,15 @@ def case_results_html(case_id: int, jobs: list, deck) -> str:
             plots = d.get("plots") or []
             pvd = d.get("time_series") or next(
                 (p for p in plots if p.endswith(".pvd")), "")
-            link = (f'<a href="/case/{case_id}/file?path='
-                    f'{urllib.parse.quote(pvd)}">{R.esc(pvd)}</a>'
-                    if pvd else '<span class="muted">no .pvd</span>')
+            if pvd:
+                qp = urllib.parse.quote(pvd)
+                link = (f'<a href="/case/{case_id}/file?path={qp}&raw=1" '
+                        f'title="download this file (ParaView also needs the '
+                        f'.vtu files next to it)">{R.esc(pvd)}</a> '
+                        f'<a class="muted" href="/case/{case_id}/file?path='
+                        f'{qp}">(view)</a>')
+            else:
+                link = '<span class="muted">no .pvd</span>'
             launch = d.get("launch_script") or ""
             extra = f' · <a href="/case/{case_id}/file?path=' \
                     f'{urllib.parse.quote(launch)}&raw=1">run_geos.sh</a>' \
