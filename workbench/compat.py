@@ -78,6 +78,8 @@ GUARDED_REASONS = frozenset({
     "incompatible.marmot-params",
     "incompatible.mfront-embedded-fracture",
     "incompatible.marmot-embedded-fracture",
+    "incompatible.marmot-vem",
+    "incompatible.mfront-vem",
 })
 
 # Wrappers with an external-model counterpart (plain `Porous<Solid>`).
@@ -239,6 +241,20 @@ def _external(catalog, model, ctx) -> CompatResult | None:
     if catalog.errors:
         return CompatResult("incompatible", "parse.error",
                             "; ".join(catalog.errors), list(catalog.errors))
+    # Virtual-element decks: the dfn-geos-mat build registers the external solid
+    # models for H1 elements (hex/wedge/tet/pyramid) only.  A rewritten VEM
+    # region has no kernel for them, so GEOS dies in `TypeDispatch` at the first
+    # assembly -- deterministic, not a convergence accident.  Checked before the
+    # observed matrix, whose solver/physics signature dilutes these failures
+    # into a generic "limited" verdict.
+    if catalog.virtual_elements:
+        return CompatResult(
+            "incompatible", f"incompatible.{family}-vem",
+            f"This deck uses virtual elements, and the solver image registers "
+            f"the {family} solid models for the H1 elements only (hex, wedge, "
+            "tet, pyramid). GEOS aborts in the kernel dispatch as soon as it "
+            "assembles the first step. Run it with built-in GEOS, or use a "
+            "finite-element deck for an external model.", [])
     # Checked before the "already declares an external solid" pass-through, so a
     # deck prepared for MFront on an embedded-fracture solver is still refused.
     if family == "mfront":

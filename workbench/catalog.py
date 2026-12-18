@@ -143,6 +143,11 @@ class Catalog:
     errors: list[str] = field(default_factory=list)
     files: list[str] = field(default_factory=list)
     bytes: int = 0
+    # The deck discretises its cells with virtual elements (`<VirtualElement…>`
+    # finite-element space).  The dfn-geos-mat build registers the external
+    # solid models (Marmot/MFront) for H1 elements only, so a VEM region has no
+    # kernel for them and GEOS aborts in `TypeDispatch` at the first assembly.
+    virtual_elements: bool = False
 
     # ---- derived views -------------------------------------------------
     @property
@@ -296,6 +301,13 @@ def build(loaded: loader.LoadedDeck, sample: str = "",
                 cat.events[key] = ev.get(key)
 
     cat.missing_files = _missing_files(loaded, base)
+    # Virtual-element discretisation: any `<VirtualElement…>` tag (GEOS names
+    # the space `VirtualElementOrder1`, dispatched as
+    # `ConformingVirtualElementOrder1<…>`).  Scanned across the merged tree so
+    # an included file counts too.
+    cat.virtual_elements = any(
+        isinstance(n.tag, str) and "VirtualElement" in n.tag
+        for n in root.iter())
     return cat
 
 

@@ -232,6 +232,34 @@ class TestCompat(unittest.TestCase):
         self.assertEqual(compat.evaluate(c, "marmot").verdict, "compatible")
         self.assertEqual(compat.evaluate(c, "mfront").verdict, "compatible")
 
+    def test_virtual_elements_are_detected(self):
+        text = BASE.replace(
+            "<Solvers>",
+            "<NumericalMethods><FiniteElements>"
+            "<VirtualElementOrder1 name=\"FE1\"/></FiniteElements>"
+            "</NumericalMethods><Solvers>")
+        c = self._cat("vem.xml", text)
+        self.assertTrue(c.virtual_elements)
+        self.assertFalse(self._cat("solid2.xml", BASE).virtual_elements)
+
+    def test_external_on_virtual_elements_is_incompatible(self):
+        # VEM region + external solid model: the image registers Marmot/MFront
+        # for H1 elements only, so GEOS dies in the kernel dispatch.  Refused
+        # up front, for both families, and stays built-in-compatible.
+        text = BASE.replace(
+            "<Solvers>",
+            "<NumericalMethods><FiniteElements>"
+            "<VirtualElementOrder1 name=\"FE1\"/></FiniteElements>"
+            "</NumericalMethods><Solvers>")
+        c = self._cat("vem.xml", text)
+        for family in ("marmot", "mfront"):
+            r = compat.evaluate(c, family)
+            self.assertEqual(r.verdict, "incompatible", family)
+            self.assertEqual(r.reason, f"incompatible.{family}-vem")
+            self.assertIn(r.reason, compat.GUARDED_REASONS)
+            self.assertIn("virtual element", r.message)
+        self.assertEqual(compat.evaluate(c, "builtin").verdict, "compatible")
+
     def test_missing_data_is_incompatible(self):
         text = BASE.replace(
             "<Constitutive>",
