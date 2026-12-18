@@ -55,6 +55,16 @@ class StageBlocked(RuntimeError):
 # "MFront behaviour 'X' failed to integrate the increment at element 96" does
 # not have to be decoded.  First match wins.
 _LOG_HINTS = (
+    # The kernel dispatch lists every (element, constitutive, FE) triple the
+    # image was compiled with: the external solid models appear for the H1
+    # elements only, and the virtual elements only with ElasticIsotropic.  A
+    # rewritten VEM region therefore aborts here, deterministically.
+    ("ConformingVirtualElementOrder1",
+     "This deck uses virtual elements, and the solver image registers the "
+     "Marmot/MFront solid models for the H1 elements only (hex, wedge, tet, "
+     "pyramid) — there is no kernel for an external model on a virtual "
+     "element, so GEOS aborts as soon as it assembles the first step. Run this "
+     "deck with built-in GEOS, or switch to a finite-element deck."),
     ("failed to integrate the increment",
      "The behaviour could not integrate the load step. A plastic behaviour — "
      "the OGS Hoek–Brown is one — needs a confined initial state and small "
