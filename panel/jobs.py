@@ -600,6 +600,33 @@ def _mfront_inputs(config: Config, params: dict, case_dir: Path, docker: bool,
             entry.name)
 
 
+def _clean_marmot_properties(raw: str) -> str:
+    """Normalise a Marmot property string, blocking junk before GEOS sees it.
+
+    Marmot attributes must be a clean ``;``-separated list of numbers — GEOS
+    rejects strings with whitespace, commas, ``{`` or ``}``
+    (``xmlWrapper::validateString``).  The model docs print the values as
+    ``E;nu;…  _(defaults: yieldStress=…)__`` and that annotation is a common
+    copy-paste accident: strip it (anything from the first ``(`` on, plus
+    markdown ``_``) here, then fail with a plain-language reason when a token
+    still is not a number.
+    """
+    text = re.sub(r"\s*\(.*", "", raw).replace("_", "").strip()
+    if not text:
+        return ""
+    tokens = [t.strip() for t in text.split(";") if t.strip()]
+    bad = [t for t in tokens
+           if not re.fullmatch(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?", t)]
+    if bad:
+        raise StageBlocked(
+            BLOCKED_CONFIG,
+            f"Marmot properties are not a ';'-separated list of numbers "
+            f"(offending: {', '.join(repr(b) for b in bad[:3])}). Copy only "
+            "the values from the docs — drop the ' (defaults: …)' note, "
+            "e.g. '25000000000;0.25;25000000;0.0;0.0;1.0e-3;2700'.")
+    return ";".join(tokens)
+
+
 def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
                            xml: Path, backend_name: str, *,
                            docker: bool) -> Path:
@@ -609,7 +636,8 @@ def _prepare_external_deck(config: Config, params: dict, case_dir: Path,
     notes: list[str] = []
     if backend_name == CONST.MARMOT:
         opts["marmot_model"] = params.get("marmot_model") or "LinearElastic"
-        opts["marmot_properties"] = params.get("marmot_properties") or ""
+        opts["marmot_properties"] = _clean_marmot_properties(
+            params.get("marmot_properties") or "")
     else:
         # A deck that already declares <MFront> needs no behaviour: check that
         # first so nothing is compiled (and cached) needlessly.
