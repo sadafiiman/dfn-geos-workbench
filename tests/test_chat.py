@@ -364,6 +364,12 @@ class ModelFilterTests(unittest.TestCase):
         self.assertEqual(chat.filter_models(self.CATALOG, "zzz"), [])
         self.assertEqual(chat.filter_models([], "glm"), [])
 
+    def test_id_and_name_are_searched_separately_like_the_browser(self):
+        # a query must not match across the id/name boundary: the browser
+        # filter (filterCatalog in panel/static/chat.js) checks each field
+        # alone, and the API has to agree with it.
+        self.assertEqual(chat.filter_models(self.CATALOG, "4.6 z.ai"), [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

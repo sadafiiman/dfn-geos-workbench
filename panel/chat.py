@@ -202,7 +202,8 @@ def filter_models(models: list[dict], query: str) -> list[dict]:
     if q == "free":
         return [m for m in models if m.get("free")]
     return [m for m in models
-            if q in f"{m.get('id', '')} {m.get('name', '')}".lower()]
+            if q in str(m.get("id", "")).lower()
+            or q in str(m.get("name", "")).lower()]
 
 
 def _http_message(exc: urllib.error.HTTPError) -> str:
