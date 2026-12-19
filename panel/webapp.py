@@ -2420,6 +2420,11 @@ class Handler(BaseHTTPRequestHandler):
         key = (c["openrouter_api_key"] or "").strip()
         key_placeholder = ("••••••••  (a key is stored — paste a new one to "
                            "replace)" if key else "sk-or-v1-…")
+        model_field = CUI.model_picker(
+            c["openrouter_default_model"], chat.DEFAULT_MODEL,
+            panel.chat_models(fetch=False),
+            name="openrouter_default_model", field_id="default-model",
+            placeholder="Search all models — try “glm”, “qwen” or “free”")
         body = f"""
         <div class="card narrow"><h2>Settings</h2>
         <form method="post" action="/settings" class="stack">
@@ -2444,10 +2449,7 @@ class Handler(BaseHTTPRequestHandler):
                    autocomplete="off"
                    placeholder="{R.esc(key_placeholder)}"></label>
           <label>Default model
-            <input name="openrouter_default_model"
-                   value="{R.esc(c['openrouter_default_model'])}"
-                   list="chat-models"></label>
-          <datalist id="chat-models"></datalist>
+            {model_field}</label>
           <label class="chk"><input type="checkbox" name="clear_key">
             remove the stored key</label>
           <button class="btn primary">Save</button>
@@ -3066,7 +3068,7 @@ class Handler(BaseHTTPRequestHandler):
               <input class="chat-title" name="title" title="Conversation title"
                      value="{R.esc(row.get('title'))}">
               {CUI.agent_select(agents, agent_now['id'])}
-              {CUI.model_select(panel.chat_models(fetch=False), model_now, panel.chat_default_model())}
+              {CUI.model_picker(model_now, panel.chat_default_model(), panel.chat_models(fetch=False))}
               <button class="btn">Save</button>
             </form>
             <div class="chat-head-links">
@@ -3130,10 +3132,20 @@ class Handler(BaseHTTPRequestHandler):
                     f'attachment; filename="{target.name}"'})
 
     def api_chat_models(self):
-        key = bool(self.panel.chat_api_key())
-        self._send(200, json.dumps({"key_set": key,
-                                    "models": self.panel.chat_models()}).encode(),
-                   "application/json")
+        """The OpenRouter catalog (JSON), optionally filtered: ``?q=glm``."""
+        panel = self.panel
+        key = bool(panel.chat_api_key())
+        catalog = panel.chat_models()
+        query = urllib.parse.parse_qs(
+            urllib.parse.urlparse(self.path).query).get("q", [""])[0]
+        matched = chat.filter_models(catalog, query)
+        self._send(200, json.dumps({
+            "key_set": key,
+            "query": query,
+            "count": len(catalog),
+            "matched": len(matched),
+            "models": matched,
+        }).encode(), "application/json")
 
     def api_chat_credits(self):
         panel = self.panel

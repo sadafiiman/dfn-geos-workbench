@@ -186,6 +186,25 @@ def cached_models(base: str = OPENROUTER_BASE) -> list[dict]:
     return list(hit[1]) if hit else []
 
 
+def filter_models(models: list[dict], query: str) -> list[dict]:
+    """Case-insensitive live search over the catalog.
+
+    Matches a model's id *or* its display name, so ``glm`` finds
+    ``z-ai/glm-4.6`` and *"Z.AI: GLM 4.6"* alike; the bare token ``free``
+    selects the free models.  This mirrors ``filterCatalog`` in
+    ``panel/static/chat.js`` — the browser does the same filtering locally so
+    typing is instant — and it backs ``GET /api/chat/models?q=``.
+    """
+    models = list(models or [])
+    q = (query or "").strip().lower()
+    if not q:
+        return models
+    if q == "free":
+        return [m for m in models if m.get("free")]
+    return [m for m in models
+            if q in f"{m.get('id', '')} {m.get('name', '')}".lower()]
+
+
 def _http_message(exc: urllib.error.HTTPError) -> str:
     """Turn an OpenRouter HTTP error into a sentence a user can act on."""
     detail = ""

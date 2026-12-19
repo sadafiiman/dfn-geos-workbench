@@ -34,20 +34,220 @@
       .catch(() => { badge.textContent = "credits: ?"; });
   }
 
-  // ---- OpenRouter model list for the Settings datalist ---------------------
-  const datalist = document.getElementById("chat-models");
-  if (datalist) {
+  // ---- model picker: live search over the whole OpenRouter catalog ---------
+  // Every [data-model-picker] wrapper gets a dropdown that filters the full
+  // catalog as you type ("glm" lists every GLM model).  The catalog is cached
+  // in localStorage so the field opens instantly, then refreshed in the
+  // background.  Rows are built from DOM nodes only: model ids come from a
+  // remote API and must never be injected as HTML.
+  const CATALOG_KEY = "wb.chat.catalog";
+  const CATALOG_TTL = 6 * 36e5;          // 6 hours
+
+  function readCatalog() {
+    try {
+      const box = JSON.parse(localStorage.getItem(CATALOG_KEY) || "null");
+      if (box && Array.isArray(box.models) && Date.now() - box.at < CATALOG_TTL)
+        return box.models;
+    } catch (e) { /* unavailable */ }
+    return null;
+  }
+
+  function writeCatalog(models) {
+    try {
+      localStorage.setItem(CATALOG_KEY,
+        JSON.stringify({at: Date.now(), models: models}));
+    } catch (e) { /* private mode or quota */ }
+  }
+
+  function priceText(m) {
+    if (m.free) return "free";
+    if (m.input_per_million === null || m.input_per_million === undefined)
+      return "";
+    return "$" + Number(m.input_per_million).toFixed(2) + " / $"
+      + Number(m.output_per_million).toFixed(2) + " per M";
+  }
+
+  // append `text`, wrapping case-insensitive matches of `query` in <span>
+  function markMatches(node, text, query) {
+    const q = (query || "").trim().toLowerCase();
+    if (!q) { node.appendChild(document.createTextNode(text)); return; }
+    const low = text.toLowerCase();
+    let i = 0;
+    for (;;) {
+      const at = low.indexOf(q, i);
+      if (at < 0) { node.appendChild(document.createTextNode(text.slice(i))); return; }
+      if (at > i) node.appendChild(document.createTextNode(text.slice(i, at)));
+      const hit = document.createElement("span");
+      hit.className = "mp-hit";
+      hit.textContent = text.slice(at, at + q.length);
+      node.appendChild(hit);
+      i = at + q.length;
+    }
+  }
+
+  function filterCatalog(models, query) {
+    const q = (query || "").trim().toLowerCase();
+    if (!q) return models;
+    if (q === "free") return models.filter((m) => m.free);
+    return models.filter((m) =>
+      (m.id || "").toLowerCase().indexOf(q) >= 0 ||
+      (m.name || "").toLowerCase().indexOf(q) >= 0);
+  }
+
+  function ensurePicker(input) {
+    if (input._mp) return input._mp;
+    const wrap = input.closest("[data-model-picker]") || input.parentElement;
+    input.removeAttribute("list");       // our dropdown replaces the datalist
+    input.setAttribute("autocomplete", "off");
+    const list = document.createElement("div");
+    list.className = "mp-list";
+    list.setAttribute("role", "listbox");
+    wrap.appendChild(list);
+
+    const st = {input: input, list: list, models: [], rows: [], active: -1,
+                open: false, query: "", empty: "Loading the model catalog…"};
+    input._mp = st;
+
+    const close = () => {
+      st.open = false;
+      st.active = -1;
+      list.classList.remove("open");
+    };
+
+    const select = (m) => {
+      if (!m) return;
+      input.value = m.id;
+      close();
+      input.dispatchEvent(new Event("change", {bubbles: true}));
+      input.focus();
+    };
+
+    const paint = (header, rows) => {
+      list.textContent = "";
+      const head = document.createElement("div");
+      head.className = "mp-head";
+      head.textContent = header;
+      list.appendChild(head);
+      st.rows = [];
+      rows.forEach((m) => {
+        const row = document.createElement("div");
+        row.className = "mp-row";
+        row.setAttribute("role", "option");
+        row._model = m;
+        const id = document.createElement("span");
+        id.className = "mp-id";
+        markMatches(id, m.id || "", st.query);
+        const nm = document.createElement("span");
+        nm.className = "mp-name";
+        if (m.name && m.name !== m.id) markMatches(nm, m.name, st.query);
+        const price = document.createElement("span");
+        price.className = "mp-price" + (m.free ? " mp-free" : "");
+        price.textContent = priceText(m);
+        row.appendChild(id);
+        row.appendChild(nm);
+        row.appendChild(price);
+        row.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+          select(m);
+        });
+        list.appendChild(row);
+        st.rows.push(row);
+      });
+      st.active = -1;
+      st.open = true;
+      list.classList.add("open");
+    };
+
+    const render = () => {
+      st.query = input.value || "";
+      if (!st.models.length) { paint(st.empty, []); return; }
+      const hits = filterCatalog(st.models, st.query);
+      if (!hits.length) {
+        list.textContent = "";
+        const none = document.createElement("div");
+        none.className = "mp-empty";
+        none.textContent = "No model matches “" + st.query.trim() + "” ("
+          + st.models.length + " in the catalog)";
+        list.appendChild(none);
+        st.rows = [];
+        st.active = -1;
+        st.open = true;
+        list.classList.add("open");
+        return;
+      }
+      const shown = hits.slice(0, 250);
+      let header = hits.length + " of " + st.models.length + " models";
+      if (st.query.trim()) header += " match “" + st.query.trim() + "”";
+      if (hits.length > shown.length) header += " — showing the first " + shown.length;
+      paint(header, shown);
+    };
+    st.render = render;
+
+    input.addEventListener("focus", render);
+    input.addEventListener("input", render);
+    input.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (!st.open) { render(); return; }
+        if (!st.rows.length) return;
+        if (st.active < 0)
+          st.active = ev.key === "ArrowDown" ? 0 : st.rows.length - 1;
+        else
+          st.active = (st.active + (ev.key === "ArrowDown" ? 1 : -1)
+                       + st.rows.length) % st.rows.length;
+        st.rows.forEach((r, i) => r.classList.toggle("active", i === st.active));
+        st.rows[st.active].scrollIntoView({block: "nearest"});
+      } else if (ev.key === "Enter") {
+        if (st.open && st.active >= 0) {
+          ev.preventDefault();
+          select(st.rows[st.active]._model);
+        } else {
+          close();                        // let the form submit normally
+        }
+      } else if (ev.key === "Escape" || ev.key === "Tab") {
+        close();
+      }
+    });
+    document.addEventListener("click", (ev) => {
+      if (st.open && !wrap.contains(ev.target)) close();
+    });
+    return st;
+  }
+
+  function loadCatalog(done) {
+    const cached = readCatalog();
+    if (cached) done(cached, false);
     fetch("/api/chat/models", {cache: "no-store"})
       .then((r) => r.json())
       .then((d) => {
-        (d.models || []).forEach((m) => {
-          const o = document.createElement("option");
-          o.value = m.id;
-          o.label = m.free ? "free" : "";
-          datalist.appendChild(o);
-        });
+        const models = (d && d.models) || [];
+        if (!models.length) {
+          done([], !(d && d.key_set));
+          return;
+        }
+        writeCatalog(models);
+        done(models, false);
       })
-      .catch(() => {});
+      .catch(() => done([], false));
+  }
+
+  const pickerInputs = Array.prototype.slice.call(
+    document.querySelectorAll("[data-model-picker] input"));
+  if (pickerInputs.length) {
+    pickerInputs.forEach(ensurePicker);
+    loadCatalog((models, noKey) => {
+      pickerInputs.forEach((input) => {
+        const st = input._mp;
+        if (models.length) {
+          st.models = models;
+          st.empty = "No models in the catalog";
+        } else if (noKey) {
+          st.empty = "Add an OpenRouter key in Settings to list the models";
+        } else {
+          st.empty = "Could not load the model catalog (offline?)";
+        }
+      });
+    });
   }
 
   // ---- the chat page -------------------------------------------------------
@@ -96,40 +296,6 @@
       fileInput.value = "";
       chips();
     });
-
-  // ---- fill the model picker from the live catalog -------------------------
-  // The page is rendered without touching the network (a cold cache shows just
-  // the configured model); the browser upgrades the list here.
-  if (modelSel) {
-    fetch("/api/chat/models", {cache: "no-store"})
-      .then((r) => r.json())
-      .then((d) => {
-        if (!d.models || !d.models.length) return;
-        const current = modelSel.value;
-        modelSel.textContent = "";
-        const label = (m) => {
-          if (m.free) return m.id + " — free";
-          if (m.input_per_million === null || m.input_per_million === undefined)
-            return m.id;
-          return m.id + " — $" + Number(m.input_per_million).toFixed(2) + " in / "
-            + "$" + Number(m.output_per_million).toFixed(2) + " out per M";
-        };
-        if (current && !d.models.some((m) => m.id === current)) {
-          const o = document.createElement("option");
-          o.value = current;
-          o.textContent = current + " (not in catalog)";
-          modelSel.appendChild(o);
-        }
-        d.models.forEach((m) => {
-          const o = document.createElement("option");
-          o.value = m.id;
-          o.textContent = label(m);
-          modelSel.appendChild(o);
-        });
-        modelSel.value = current;
-      })
-      .catch(() => { /* keep the server-rendered list */ });
-  }
 
   function grow() {
     text.style.height = "auto";

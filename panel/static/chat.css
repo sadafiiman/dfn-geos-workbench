@@ -129,8 +129,7 @@ main.chat-main {
 a.chip:hover { border-color: var(--accent); }
 .compose-atts .chip { cursor: pointer; }
 
-/* ------------------------------------------------------------ composer -- */
-.chat-compose { border-top: 1px solid var(--line); padding: 10px 16px 14px; }
+/* ------------------------------------------------------------ composer -- */.chat-compose { border-top: 1px solid var(--line); padding: 10px 16px 14px; }
 .compose-atts {
   display: flex; gap: 6px; flex-wrap: wrap; margin: 0 auto 6px; max-width: 900px;
 }
@@ -156,3 +155,40 @@ a.chip:hover { border-color: var(--accent); }
 .chat-title { width: 170px; }
 .stack.tight { gap: 6px; margin: 6px 0; }
 .tiny { font-size: 11px; }
+
+/* ---- searchable model picker (chat header + Settings) -------------------- */
+.mp-wrap { position: relative; display: inline-block; min-width: 280px; }
+.mp-input { width: 100%; }
+.mp-list {
+  position: absolute; z-index: 60; top: calc(100% + 4px); left: 0;
+  min-width: 100%; width: 400px; max-width: 92vw; max-height: 340px;
+  overflow-y: auto; display: none;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .45); text-align: left;
+}
+.mp-list.open { display: block; }
+.mp-head {
+  position: sticky; top: 0; z-index: 1; background: var(--panel2);
+  border-bottom: 1px solid var(--line); padding: 6px 10px;
+  font-size: 11px; color: var(--muted);
+}
+.mp-row {
+  display: flex; gap: 8px; align-items: baseline; padding: 6px 10px;
+  cursor: pointer;
+}
+.mp-row:hover, .mp-row.active { background: rgba(76, 194, 255, .14); }
+.mp-id {
+  font: 12px/1.4 "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+  white-space: nowrap;
+}
+.mp-name {
+  color: var(--muted); font-size: 11px; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mp-price {
+  margin-left: auto; font-size: 11px; color: var(--muted);
+  white-space: nowrap; padding-left: 8px;
+}
+.mp-price.mp-free { color: var(--ok); }
+.mp-hit { color: var(--accent); font-weight: 700; }
+.mp-empty { padding: 10px; color: var(--muted); font-size: 12px; }

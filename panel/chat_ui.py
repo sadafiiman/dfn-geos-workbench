@@ -233,28 +233,27 @@ def agent_select(agents: list[dict], current: str) -> str:
     return f'<select name="agent" id="agent-select">{opts}</select>'
 
 
-def model_select(models: list[dict], current: str, fallback: str) -> str:
-    if not models:
-        return (f'<select name="model" id="model-select">'
-                f'<option value="{esc(current or fallback)}">'
-                f'{esc(current or fallback)}</option></select>')
-    opts = []
-    seen = set()
-    if current and current not in {m["id"] for m in models}:
-        opts.append(f'<option value="{esc(current)}" selected>'
-                    f'{esc(current)} (not in catalog)</option>')
-        seen.add(current)
-    for m in models:
-        price = ("free" if m.get("free")
-                 else f'${m["input_per_million"]:.2f} in / '
-                      f'${m["output_per_million"]:.2f} out per M'
-                 if m.get("input_per_million") is not None else "")
-        sel = " selected" if m["id"] == current else ""
-        opts.append(f'<option value="{esc(m["id"])}"{sel}>'
-                    f'{esc(m["id"])}{f" — {esc(price)}" if price else ""}'
-                    f"</option>")
-    return (f'<select name="model" id="model-select" class="model-select">'
-            + "".join(opts) + "</select>")
+def model_picker(current: str, fallback: str, models: list[dict],
+                 name: str = "model", field_id: str = "model-select",
+                 placeholder: str = "Search all models — try “glm”, “qwen” or “free”",
+                 ) -> str:
+    """A model field that ``chat.js`` upgrades into a searchable picker.
+
+    Without JavaScript it stays a plain text input (type a model id) with the
+    server-cached catalog as ``<datalist>`` suggestions; with JavaScript the
+    wrapper ``[data-model-picker]`` becomes a dropdown that filters the whole
+    OpenRouter catalog live as you type.
+    """
+    value = current or fallback
+    options = "".join(f'<option value="{esc(m["id"])}"></option>'
+                      for m in (models or []))
+    return (f'<span class="mp-wrap" data-model-picker>'
+            f'<input class="mp-input" type="text" name="{esc(name)}"'
+            f' id="{esc(field_id)}" value="{esc(value)}"'
+            f' list="chat-models" autocomplete="off" spellcheck="false"'
+            f' placeholder="{esc(placeholder)}"'
+            f' title="Search the OpenRouter catalog by id or name">'
+            f'<datalist id="chat-models">{options}</datalist></span>')
 
 
 def card(title: str, body: str, cls: str = "") -> str:
