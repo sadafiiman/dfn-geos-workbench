@@ -39,6 +39,48 @@ CREATE TABLE IF NOT EXISTS artifacts (
     added_at  REAL NOT NULL,
     UNIQUE(case_id, kind, rel_path)
 );
+-- AI assistant (OpenRouter chat): one row per conversation, its messages and
+-- the files exchanged in it.  The chat is advisory only -- it can never write
+-- into the project tree (see panel/chat.py).
+CREATE TABLE IF NOT EXISTS chats (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    title      TEXT DEFAULT 'New chat',
+    agent      TEXT DEFAULT 'engineer',   -- engineer | general | <custom id>
+    model      TEXT DEFAULT '',           -- '' = use the panel default
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id     INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    role        TEXT NOT NULL,            -- user | assistant
+    content     TEXT DEFAULT '',
+    model       TEXT DEFAULT '',          -- model that produced an answer
+    attachments TEXT DEFAULT '[]',        -- JSON [{name, rel_path, size, kind}]
+    artifacts   TEXT DEFAULT '[]',        -- JSON [{name, rel_path, size}]
+    usage       TEXT DEFAULT '{}',        -- JSON {prompt_tokens, completion_tokens, cost}
+    created_at  REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_chat
+    ON chat_messages(chat_id, id);
+CREATE TABLE IF NOT EXISTS chat_files (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id  INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    role     TEXT NOT NULL,               -- user (upload) | agent (provided)
+    name     TEXT NOT NULL,
+    rel_path TEXT NOT NULL,               -- within <home>/chats/<id>/
+    size     INTEGER DEFAULT 0,
+    added_at REAL NOT NULL,
+    UNIQUE(chat_id, rel_path)             -- a re-upload / re-provide replaces
+);
+-- user-defined assistants (the two built-ins live in panel/chat.py)
+CREATE TABLE IF NOT EXISTS chat_agents (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    name         TEXT NOT NULL,
+    instructions TEXT DEFAULT '',
+    readonly     INTEGER DEFAULT 1,       -- 1 = may never touch the project tree
+    created_at   REAL NOT NULL
+);
 """
 
 
@@ -178,3 +220,169 @@ class Database:
                 "SELECT * FROM artifacts WHERE case_id=? ORDER BY rel_path",
                 (case_id,))
         return [dict(r) for r in rows]
+
+    # ---------------------------------------------------------------- chats --
+    def create_chat(self, title: str = "New chat", agent: str = "engineer",
+                    model: str = "") -> int:
+        now = time.time()
+        cur = self._exec(
+            "INSERT INTO chats (title, agent, model, created_at, updated_at)"
+            " VALUES (?,?,?,?,?)", (title, agent, model, now, now))
+        return cur.lastrowid
+
+    def get_chat(self, chat_id: int):
+        rows = self._query("SELECT * FROM chats WHERE id=?", (chat_id,))
+        return dict(rows[0]) if rows else None
+
+    def list_chats(self, limit: int = 200):
+        """Conversations, most recently touched first, with a message count."""
+        rows = self._query(
+            "SELECT c.*, (SELECT COUNT(*) FROM chat_messages m"
+            " WHERE m.chat_id = c.id) AS message_count"
+            " FROM chats c ORDER BY c.updated_at DESC LIMIT ?", (limit,))
+        return [dict(r) for r in rows]
+
+    def update_chat(self, chat_id: int, **fields) -> None:
+        allowed = {"title", "agent", "model"}
+        sets, args = [], []
+        for k, v in fields.items():
+            if k not in allowed:
+                continue
+            sets.append(f"{k}=?")
+            args.append(v)
+        sets.append("updated_at=?")
+        args.append(time.time())
+        args.append(chat_id)
+        self._exec(f"UPDATE chats SET {', '.join(sets)} WHERE id=?", args)
+
+    def touch_chat(self, chat_id: int) -> None:
+        self._exec("UPDATE chats SET updated_at=? WHERE id=?",
+                   (time.time(), chat_id))
+
+    def delete_chat(self, chat_id: int) -> None:
+        """Drop the conversation and everything that hangs off it.
+
+        Done explicitly (not via ``ON DELETE CASCADE``) so it also works on a
+        connection where ``PRAGMA foreign_keys`` was never enabled.
+        """
+        self._exec("DELETE FROM chat_messages WHERE chat_id=?", (chat_id,))
+        self._exec("DELETE FROM chat_files WHERE chat_id=?", (chat_id,))
+        self._exec("DELETE FROM chats WHERE id=?", (chat_id,))
+
+    def add_message(self, chat_id: int, role: str, content: str = "",
+                    model: str = "", attachments: list | None = None,
+                    artifacts: list | None = None,
+                    usage: dict | None = None) -> int:
+        cur = self._exec(
+            "INSERT INTO chat_messages (chat_id, role, content, model,"
+            " attachments, artifacts, usage, created_at) VALUES (?,?,?,?,?,?,?,?)",
+            (chat_id, role, content, model, json.dumps(attachments or []),
+             json.dumps(artifacts or []), json.dumps(usage or {}), time.time()))
+        return cur.lastrowid
+
+    @staticmethod
+    def _decode_message(row) -> dict:
+        row = dict(row)
+        for key in ("attachments", "artifacts"):
+            row[key] = json.loads(row.get(key) or "[]")
+        row["usage"] = json.loads(row.get("usage") or "{}")
+        return row
+
+    def get_message(self, message_id: int):
+        rows = self._query("SELECT * FROM chat_messages WHERE id=?",
+                           (message_id,))
+        return self._decode_message(rows[0]) if rows else None
+
+    def list_messages(self, chat_id: int, limit: int | None = None):
+        sql = "SELECT * FROM chat_messages WHERE chat_id=? ORDER BY id"
+        args: tuple = (chat_id,)
+        if limit:                      # keep the *latest* `limit` messages
+            rows = self._query(
+                "SELECT * FROM (SELECT * FROM chat_messages WHERE chat_id=?"
+                " ORDER BY id DESC LIMIT ?) ORDER BY id", (chat_id, limit))
+        else:
+            rows = self._query(sql, args)
+        return [self._decode_message(r) for r in rows]
+
+    def update_message(self, message_id: int, **fields) -> None:
+        """Patch a message in place (used while an answer is streaming)."""
+        allowed = {"content", "artifacts", "usage", "model"}
+        sets, args = [], []
+        for k, v in fields.items():
+            if k not in allowed:
+                continue
+            sets.append(f"{k}=?")
+            args.append(json.dumps(v) if k in ("artifacts", "usage") else v)
+        if not sets:
+            return
+        args.append(message_id)
+        self._exec(f"UPDATE chat_messages SET {', '.join(sets)} WHERE id=?", args)
+
+    def delete_message(self, message_id: int) -> None:
+        self._exec("DELETE FROM chat_messages WHERE id=?", (message_id,))
+
+    # ------------------------------------------------------------ chat files --
+    def add_chat_file(self, chat_id: int, role: str, name: str, rel_path: str,
+                      size: int = 0) -> None:
+        self._exec(
+            "INSERT OR REPLACE INTO chat_files"
+            " (chat_id, role, name, rel_path, size, added_at)"
+            " VALUES (?,?,?,?,?,?)",
+            (chat_id, role, name, rel_path, size, time.time()))
+
+    def get_chat_file(self, chat_id: int, rel_path: str):
+        rows = self._query(
+            "SELECT * FROM chat_files WHERE chat_id=? AND rel_path=?",
+            (chat_id, rel_path))
+        return dict(rows[0]) if rows else None
+
+    def list_chat_files(self, chat_id: int, role: str | None = None):
+        if role:
+            rows = self._query(
+                "SELECT * FROM chat_files WHERE chat_id=? AND role=?"
+                " ORDER BY name", (chat_id, role))
+        else:
+            rows = self._query(
+                "SELECT * FROM chat_files WHERE chat_id=? ORDER BY name",
+                (chat_id,))
+        return [dict(r) for r in rows]
+
+    def remove_chat_file(self, chat_id: int, rel_path: str) -> None:
+        self._exec("DELETE FROM chat_files WHERE chat_id=? AND rel_path=?",
+                   (chat_id, rel_path))
+
+    # ----------------------------------------------------------- chat agents --
+    def add_agent(self, name: str, instructions: str = "",
+                  readonly: bool = True) -> int:
+        cur = self._exec(
+            "INSERT INTO chat_agents (name, instructions, readonly, created_at)"
+            " VALUES (?,?,?,?)", (name, instructions, 1 if readonly else 0,
+                                  time.time()))
+        return cur.lastrowid
+
+    def get_agent(self, agent_id: int):
+        rows = self._query("SELECT * FROM chat_agents WHERE id=?", (agent_id,))
+        return dict(rows[0]) if rows else None
+
+    def list_agents(self):
+        return [dict(r) for r in self._query(
+            "SELECT * FROM chat_agents ORDER BY name")]
+
+    def update_agent(self, agent_id: int, **fields) -> None:
+        allowed = {"name", "instructions", "readonly"}
+        sets, args = [], []
+        for k, v in fields.items():
+            if k not in allowed:
+                continue
+            sets.append(f"{k}=?")
+            if k == "readonly":
+                args.append(1 if v else 0)
+            else:
+                args.append(v)
+        if not sets:
+            return
+        args.append(agent_id)
+        self._exec(f"UPDATE chat_agents SET {', '.join(sets)} WHERE id=?", args)
+
+    def delete_agent(self, agent_id: int) -> None:
+        self._exec("DELETE FROM chat_agents WHERE id=?", (agent_id,))
