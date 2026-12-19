@@ -46,6 +46,7 @@ IMAGE_ATTACH_MAX = 4_000_000     # bytes; images above this go as a note only
 ARTIFACT_MAX_BYTES = 2_000_000   # largest file the assistant may hand back
 ARTIFACT_MAX_COUNT = 20          # most files written from one answer
 _READ_TIMEOUT = 300.0            # seconds between stream chunks
+_META_TIMEOUT = 20.0             # models/key lookups: never hang a page render
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 TEXT_EXTS = {
@@ -175,6 +176,16 @@ def _per_million(pricing: dict, key: str) -> float | None:
     return None if v is None else v * 1_000_000
 
 
+def cached_models(base: str = OPENROUTER_BASE) -> list[dict]:
+    """The catalog already held in memory, or ``[]`` — never touches the net.
+
+    A page render must not stall on OpenRouter; the browser fills the model
+    picker from ``/api/chat/models`` when the cache is cold.
+    """
+    hit = _models_cache.get((base or OPENROUTER_BASE).rstrip("/"))
+    return list(hit[1]) if hit else []
+
+
 def _http_message(exc: urllib.error.HTTPError) -> str:
     """Turn an OpenRouter HTTP error into a sentence a user can act on."""
     detail = ""
@@ -207,10 +218,12 @@ class OpenRouter:
     """Thin, dependency-free OpenRouter client (models, credits, chat)."""
 
     def __init__(self, api_key: str, base: str = OPENROUTER_BASE,
-                 timeout: float = _READ_TIMEOUT):
+                 timeout: float = _READ_TIMEOUT,
+                 meta_timeout: float = _META_TIMEOUT):
         self.api_key = (api_key or "").strip()
         self.base = (base or OPENROUTER_BASE).rstrip("/")
         self.timeout = timeout
+        self.meta_timeout = meta_timeout
 
     # -- plumbing ----------------------------------------------------------
     def headers(self, accept: str = "application/json") -> dict:
@@ -227,7 +240,7 @@ class OpenRouter:
             raise ChatError("no OpenRouter API key - add one in Settings.")
         req = urllib.request.Request(self.base + path, headers=self.headers())
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            with urllib.request.urlopen(req, timeout=self.meta_timeout) as resp:
                 return json.loads(resp.read().decode("utf-8", "replace"))
         except urllib.error.HTTPError as exc:
             raise ChatError(_http_message(exc)) from exc

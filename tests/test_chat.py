@@ -311,6 +311,19 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(out["text"], "hi")
         self.assertEqual(out["usage"]["total_tokens"], 5)
 
+    def test_cached_models_never_touches_the_network(self):
+        base = "https://example.test/api/v1"
+        chat._models_cache.pop(base, None)
+        self.assertEqual(chat.cached_models(base), [])   # cold: no fetch
+        chat._models_cache[base] = (0.0, [{"id": "a/b"}])
+        self.assertEqual(chat.cached_models(base), [{"id": "a/b"}])
+        chat._models_cache.pop(base, None)
+
+    def test_metadata_lookups_have_a_short_timeout(self):
+        client = chat.OpenRouter("k")
+        self.assertLess(client.meta_timeout, client.timeout)
+        self.assertLessEqual(client.meta_timeout, 30.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

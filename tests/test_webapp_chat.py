@@ -165,6 +165,36 @@ class PageTests(ServerCase):
         status, body = self.get("/api/chat/credits")
         self.assertEqual(json.loads(body), {"key_set": False})
 
+    def test_page_render_never_calls_openrouter(self):
+        # with a key set but a cold model cache, rendering must not touch the
+        # network: the server shows the configured model and JS upgrades it.
+        self.panel.config["openrouter_api_key"] = "sk-test"
+        self.panel.config["openrouter_default_model"] = "acme/offline"
+        chat._models_cache.clear()
+
+        def boom(*_args, **_kw):
+            raise AssertionError("the page render must not fetch models")
+        cid = self.new_chat()
+        with mock.patch.object(chat.OpenRouter, "_get_json", boom):
+            status, body = self.get(f"/chat/{cid}")
+        self.assertEqual(status, 200)
+        self.assertIn("acme/offline", body)
+
+    def test_models_api_returns_the_catalog_when_the_key_works(self):
+        self.panel.config["openrouter_api_key"] = "sk-test"
+        chat._models_cache.clear()
+        payload = {"data": [{"id": "acme/free", "name": "Free",
+                             "context_length": 1000,
+                             "pricing": {"prompt": "0", "completion": "0"}}]}
+        with mock.patch.object(chat.OpenRouter, "_get_json",
+                               return_value=payload):
+            status, body = self.get("/api/chat/models")
+        data = json.loads(body)
+        self.assertTrue(data["key_set"])
+        self.assertEqual([m["id"] for m in data["models"]], ["acme/free"])
+        self.assertTrue(data["models"][0]["free"])
+        chat._models_cache.clear()
+
 
 class SettingsTests(ServerCase):
     def test_ai_form_stores_the_key_and_default_model(self):

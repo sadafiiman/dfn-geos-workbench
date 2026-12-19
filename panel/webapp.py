@@ -845,11 +845,19 @@ class Panel:
             agents.append(spec)
         return agents
 
-    def chat_models(self) -> list[dict]:
-        """OpenRouter catalog for the picker ([] without a key or offline)."""
+    def chat_models(self, fetch: bool = True) -> list[dict]:
+        """The OpenRouter catalog for the model picker.
+
+        ``fetch=False`` (what a *page render* uses) never touches the network:
+        it returns the catalog only if it is already cached, and the browser
+        fills the picker from ``/api/chat/models`` instead.  ``fetch=True`` may
+        talk to OpenRouter and returns ``[]`` on any failure.
+        """
         key = self.chat_api_key()
         if not key:
             return []
+        if not fetch:
+            return chat.cached_models()
         try:
             return chat.OpenRouter(key).models()
         except chat.ChatError:
@@ -3058,7 +3066,7 @@ class Handler(BaseHTTPRequestHandler):
               <input class="chat-title" name="title" title="Conversation title"
                      value="{R.esc(row.get('title'))}">
               {CUI.agent_select(agents, agent_now['id'])}
-              {CUI.model_select(panel.chat_models(), model_now, panel.chat_default_model())}
+              {CUI.model_select(panel.chat_models(fetch=False), model_now, panel.chat_default_model())}
               <button class="btn">Save</button>
             </form>
             <div class="chat-head-links">

@@ -97,6 +97,40 @@
       chips();
     });
 
+  // ---- fill the model picker from the live catalog -------------------------
+  // The page is rendered without touching the network (a cold cache shows just
+  // the configured model); the browser upgrades the list here.
+  if (modelSel) {
+    fetch("/api/chat/models", {cache: "no-store"})
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d.models || !d.models.length) return;
+        const current = modelSel.value;
+        modelSel.textContent = "";
+        const label = (m) => {
+          if (m.free) return m.id + " — free";
+          if (m.input_per_million === null || m.input_per_million === undefined)
+            return m.id;
+          return m.id + " — $" + Number(m.input_per_million).toFixed(2) + " in / "
+            + "$" + Number(m.output_per_million).toFixed(2) + " out per M";
+        };
+        if (current && !d.models.some((m) => m.id === current)) {
+          const o = document.createElement("option");
+          o.value = current;
+          o.textContent = current + " (not in catalog)";
+          modelSel.appendChild(o);
+        }
+        d.models.forEach((m) => {
+          const o = document.createElement("option");
+          o.value = m.id;
+          o.textContent = label(m);
+          modelSel.appendChild(o);
+        });
+        modelSel.value = current;
+      })
+      .catch(() => { /* keep the server-rendered list */ });
+  }
+
   function grow() {
     text.style.height = "auto";
     text.style.height = Math.min(text.scrollHeight, 200) + "px";
