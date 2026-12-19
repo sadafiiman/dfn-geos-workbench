@@ -61,7 +61,9 @@ there is **no CI** — every command below runs on your machine.
   MFront/Marmot constitutive models, maps parameters, wires decks) and a
   role-free general assistant. Sessions, files and history are local
   (`panel.db` + `chats/`); you can attach files, download the files the
-  assistant hands back, and change the model/credits/key from *Settings*.
+  assistant hands back, and change the model/credits/key from *Settings*. The
+  model picker lists **every** OpenRouter model with live search (type `glm`,
+  `qwen` or `free`).
   **Neither mode can change the source tree** — it advises, plans and hands you
   files to apply by hand (see `docs/AI_ASSISTANT.md`).
 - **Settings** — paths and backends (native vs docker, image names) and the

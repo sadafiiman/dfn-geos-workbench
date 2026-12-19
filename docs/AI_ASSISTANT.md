@@ -106,13 +106,33 @@ fence works too. No name, no artifact — a plain code block stays inline.
 
 ## 5. Models, credits, cost
 
-* The **model picker** in the chat header lists the live OpenRouter catalog
-  (free models first, with $/M-token prices). The choice is remembered per
-  conversation and can be changed any time.
+* **Picking a model — the whole catalog, with live search.** The model field in
+  the chat header (and in *Settings → AI assistant → Default model*) is a
+  searchable picker over **every model OpenRouter offers**:
+
+  * focus the field and the full catalog drops down, cheapest/free first, each
+    row showing the model id, its display name, its price (`$in / $out per M`)
+    or `free`;
+  * type to filter **as you go** — `glm` lists every GLM model, `qwen` every
+    Qwen, `claude` every Claude; matching looks at **both the id and the
+    display name** and highlights the hit;
+  * the header shows `N of M models` / *"no model matches …"* so it is always
+    clear what is listed;
+  * `↑`/`↓` to move, `Enter` to pick, `Esc` to close; `Enter` on a typed value
+    keeps it (you may use an id that is not in the catalog yet);
+  * the bare token `free` filters to free models.
+  * `GET /api/chat/models?q=glm` is the same search over HTTP, and returns
+    `count` / `matched` alongside the list.
+
+  The catalog is cached in the browser for a few hours, so the field opens
+  instantly; without JavaScript the field stays a plain text input (type the
+  model id) with datalist suggestions.
+* The choice is remembered per conversation and can be changed any time.
 * Each answer footnote shows tokens in/out and the cost OpenRouter reported.
-* The credit badge refreshes the key's balance. Without a key the page still
-  works — the transcript is browsable and uploads/downloads function; only
-  sending is refused, with a pointer to Settings.
+* The credit badge refreshes the key's balance (`/api/v1/key`). Without a key
+  the page still works — the transcript is browsable and uploads/downloads
+  function; only sending is refused, with a pointer to Settings, and the picker
+  says it needs a key before it can list models.
 
 ---
 
