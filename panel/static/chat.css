@@ -1,0 +1,158 @@
+/* AI assistant page: a ChatGPT-like two-pane layout on the panel theme.
+   Loaded on every page (layout links it) but only styles .chat-* / .msg, so it
+   is inert elsewhere; the credit badge is the one shared widget. */
+
+body:has(main.chat-main) { display: flex; flex-direction: column; min-height: 100vh; }
+body:has(main.chat-main) main.chat-main { flex: 1; min-height: 0; }
+body:has(main.chat-main) footer { display: none; }
+
+main.chat-main {
+  max-width: none; margin: 0; padding: 0; display: flex; min-height: 0;
+}
+
+/* ------------------------------------------------------------------ side -- */
+.chat-side {
+  flex: 0 0 280px; width: 280px; display: flex; flex-direction: column;
+  min-height: 0; background: var(--panel); border-right: 1px solid var(--line);
+}
+.chat-new { padding: 12px; }
+.chat-new .btn { width: 100%; }
+.chat-list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.chat-item {
+  display: flex; gap: 9px; align-items: center; padding: 8px 10px;
+  border-radius: 8px; text-decoration: none; color: var(--text);
+}
+.chat-item:hover { background: var(--panel2); }
+.chat-item.active { background: var(--panel2); border: 1px solid var(--line); }
+.ci-ico {
+  flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: #04202e; font-size: 12px; font-weight: 700;
+  display: grid; place-items: center;
+}
+.ci-body { display: flex; flex-direction: column; min-width: 0; }
+.ci-title {
+  font-size: 13px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ci-sub { font-size: 11px; color: var(--muted); }
+.ci-empty { padding: 8px 12px; }
+.chat-side-foot {
+  border-top: 1px solid var(--line); padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 6px; font-size: 12px;
+}
+.credit { color: var(--accent2); }
+.credit.warn { color: var(--muted); }
+
+/* ------------------------------------------------------------------ pane -- */
+.chat-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.chat-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap;
+}
+.chat-head-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chat-head-links { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+.chat-head-links form { display: inline; }
+
+.chat-log { flex: 1; overflow-y: auto; min-height: 0; padding: 22px clamp(12px, 6vw, 110px); }
+
+.chat-intro { max-width: 720px; margin: 4vh auto 0; }
+.chat-intro h2 { text-align: center; }
+.mode-cards { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+.mode-card {
+  flex: 1 1 240px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 12px 14px;
+}
+.mode-card h3 { color: var(--accent); text-transform: none; letter-spacing: 0; }
+.chat-note { max-width: 780px; margin: 10px auto; text-align: center; }
+
+/* ------------------------------------------------------------- messages -- */
+.msg { max-width: 780px; margin: 0 auto 18px; }
+.msg.user { display: flex; flex-direction: column; align-items: flex-end; }
+.msg.user .bubble {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 14px;
+  padding: 10px 14px; max-width: 86%;
+}
+.msg.ai .bubble {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 12px 16px;
+}
+.msg.ai.error .bubble { border-color: var(--bad); }
+.msg .who {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+  font-size: 12px; color: var(--muted);
+}
+.msg .avatar {
+  width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
+  color: #04202e; font-size: 11px; display: grid; place-items: center;
+}
+.msg p { margin: 8px 0; }
+.msg p:first-child { margin-top: 0; }
+.msg p:last-child { margin-bottom: 0; }
+.msg h2, .msg h3, .msg h4, .msg h5 { margin: 12px 0 6px; font-size: 15px; }
+.msg blockquote {
+  margin: 8px 0; padding: 4px 12px; border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+.msg ul, .msg ol { margin: 8px 0; padding-left: 22px; }
+.msg-meta { display: block; font-size: 11px; color: var(--muted); margin-top: 6px; }
+.cursor {
+  display: inline-block; width: 8px; height: 14px; background: var(--accent);
+  vertical-align: -2px; animation: chat-blink 1s steps(2) infinite;
+}
+@keyframes chat-blink { 50% { opacity: 0; } }
+
+/* fenced code blocks become a bordered card with a download link */
+.md-code {
+  margin: 10px 0; border: 1px solid var(--line); border-radius: 8px;
+  overflow: hidden; background: var(--panel2);
+}
+.md-code-head {
+  display: flex; align-items: center; gap: 10px; padding: 5px 10px;
+  border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted);
+}
+.md-lang { text-transform: uppercase; letter-spacing: .5px; }
+.md-name { color: var(--accent); }
+.md-dl { margin-left: auto; color: var(--accent); text-decoration: none; }
+.md-code pre {
+  margin: 0; border: 0; border-radius: 0; background: transparent;
+  max-height: 44vh;
+}
+
+/* --------------------------------------------------------------- files -- */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.chips-user { justify-content: flex-end; }
+.chip {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 20px;
+  padding: 2px 10px; font-size: 12px; color: var(--text);
+  text-decoration: none; cursor: default;
+}
+a.chip:hover { border-color: var(--accent); }
+.compose-atts .chip { cursor: pointer; }
+
+/* ------------------------------------------------------------ composer -- */
+.chat-compose { border-top: 1px solid var(--line); padding: 10px 16px 14px; }
+.compose-atts {
+  display: flex; gap: 6px; flex-wrap: wrap; margin: 0 auto 6px; max-width: 900px;
+}
+.compose-row {
+  display: flex; align-items: flex-end; gap: 10px;
+  max-width: 900px; margin: 0 auto;
+}
+.compose-row textarea {
+  flex: 1; resize: none; max-height: 200px; min-height: 38px;
+}
+.attach {
+  cursor: pointer; font-size: 19px; padding: 5px 9px; border-radius: 8px;
+  background: var(--panel2); border: 1px solid var(--line);
+}
+
+/* shared form controls used by the chat header and the agents page */
+.chat-head select, .chat-head input, .chat-compose textarea,
+.stack input, .stack textarea {
+  background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 8px; font: inherit;
+}
+.model-select { max-width: 340px; }
+.chat-title { width: 170px; }
+.stack.tight { gap: 6px; margin: 6px 0; }
+.tiny { font-size: 11px; }
