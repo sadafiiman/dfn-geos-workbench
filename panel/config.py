@@ -62,6 +62,10 @@ DEFAULTS = {
     "mfront_exe": "",             # MFront executable (blank = autodetect on PATH)
     "mgis_python": "",            # python with MGIS bindings (blank = autodetect)
     "marmot_dir": "",             # Marmot install prefix (blank = autodetect)
+    # AI assistant (OpenRouter).  The key is stored in config.json, which the
+    # repository's .gitignore already excludes.
+    "openrouter_api_key": "",
+    "openrouter_default_model": "openai/gpt-4o-mini",
     "panel_port": 8765,
 }
 

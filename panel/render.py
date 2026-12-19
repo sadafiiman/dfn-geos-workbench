@@ -25,11 +25,13 @@ def fmt_size(n: int | float) -> str:
     return f"{n:.1f} GB"
 
 
-def layout(title: str, body: str, active: str = "") -> str:
+def layout(title: str, body: str, active: str = "",
+           main_class: str = "") -> str:
     nav = [
         ("", "Dashboard"),
         ("quick", "Quick process"),
         ("layers", "Layered model"),
+        ("chat", "Assistant"),
         ("materials", "Materials"),
         ("settings", "Settings"),
         ("docs", "Guide"),
@@ -37,6 +39,7 @@ def layout(title: str, body: str, active: str = "") -> str:
     nav_html = "".join(
         f'<a href="/{href}" class="{"active" if href == active else ""}">{esc(label)}</a>'
         for href, label in nav)
+    main_attr = f' class="{esc(main_class)}"' if main_class else ""
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -44,17 +47,19 @@ def layout(title: str, body: str, active: str = "") -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)} · dfn–GEOS Workbench</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/chat.css">
 </head>
 <body>
 <header>
   <div class="brand"><span class="logo">▦</span> dfn–GEOS Workbench</div>
   <nav>{nav_html}</nav>
 </header>
-<main>
+<main{main_attr}>
 {body}
 </main>
 <footer>dfnWorks ↔ GEOS integration panel · cross-platform (Ubuntu & Windows)</footer>
 <script src="/static/app.js"></script>
+<script src="/static/chat.js"></script>
 </body>
 </html>"""
 

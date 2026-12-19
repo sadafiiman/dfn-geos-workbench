@@ -21,6 +21,8 @@ import os
 import re
 import shutil
 import sys
+import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -34,6 +36,8 @@ from . import materials as MAT
 from . import constitutive as CONST
 from . import preview as PV
 from . import regions as RG
+from . import chat
+from . import chat_ui as CUI
 from .jobs import (BLOCKED_STATUSES, STAGE_CONVERT, STAGE_DFN_MESH,
                    STAGE_GEOS_RUN, JobRunner, _resolve_deck)
 from .pipeline import DEFAULT_FAMILIES
@@ -804,6 +808,9 @@ class Panel:
         self.materials_root.mkdir(parents=True, exist_ok=True)
         self.db = Database(Path(self.config.home) / "panel.db")
         self.runner = JobRunner(self.config, self.db, self.cases_root)
+        # AI chat: one cancellation flag per conversation while it answers.
+        self.chat_streams: dict[int, threading.Event] = {}
+        self._chat_brief_cache: tuple[float, str] = (0.0, "")
 
     # ------------------------------------------------------------- helpers --
     def case_dir(self, case) -> Path:
@@ -815,6 +822,62 @@ class Panel:
         if target == base or base in target.parents:
             return target
         return None
+
+    # ---------------------------------------------------------- AI assistant --
+    def chat_api_key(self) -> str:
+        return (self.config["openrouter_api_key"] or "").strip()
+
+    def chat_default_model(self) -> str:
+        return ((self.config["openrouter_default_model"] or "").strip()
+                or chat.DEFAULT_MODEL)
+
+    def chat_agents(self) -> list[dict]:
+        """Built-in assistants first, then the user-defined ones."""
+        agents = []
+        for aid in ("engineer", "general"):
+            spec = chat.agent_def(aid)
+            spec["builtin"] = True
+            agents.append(spec)
+        custom = self.db.list_agents()
+        for row in custom:
+            spec = chat.agent_def(f"custom:{int(row['id'])}", custom)
+            spec["builtin"] = False
+            agents.append(spec)
+        return agents
+
+    def chat_models(self) -> list[dict]:
+        """OpenRouter catalog for the picker ([] without a key or offline)."""
+        key = self.chat_api_key()
+        if not key:
+            return []
+        try:
+            return chat.OpenRouter(key).models()
+        except chat.ChatError:
+            return []
+
+    def chat_brief(self, ttl: float = 300.0) -> str:
+        """Read-only project snapshot for the Engineer agent (cached)."""
+        stamp, text = self._chat_brief_cache
+        now = time.monotonic()
+        if text and now - stamp < ttl:
+            return text
+        families: dict[str, list[str]] = {}
+        try:
+            for d in unified_registry(self.config):
+                families.setdefault(d.family, []).append(d.id)
+        except Exception:  # noqa: BLE001 -- a briefing is best-effort
+            families = {}
+        env: dict = {}
+        try:
+            backend = _materials_backend(self.config)
+            env = MAT.detect_environment_in(
+                backend, self.config["mfront_exe"], self.config["mgis_python"],
+                self.config["marmot_dir"])
+        except Exception:  # noqa: BLE001
+            env = {}
+        text = chat.project_brief(Path(self.config.home), families, env)
+        self._chat_brief_cache = (now, text)
+        return text
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -838,8 +901,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _html(self, code: int, title: str, body: str, active: str = ""):
-        self._send(code, R.layout(title, body, active).encode())
+    def _html(self, code: int, title: str, body: str, active: str = "",
+              main_class: str = ""):
+        self._send(code, R.layout(title, body, active, main_class).encode())
 
     def _redirect(self, location: str):
         self.send_response(303)
@@ -967,6 +1031,31 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_job(int(query.get("id", 0)))
         if path == "/api/cases":
             return self.api_cases()
+        # ---- AI assistant (OpenRouter chat) --------------------------------
+        if path == "/chat":
+            return self.page_chat(None)
+        m = re.fullmatch(r"/chat/(\d+)", path)
+        if m:
+            return self.page_chat(int(m.group(1)))
+        m = re.fullmatch(r"/chat/(\d+)/files", path)
+        if m:
+            return self.page_chat_files(int(m.group(1)))
+        m = re.fullmatch(r"/chat/(\d+)/file", path)
+        if m:
+            return self.chat_file(int(m.group(1)), query)
+        if path == "/agents":
+            return self.page_agents()
+        if path == "/api/chat/models":
+            return self.api_chat_models()
+        if path == "/api/chat/credits":
+            return self.api_chat_credits()
+        m = re.fullmatch(r"/api/chat/(\d+)/messages", path)
+        if m:
+            return self.api_chat_messages(int(m.group(1)))
+        if path == "/static/chat.css":
+            return self._static("static/chat.css", "text/css")
+        if path == "/static/chat.js":
+            return self._static("static/chat.js", "application/javascript")
         self._html(404, "Not found", "<div class='card'><h2>404</h2></div>")
 
     def _route_post(self):
@@ -1027,18 +1116,57 @@ class Handler(BaseHTTPRequestHandler):
             return self.action_material_introspect()
         if path == "/settings":
             form = self._form()
-            for key in ("dfnworks_path", "lagrit_exe", "geos_exe",
-                        "python_exe", "dfnworks_backend", "dfnworks_docker_image",
-                        "geos_backend", "geos_docker_image",
-                        "geos_mat_docker_image",
-                        "materials_backend", "materials_docker_image",
-                        "mfront_exe", "mgis_python", "marmot_dir"):
-                panel.config[key] = form.get(key, "").strip()
-            panel.config["use_compat_pythonpath"] = \
-                1 if form.get("use_compat_pythonpath") else 0
+            kind = form.get("form", "main")
+            if kind == "ai":       # the AI-assistant card (separate form)
+                if form.get("clear_key"):
+                    panel.config["openrouter_api_key"] = ""
+                else:
+                    key = form.get("openrouter_api_key", "").strip()
+                    if key:        # blank keeps the stored key
+                        panel.config["openrouter_api_key"] = key
+                        chat._models_cache.clear()
+                panel.config["openrouter_default_model"] = \
+                    form.get("openrouter_default_model", "").strip()
+            else:                  # the main settings form
+                for key in ("dfnworks_path", "lagrit_exe", "geos_exe",
+                            "python_exe", "dfnworks_backend",
+                            "dfnworks_docker_image",
+                            "geos_backend", "geos_docker_image",
+                            "geos_mat_docker_image",
+                            "materials_backend", "materials_docker_image",
+                            "mfront_exe", "mgis_python", "marmot_dir"):
+                    panel.config[key] = form.get(key, "").strip()
+                panel.config["use_compat_pythonpath"] = \
+                    1 if form.get("use_compat_pythonpath") else 0
             panel.config.save()
             MAT.invalidate_cache()
             return self._redirect("/settings")
+        # ---- AI assistant --------------------------------------------------
+        if path == "/chat/new":
+            return self.action_chat_new()
+        m = re.fullmatch(r"/chat/(\d+)/send", path)
+        if m:
+            return self.action_chat_send(int(m.group(1)))
+        m = re.fullmatch(r"/chat/(\d+)/stop", path)
+        if m:
+            return self.action_chat_stop(int(m.group(1)))
+        m = re.fullmatch(r"/chat/(\d+)/delete", path)
+        if m:
+            return self.action_chat_delete(int(m.group(1)))
+        m = re.fullmatch(r"/chat/(\d+)/settings", path)
+        if m:
+            return self.action_chat_settings(int(m.group(1)))
+        m = re.fullmatch(r"/chat/(\d+)/file/delete", path)
+        if m:
+            return self.action_chat_file_delete(int(m.group(1)))
+        if path == "/agents/new":
+            return self.action_agent_new()
+        m = re.fullmatch(r"/agents/(\d+)/edit", path)
+        if m:
+            return self.action_agent_edit(int(m.group(1)))
+        m = re.fullmatch(r"/agents/(\d+)/delete", path)
+        if m:
+            return self.action_agent_delete(int(m.group(1)))
         self._html(404, "Not found", "<div class='card'><h2>404</h2></div>")
 
     def _static(self, rel: str, ctype: str):
@@ -2281,9 +2409,13 @@ class Handler(BaseHTTPRequestHandler):
                           "with <code>setup_materials_windows.ps1 -WithGeosMat"
                           "</code> (or <code>docker/build_geos_mat_image.sh"
                           "</code>).</span>")
+        key = (c["openrouter_api_key"] or "").strip()
+        key_placeholder = ("••••••••  (a key is stored — paste a new one to "
+                           "replace)" if key else "sk-or-v1-…")
         body = f"""
         <div class="card narrow"><h2>Settings</h2>
         <form method="post" action="/settings" class="stack">
+          <input type="hidden" name="form" value="main">
           {inputs}
           <label class="chk"><input type="checkbox" name="use_compat_pythonpath"
             {"checked" if c["use_compat_pythonpath"] else ""}>
@@ -2296,6 +2428,31 @@ class Handler(BaseHTTPRequestHandler):
         <p class="muted"><strong>Marmot/MFront solver:</strong> {mat_solver}</p>
         <p class="muted"><strong>Material libraries:</strong> {_materials_status_html(c)}</p>
         <p class="muted">Settings are stored in <code>{R.esc(c.path)}</code>.</p></div>
+        <div class="card narrow"><h2>AI assistant (OpenRouter)</h2>
+        <form method="post" action="/settings" class="stack">
+          <input type="hidden" name="form" value="ai">
+          <label>OpenRouter API key
+            <input type="password" name="openrouter_api_key" value=""
+                   autocomplete="off"
+                   placeholder="{R.esc(key_placeholder)}"></label>
+          <label>Default model
+            <input name="openrouter_default_model"
+                   value="{R.esc(c['openrouter_default_model'])}"
+                   list="chat-models"></label>
+          <datalist id="chat-models"></datalist>
+          <label class="chk"><input type="checkbox" name="clear_key">
+            remove the stored key</label>
+          <button class="btn primary">Save</button>
+        </form>
+        <p class="muted"><span id="credit-badge" class="credit">credits: …</span>
+          · the key is kept in <code>config.json</code> (git-ignored) and is
+          never sent anywhere except <code>openrouter.ai</code>.
+          <a href="/chat">Open the assistant</a> ·
+          <a href="/agents">Manage assistants</a></p>
+        <p class="muted">The chat has two modes: a <b>Workbench Engineer</b>
+          onboarded on this project and its dependency chain, and a role-free
+          <b>general assistant</b>. Neither can change the source tree — they
+          explain, plan, and hand you files to download.</p></div>
         """
         self._html(200, "Settings", body, active="settings")
 
@@ -2839,6 +2996,406 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, json.dumps(
             {"catalog": cat.to_dict(), "compat": verdicts}).encode(),
             "application/json")
+
+    # ------------------------------------------------------- AI assistant --
+    def page_chat(self, chat_id: int | None):
+        panel = self.panel
+        if chat_id is None:
+            latest = panel.db.list_chats(limit=1)
+            if latest:
+                return self._redirect(f"/chat/{int(latest[0]['id'])}")
+            cid = panel.db.create_chat("New chat", agent="engineer",
+                                       model=panel.chat_default_model())
+            return self._redirect(f"/chat/{cid}")
+        row = panel.db.get_chat(chat_id)
+        if not row:
+            return self._redirect("/chat")
+        agents = panel.chat_agents()
+        agent_now = chat.agent_def(row.get("agent") or "engineer",
+                                   panel.db.list_agents())
+        model_now = row.get("model") or panel.chat_default_model()
+        messages = panel.db.list_messages(chat_id)
+        files = panel.db.list_chat_files(chat_id)
+        key = panel.chat_api_key()
+        log = "".join(CUI.message_html(m, chat_id, agent_now["name"])
+                      for m in messages)
+        if not log:
+            log = CUI.intro_html([a for a in agents if a["builtin"]])
+        key_note = "" if key else (
+            '<p class="warn chat-note">⚠ No OpenRouter API key yet — '
+            '<a href="/settings">add one in Settings</a>, then ask again.</p>')
+        body = f"""
+        <aside class="chat-side">
+          <form method="post" action="/chat/new" class="chat-new">
+            <input type="hidden" name="agent" id="new-agent"
+                   value="{R.esc(agent_now['id'])}">
+            <input type="hidden" name="model" id="new-model"
+                   value="{R.esc(model_now)}">
+            <button class="btn primary">＋ New chat</button>
+          </form>
+          <div class="chat-list">{CUI.sidebar_html(panel.db.list_chats(), chat_id)}</div>
+          <div class="chat-side-foot">
+            <span id="credit-badge" class="credit">credits: …</span>
+            <a href="/agents">Manage assistants</a>
+          </div>
+        </aside>
+        <section class="chat-pane">
+          <header class="chat-head">
+            <form method="post" action="/chat/{chat_id}/settings"
+                  class="chat-head-form">
+              <input class="chat-title" name="title" title="Conversation title"
+                     value="{R.esc(row.get('title'))}">
+              {CUI.agent_select(agents, agent_now['id'])}
+              {CUI.model_select(panel.chat_models(), model_now, panel.chat_default_model())}
+              <button class="btn">Save</button>
+            </form>
+            <div class="chat-head-links">
+              <span class="muted">{len(messages)} messages</span>
+              <a href="/chat/{chat_id}/files">Files ({len(files)})</a>
+              <form method="post" action="/chat/{chat_id}/delete"
+                    onsubmit="return confirm('Delete this conversation?')">
+                <button class="link-btn">delete</button></form>
+            </div>
+          </header>
+          {key_note}
+          <div class="chat-log" id="chat-log" data-chat="{chat_id}"
+               data-agent="{R.esc(agent_now['id'])}"
+               data-model="{R.esc(model_now)}">{log}</div>
+          <form class="chat-compose" id="chat-form" method="post"
+                action="/chat/{chat_id}/send" enctype="multipart/form-data">
+            <input type="hidden" name="nostream" value="1">
+            <input type="hidden" name="agent" id="send-agent"
+                   value="{R.esc(agent_now['id'])}">
+            <input type="hidden" name="model" id="send-model"
+                   value="{R.esc(model_now)}">
+            <div class="compose-atts" id="compose-atts"></div>
+            <div class="compose-row">
+              <label class="attach" title="Attach files">📎
+                <input type="file" id="compose-files" name="files" multiple
+                       hidden></label>
+              <textarea id="compose-text" name="message" rows="1"
+                placeholder="Ask the workbench…  (Enter sends · Shift+Enter for a new line)"></textarea>
+              <button class="btn primary" id="send-btn" type="submit">Send</button>
+              <button class="btn" id="stop-btn" type="button" hidden>■ Stop</button>
+            </div>
+          </form>
+        </section>"""
+        self._html(200, "Assistant", body, active="chat",
+                   main_class="chat-main")
+
+    def page_chat_files(self, chat_id: int):
+        row = self.panel.db.get_chat(chat_id)
+        if not row:
+            return self._redirect("/chat")
+        files = self.panel.db.list_chat_files(chat_id)
+        self._html(200, "Chat files", CUI.files_page(row, files), active="chat")
+
+    def page_agents(self):
+        agents = [a for a in self.panel.chat_agents() if a["builtin"]]
+        self._html(200, "Assistants",
+                   CUI.agents_page(agents, self.panel.db.list_agents()),
+                   active="chat")
+
+    def chat_file(self, chat_id: int, query: dict):
+        """Download one file from a conversation's sandbox."""
+        panel = self.panel
+        row = panel.db.get_chat(chat_id)
+        target = chat.safe_chat_path(Path(panel.config.home), chat_id,
+                                     query.get("path", ""))
+        if not row or target is None or not target.is_file():
+            return self._html(404, "Not found",
+                              "<div class='card'>No such file</div>")
+        self._send(200, target.read_bytes(), "application/octet-stream",
+                   {"Content-Disposition":
+                    f'attachment; filename="{target.name}"'})
+
+    def api_chat_models(self):
+        key = bool(self.panel.chat_api_key())
+        self._send(200, json.dumps({"key_set": key,
+                                    "models": self.panel.chat_models()}).encode(),
+                   "application/json")
+
+    def api_chat_credits(self):
+        panel = self.panel
+        key = panel.chat_api_key()
+        if not key:
+            return self._send(200, json.dumps({"key_set": False}).encode(),
+                              "application/json")
+        try:
+            info = chat.OpenRouter(key).key_info()
+            info["key_set"] = True
+        except chat.ChatError as exc:
+            info = {"key_set": True, "error": str(exc)}
+        self._send(200, json.dumps(info).encode(), "application/json")
+
+    def api_chat_messages(self, chat_id: int):
+        panel = self.panel
+        row = panel.db.get_chat(chat_id)
+        if not row:
+            return self._send(404, b'{"error":"no such chat"}',
+                              "application/json")
+        agent = chat.agent_def(row.get("agent") or "engineer",
+                               panel.db.list_agents())
+        out = []
+        for msg in panel.db.list_messages(chat_id):
+            entry = dict(msg)
+            entry["html"] = CUI.message_html(msg, chat_id, agent["name"])
+            out.append(entry)
+        self._send(200, json.dumps({"messages": out}).encode(),
+                   "application/json")
+
+    def _chat_parts(self) -> tuple[dict, list[tuple[str, bytes]]]:
+        """The send request -> (text fields, [(filename, bytes)]).
+
+        The composer posts ``multipart/form-data`` (so files ride along); a
+        plain ``application/x-www-form-urlencoded`` post is accepted too, which
+        keeps the endpoint usable from ``curl`` and without JavaScript.
+        """
+        ctype = self.headers.get("Content-Type", "")
+        if "multipart/form-data" not in ctype:
+            return self._form(), []
+        fields: dict[str, str] = {}
+        uploads: list[tuple[str, bytes]] = []
+        for name, filename, data in self._files():
+            if filename:
+                uploads.append((filename, data))
+            else:
+                fields[name] = data.decode("utf-8", "replace")
+        return fields, uploads
+
+    def action_chat_new(self):
+        panel = self.panel
+        form = self._form()
+        agents = {a["id"] for a in panel.chat_agents()}
+        agent = form.get("agent") or "engineer"
+        if agent not in agents:
+            agent = "engineer"
+        model = (form.get("model") or "").strip() or panel.chat_default_model()
+        cid = panel.db.create_chat("New chat", agent=agent, model=model)
+        self._redirect(f"/chat/{cid}")
+
+    def action_chat_settings(self, chat_id: int):
+        panel = self.panel
+        if not panel.db.get_chat(chat_id):
+            return self._redirect("/chat")
+        form = self._form()
+        fields: dict = {}
+        title = (form.get("title") or "").strip()
+        if title:
+            fields["title"] = title[:80]
+        agent = (form.get("agent") or "").strip()
+        if agent and any(a["id"] == agent for a in panel.chat_agents()):
+            fields["agent"] = agent
+        model = (form.get("model") or "").strip()
+        if model:
+            fields["model"] = model
+        if fields:
+            panel.db.update_chat(chat_id, **fields)
+        self._redirect(f"/chat/{chat_id}")
+
+    def action_chat_delete(self, chat_id: int):
+        panel = self.panel
+        if panel.db.get_chat(chat_id):
+            shutil.rmtree(chat.chat_dir(Path(panel.config.home), chat_id),
+                          ignore_errors=True)
+            panel.db.delete_chat(chat_id)
+        self._redirect("/chat")
+
+    def action_chat_file_delete(self, chat_id: int):
+        panel = self.panel
+        form = self._form()
+        rel = form.get("path", "")
+        target = chat.safe_chat_path(Path(panel.config.home), chat_id, rel)
+        if target and target.is_file():
+            target.unlink()
+        panel.db.remove_chat_file(chat_id, rel)
+        self._redirect(f"/chat/{chat_id}/files")
+
+    def action_chat_stop(self, chat_id: int):
+        event = self.panel.chat_streams.get(int(chat_id))
+        if event is not None:
+            event.set()
+        self._send(200, b'{"stopped": true}', "application/json")
+
+    def action_agent_new(self):
+        form = self._form()
+        name = (form.get("name") or "").strip()
+        if name:
+            self.panel.db.add_agent(name[:60],
+                                    (form.get("instructions") or "").strip(),
+                                    readonly=bool(form.get("readonly")))
+        self._redirect("/agents")
+
+    def action_agent_edit(self, agent_id: int):
+        form = self._form()
+        name = (form.get("name") or "").strip()
+        if name:
+            self.panel.db.update_agent(
+                agent_id, name=name[:60],
+                instructions=(form.get("instructions") or "").strip(),
+                readonly=bool(form.get("readonly")))
+        self._redirect("/agents")
+
+    def action_agent_delete(self, agent_id: int):
+        self.panel.db.delete_agent(agent_id)
+        self._redirect("/agents")
+
+    def action_chat_send(self, chat_id: int):
+        """Store the user turn and answer it (streamed SSE by default)."""
+        panel = self.panel
+        row = panel.db.get_chat(chat_id)
+        if not row:
+            return self._redirect("/chat")
+        fields, uploads = self._chat_parts()
+        message = fields.get("message", "")
+        nostream = "nostream" in fields
+        agents = panel.chat_agents()
+        agent_ref = fields.get("agent", "")
+        if not any(a["id"] == agent_ref for a in agents):
+            agent_ref = row.get("agent") or "engineer"
+        agent = chat.agent_def(agent_ref, panel.db.list_agents())
+        model = (fields.get("model") or "").strip() or row.get("model") \
+            or panel.chat_default_model()
+
+        home = Path(panel.config.home)
+        atts = []
+        for filename, data in uploads:
+            saved = chat.save_upload(home, chat_id, filename, data)
+            if not saved:
+                continue
+            panel.db.add_chat_file(chat_id, "user", saved["name"],
+                                   saved["rel_path"], saved["size"])
+            atts.append(saved)
+
+        user_msg_id = panel.db.add_message(chat_id, "user", message,
+                                          attachments=atts)
+        if (row.get("title") or "New chat") == "New chat" and message.strip():
+            panel.db.update_chat(
+                chat_id, title=message.strip().splitlines()[0][:70])
+        panel.db.update_chat(chat_id, agent=agent["id"], model=model)
+
+        history = [m for m in panel.db.list_messages(chat_id)
+                   if m["id"] != user_msg_id]
+        asst_id = panel.db.add_message(chat_id, "assistant", "", model=model)
+        events = self._chat_events(panel, chat_id, agent, model, history,
+                                  chat.chat_dir(home, chat_id), message, atts,
+                                  asst_id)
+        if nostream:            # no JavaScript: drain, then show the result
+            for _event, _data in events:
+                pass
+            return self._redirect(f"/chat/{chat_id}")
+        return self._stream_events(events, chat_id)
+
+    def _chat_events(self, panel, chat_id: int, agent: dict, model: str,
+                     history: list[dict], files_root: Path, user_text: str,
+                     atts: list[dict], asst_id: int):
+        """Yield ``(event, payload)`` for one answer, persisting as it goes."""
+        def rendered() -> str:
+            msg = panel.db.get_message(asst_id) or {}
+            msg["id"] = asst_id
+            return CUI.message_html(msg, chat_id, agent["name"])
+
+        yield ("meta", {"chat_id": chat_id, "assistant_id": asst_id,
+                        "agent": agent["id"], "agent_name": agent["name"],
+                        "model": model})
+        key = panel.chat_api_key()
+        if not key:
+            panel.db.update_message(
+                asst_id, content="_No OpenRouter API key is configured yet — "
+                "open **Settings → AI assistant**, paste one, then ask again._")
+            yield ("done", {"html": rendered(), "assistant_id": asst_id})
+            return
+
+        brief = panel.chat_brief() if agent["read_only"] else ""
+        try:
+            messages = chat.build_messages(agent, brief, history, files_root,
+                                           user_text, atts)
+        except Exception as exc:  # noqa: BLE001 -- never crash the stream
+            panel.db.update_message(asst_id, content=f"> ⚠️ {exc}")
+            yield ("error", {"message": str(exc), "html": rendered()})
+            return
+
+        client = chat.OpenRouter(key)
+        cancel = threading.Event()
+        panel.chat_streams[chat_id] = cancel
+        buf: list[str] = []
+        usage: dict = {}
+        error = ""
+        cancelled = False
+        last_save = time.monotonic()
+        try:
+            for event in client.stream(model, messages, cancel=cancel):
+                kind = event.get("type")
+                if kind == "delta":
+                    buf.append(event.get("text") or "")
+                    yield ("delta", {"text": event.get("text") or ""})
+                    if time.monotonic() - last_save > 1.5:
+                        panel.db.update_message(asst_id,
+                                                content="".join(buf))
+                        last_save = time.monotonic()
+                elif kind == "usage":
+                    usage = event.get("usage") or {}
+                elif kind == "error":
+                    error = event.get("message") or "OpenRouter error"
+                    break
+                elif kind == "done":
+                    break
+        except chat.Cancelled:
+            cancelled = True
+        except chat.ChatError as exc:
+            error = str(exc)
+        finally:
+            panel.chat_streams.pop(chat_id, None)
+
+        text = "".join(buf)
+        if cancelled:
+            text = (text + "\n\n_(stopped)_").strip()
+        if error:
+            note = f"> ⚠️ {error}"
+            text = f"{text}\n\n{note}".strip() if text else note
+        saved = chat.save_artifacts(Path(panel.config.home), chat_id,
+                                    chat.extract_artifacts(text))
+        for art in saved:
+            panel.db.add_chat_file(chat_id, "agent", art["name"],
+                                   art["rel_path"], art["size"])
+        panel.db.update_message(asst_id, content=text, artifacts=saved,
+                                usage=usage, model=model)
+        panel.db.touch_chat(chat_id)
+        if error and not buf:
+            yield ("error", {"message": error, "html": rendered()})
+        yield ("done", {"html": rendered(), "assistant_id": asst_id})
+
+    def _stream_events(self, events, chat_id: int):
+        """Write ``(event, payload)`` tuples as a server-sent-event stream."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache, no-store")
+        self.send_header("X-Accel-Buffering", "no")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        # an opening comment flushes proxies that buffer small chunks.  If even
+        # this fails the client is already gone; fall through so the loop's
+        # handler can set the cancel flag and persist what it can.
+        try:
+            self.wfile.write(b": stream open\n\n")
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionError, OSError):
+            pass
+        for event, data in events:
+            payload = f"event: {event}\ndata: {json.dumps(data)}\n\n"
+            try:
+                self.wfile.write(payload.encode("utf-8"))
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionError, OSError):
+                # the browser went away: stop paying for tokens, but let the
+                # generator finish so the partial answer is still persisted.
+                event_flag = self.panel.chat_streams.get(chat_id)
+                if event_flag is not None:
+                    event_flag.set()
+                for _e, _d in events:
+                    pass
+                return
 
     # --------------------------------------------------------------- actions --
     def action_case_new(self):
