@@ -56,11 +56,21 @@ there is **no CI** — every command below runs on your machine.
   `.mfront` behaviours, introspect them (MGIS), run MTest verification, fetch
   and compile the OpenGeoSys **Hoek–Brown** model, and generate the GEOS
   `<Constitutive>` / MTest snippets.
-- **Settings** — paths and backends (native vs docker, image names).
+- **Assistant** — an OpenRouter chat page with two modes: a **Workbench
+  Engineer** onboarded on this project and its dependency chain (helps build
+  MFront/Marmot constitutive models, maps parameters, wires decks) and a
+  role-free general assistant. Sessions, files and history are local
+  (`panel.db` + `chats/`); you can attach files, download the files the
+  assistant hands back, and change the model/credits/key from *Settings*.
+  **Neither mode can change the source tree** — it advises, plans and hands you
+  files to apply by hand (see `docs/AI_ASSISTANT.md`).
+- **Settings** — paths and backends (native vs docker, image names) and the
+  OpenRouter key/model for the Assistant.
 - **Downloads** — full mesh (`.inp`), dfnWorks output (`.zip`), full results
   (`.zip`), and a per-run **`run_geos.sh`** launch script.
 - **APIs** (JSON): `/api/registry`, `/api/catalog`, `/api/materials/env`,
-  `/api/job`, `/api/cases`.
+  `/api/job`, `/api/cases`, `/api/chat/models`, `/api/chat/credits`,
+  `/api/chat/<id>/messages`.
 
 **Pipeline**
 - **dfnWorks mesh** — dfnGen + LaGriT (native or the `ees16/dfnworks` docker
@@ -378,6 +388,7 @@ behaviour compiles and passes MTest; `<MFront>` and `<Marmot>` run inside GEOS
 | `docs/BUILD.md` | one-command reproducible setup + platform install guides |
 | `docs/USER_GUIDE.md` | the full panel manual |
 | `docs/MATERIAL_LIBRARIES.md` | MFront/MGIS · Marmot install, usage and beginner tutorial |
+| `docs/AI_ASSISTANT.md` | the OpenRouter assistant: key, the two modes, the no-source-code rule, files, credits |
 | `docs/VERIFICATION.md` | Task-2 plan + Stage-1/Stage-2 verification records |
 | `docs/PANEL_WALKTHROUGH.md` / `.pdf` | click-by-click panel walkthrough (screenshots) |
 | `docs/TUTORIAL_windows.md` / `.pdf` | illustrated input→output walkthrough |

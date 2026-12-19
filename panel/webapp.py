@@ -2513,7 +2513,19 @@ class Handler(BaseHTTPRequestHandler):
         and the per-region report is written to
         <code>logs/constitutive_review.md</code>. Use the
         <a href="/layers">Layered model</a> page to generate a deck with one
-        region per layer to start from.</p></div>
+        region per layer to start from.</p>
+        <p><b>AI assistant</b> — the <a href="/chat">Assistant page</a> is an
+        OpenRouter chat with two modes: a <i>Workbench Engineer</i> onboarded on
+        this project and its dependency chain (it helps write and wire MFront /
+        Marmot constitutive models, including a Hoek–Brown behaviour and a
+        von-Mises-type model, and maps GEOS parameters), and a role-free
+        <i>general</i> assistant. Add an OpenRouter key in
+        <a href="/settings">Settings</a>; the page then shows the credit balance
+        and the live model list. You can attach files to a message and download
+        the files the assistant hands back, and every conversation is kept in
+        the panel's history. <b>An assistant can never change this project's
+        source code</b> — it explains, plans and gives you files to apply by
+        hand. See <code>docs/AI_ASSISTANT.md</code>.</p></div>
         """
         self._html(200, "Guide", body, active="docs")
 
