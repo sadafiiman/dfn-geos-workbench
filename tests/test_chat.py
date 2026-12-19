@@ -325,5 +325,45 @@ class ClientTests(unittest.TestCase):
         self.assertLessEqual(client.meta_timeout, 30.0)
 
 
+class ModelFilterTests(unittest.TestCase):
+    """Live search over the catalog: ``glm`` must list every GLM model."""
+
+    CATALOG = [
+        {"id": "z-ai/glm-4.6", "name": "Z.AI: GLM 4.6", "free": False},
+        {"id": "z-ai/glm-4.5-air:free", "name": "Z.AI: GLM 4.5 Air (free)",
+         "free": True},
+        {"id": "anthropic/claude-sonnet-4.5", "name": "Anthropic: Claude 4.5",
+         "free": False},
+        {"id": "meta-llama/llama-3.3:free", "name": "Meta: Llama 3.3 (free)",
+         "free": True},
+    ]
+
+    def test_query_matches_every_glm_model(self):
+        got = [m["id"] for m in chat.filter_models(self.CATALOG, "glm")]
+        self.assertEqual(got, ["z-ai/glm-4.6", "z-ai/glm-4.5-air:free"])
+
+    def test_search_is_case_insensitive_and_matches_ids_and_names(self):
+        self.assertEqual([m["id"] for m in chat.filter_models(self.CATALOG,
+                                                              "GLM")],
+                         ["z-ai/glm-4.6", "z-ai/glm-4.5-air:free"])
+        # "sonnet" appears only in the name, "claude" in both
+        self.assertEqual([m["id"] for m in chat.filter_models(self.CATALOG,
+                                                              "sonnet")],
+                         ["anthropic/claude-sonnet-4.5"])
+        self.assertEqual([m["id"] for m in chat.filter_models(self.CATALOG,
+                                                              "claude")],
+                         ["anthropic/claude-sonnet-4.5"])
+
+    def test_the_free_token_selects_free_models(self):
+        got = [m["id"] for m in chat.filter_models(self.CATALOG, "free")]
+        self.assertEqual(got, ["z-ai/glm-4.5-air:free",
+                               "meta-llama/llama-3.3:free"])
+
+    def test_blank_query_returns_everything_and_a_miss_returns_nothing(self):
+        self.assertEqual(len(chat.filter_models(self.CATALOG, "   ")), 4)
+        self.assertEqual(chat.filter_models(self.CATALOG, "zzz"), [])
+        self.assertEqual(chat.filter_models([], "glm"), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

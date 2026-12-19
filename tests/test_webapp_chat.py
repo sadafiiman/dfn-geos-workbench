@@ -14,6 +14,7 @@ import json
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -153,15 +154,37 @@ class PageTests(ServerCase):
         self.assertEqual(ctx.exception.code, 404)
 
     def test_static_assets_are_served(self):
-        for path, needle in (("/static/chat.css", ".chat-log"),
+        for path, needle in (("/static/chat.css", ".mp-list"),
                              ("/static/chat.js", "/api/chat/credits")):
             status, body = self.get(path)
             self.assertEqual(status, 200, path)
             self.assertIn(needle, body)
 
+    def test_chat_page_renders_the_searchable_model_picker(self):
+        self.panel.config["openrouter_api_key"] = "sk-test"
+        self.panel.config["openrouter_default_model"] = "z-ai/glm-4.6"
+        cid = self.new_chat()
+        _, body = self.get(f"/chat/{cid}")
+        self.assertIn("data-model-picker", body)
+        self.assertIn('id="model-select"', body)
+        self.assertIn('value="z-ai/glm-4.6"', body)
+        self.assertIn("glm", body)                     # search hint
+        _, js = self.get("/static/chat.js")
+        self.assertIn("filterCatalog", js)             # the live filter ships
+        self.assertIn('q === "free"', js)               # ...and the free token
+
+    def test_settings_picker_posts_the_default_model_field(self):
+        self.panel.config["openrouter_default_model"] = "z-ai/glm-4.6"
+        _, body = self.get("/settings")
+        self.assertIn('name="openrouter_default_model"', body)
+        self.assertIn('id="default-model"', body)
+        self.assertIn('value="z-ai/glm-4.6"', body)
+
     def test_api_without_a_key_is_honest(self):
         status, body = self.get("/api/chat/models")
-        self.assertEqual(json.loads(body), {"key_set": False, "models": []})
+        data = json.loads(body)
+        self.assertFalse(data["key_set"])
+        self.assertEqual(data["models"], [])
         status, body = self.get("/api/chat/credits")
         self.assertEqual(json.loads(body), {"key_set": False})
 
@@ -193,6 +216,36 @@ class PageTests(ServerCase):
         self.assertTrue(data["key_set"])
         self.assertEqual([m["id"] for m in data["models"]], ["acme/free"])
         self.assertTrue(data["models"][0]["free"])
+        # the picker searches ids *and* names, so both must reach the client
+        self.assertEqual(data["models"][0]["name"], "Free")
+        self.assertEqual(data["count"], 1)
+        chat._models_cache.clear()
+
+    def test_models_api_filters_live_with_q(self):
+        self.panel.config["openrouter_api_key"] = "sk-test"
+        catalog = [
+            {"id": "z-ai/glm-4.6", "name": "Z.AI: GLM 4.6", "free": False,
+             "context_length": 200000, "input_per_million": 0.4,
+             "output_per_million": 1.8},
+            {"id": "z-ai/glm-4.5-air:free", "name": "Z.AI: GLM 4.5 Air (free)",
+             "free": True, "context_length": 128000,
+             "input_per_million": 0.0, "output_per_million": 0.0},
+            {"id": "anthropic/claude-sonnet-4.5", "name": "Anthropic: Sonnet",
+             "free": False, "context_length": 200000,
+             "input_per_million": 3.0, "output_per_million": 15.0},
+        ]
+        chat._models_cache[chat.OPENROUTER_BASE] = (time.monotonic(), catalog)
+        status, body = self.get("/api/chat/models?q=glm")
+        data = json.loads(body)
+        self.assertEqual([m["id"] for m in data["models"]],
+                         ["z-ai/glm-4.6", "z-ai/glm-4.5-air:free"])
+        self.assertEqual((data["matched"], data["count"]), (2, 3))
+        self.assertEqual(data["query"], "glm")
+        status, body = self.get("/api/chat/models?q=free")
+        self.assertEqual([m["id"] for m in json.loads(body)["models"]],
+                         ["z-ai/glm-4.5-air:free"])
+        status, body = self.get("/api/chat/models?q=nothing-matches-this")
+        self.assertEqual(json.loads(body)["models"], [])
         chat._models_cache.clear()
 
 

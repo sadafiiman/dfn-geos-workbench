@@ -105,21 +105,31 @@ class FragmentTests(unittest.TestCase):
         self.assertIn('<option value="general" selected>', html)
         self.assertIn('<option value="engineer">', html)
 
-    def test_model_select_with_and_without_a_catalog(self):
-        fallback = ui.model_select([], "acme/x", "acme/x")
-        self.assertIn("acme/x", fallback)
-        models = [{"id": "z/free", "free": True, "input_per_million": 0.0,
-                   "output_per_million": 0.0},
-                  {"id": "a/paid", "free": False, "input_per_million": 3.0,
-                   "output_per_million": 9.0}]
-        html = ui.model_select(models, "a/paid", "z/free")
-        self.assertIn("z/free — free", html)
-        self.assertIn("a/paid — $3.00 in / $9.00 out per M", html)
-        self.assertIn('<option value="a/paid" selected>', html)
+    def test_model_picker_renders_a_searchable_field(self):
+        models = [{"id": "a/b"}, {"id": "z-ai/glm-4.6"}]
+        html = ui.model_picker("a/b", "z-ai/glm-4.6", models)
+        self.assertIn("data-model-picker", html)
+        self.assertIn('name="model"', html)
+        self.assertIn('id="model-select"', html)
+        self.assertIn('value="a/b"', html)
+        self.assertIn('<datalist id="chat-models">', html)
+        self.assertIn('<option value="z-ai/glm-4.6">', html)
+        self.assertIn("glm", html)          # the hint advertises live search
 
-    def test_model_select_keeps_an_unknown_current_model(self):
-        html = ui.model_select([{"id": "other/m"}], "gone/model", "other/m")
-        self.assertIn("gone/model (not in catalog)", html)
+    def test_model_picker_falls_back_to_the_default_and_copes_with_no_catalog(self):
+        html = ui.model_picker("", "openai/gpt-4o-mini", [])
+        self.assertIn('value="openai/gpt-4o-mini"', html)
+        self.assertIn('<datalist id="chat-models"></datalist>', html)
+
+    def test_model_picker_carries_a_custom_field_name_for_settings(self):
+        html = ui.model_picker("m", "m", [], name="openrouter_default_model",
+                               field_id="default-model")
+        self.assertIn('name="openrouter_default_model"', html)
+        self.assertIn('id="default-model"', html)
+
+    def test_model_picker_escapes_a_hostile_model_id(self):
+        html = ui.model_picker('"><script>x</script>', "m", [])
+        self.assertNotIn("<script>", html)
 
     def test_intro_promises_the_read_only_rule(self):
         html = ui.intro_html([
