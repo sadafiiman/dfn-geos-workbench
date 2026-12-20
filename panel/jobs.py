@@ -372,6 +372,16 @@ class JobRunner:
                 target.close()
         b = bounds_from_probe_output(probe)
         if not b:
+            if stream is not None:
+                text = ""
+                for cand in sorted(probe.rglob("*"), key=lambda q: q.stat().st_mtime
+                                   if q.is_file() else 0):
+                    if cand.is_file() and cand.suffix in (".log", ".txt", ".vtu"):
+                        text += cand.read_text(errors="replace")[-20000:]
+                from conversion.mesh_extent import probe_failure
+                stream.write(f"# could not measure the extent: "
+                             f"{probe_failure(text)}\n")
+                stream.flush()
             return None
         return [b["x"][0], b["x"][1], b["y"][0], b["y"][1],
                 b["z"][0], b["z"][1]]

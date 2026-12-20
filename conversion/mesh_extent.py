@@ -180,6 +180,41 @@ def bounds_from_probe_output(probe_dir: str | Path) -> dict | None:
     return None
 
 
+# ------------------------------------------------------------- failures ---
+_CAUSE_PATTERNS = (
+    (re.compile(r"Classified mesh:\s*0 3D cells,\s*(\d+) 2D cells"),
+     lambda m: ("GEOS finds no volumetric cells in this mesh (0 3D cells, "
+                f"{m.group(1)} 2D): a matrix must be a 3D mesh (tetrahedra or "
+                "hexahedra) - a surface/face mesh cannot be one.")),
+    (re.compile(r"unused attribute '([^']+)'"),
+     lambda m: (f"this GEOS build does not accept the attribute "
+                f"'{m.group(1)}' - a deck/GEOS version mismatch.")),
+    (re.compile(r"file '([^']+)' not found|No such file or directory: '([^']+)'"),
+     lambda m: ("the mesh file is not where the deck expects it "
+                f"({m.group(1) or m.group(2)}).")),
+    (re.compile(r"Error cause: (.+)"),
+     lambda m: f"GEOS reported: {m.group(1).strip()}"),
+    (re.compile(r"Message from ([^\n]+)"),
+     lambda m: f"GEOS reported: {m.group(1).strip()}"),
+    (re.compile(r"Error while (reading|processing) ([^\n]+)"),
+     lambda m: f"GEOS failed while {m.group(1)} {m.group(2).strip()}"),
+)
+
+
+def probe_failure(text: str) -> str:
+    """A one-sentence reason for a failed probe, read from GEOS's own output.
+
+    The point is to be actionable: a mesh that is not volumetric, a file that
+    moved, an attribute this build rejects - each has a different fix.
+    """
+    for pattern, message in _CAUSE_PATTERNS:
+        hit = pattern.search(text or "")
+        if hit:
+            return message(hit)
+    return ("GEOS did not get far enough to say why - the whole output is in "
+            "the log next to the case.")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--mesh", required=True, help="mesh file to measure")

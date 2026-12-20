@@ -3612,16 +3612,25 @@ class Handler(BaseHTTPRequestHandler):
         box = panel.runner.measure_matrix_extent(case_dir, mesh,
                                                  log.open("a", encoding="utf-8"))
         if not box:
+            from conversion.mesh_extent import probe_failure
             log = case_dir / "logs" / "mesh_extent.log"
-            tail = (log.read_text(errors="replace").splitlines()[-14:]
-                    if log.is_file() else [])
+            text = log.read_text(errors="replace") if log.is_file() else ""
+            reason = probe_failure(text)
+            interesting = [ln.strip() for ln in text.splitlines()
+                           if any(k in ln for k in ("Error cause", "Message from",
+                                                    "Classified mesh", "Error while",
+                                                    "unused attribute", "No such file",
+                                                    "not a valid", "MPI_ABORT"))][:6]
             return self._html(200, "Could not measure", _matrix_message(
-                case_id, "Could not measure the mesh",
-                f"The panel cannot read <code>{R.esc(mesh)}</code> directly and "
-                "the GEOS probe did not finish. Enter the extent by hand "
-                "(ParaView → open the mesh → <i>Information</i> → Bounds), or "
-                "check the log below.",
-                f"<pre>{R.esc(chr(10).join(tail))}</pre>" if tail else ""))
+                case_id, "Could not measure this mesh",
+                f"<b>{R.esc(reason)}</b><p>You can still run: type the extent by "
+                "hand in the <i>Matrix mesh</i> card — ParaView → open the mesh → "
+                "<i>Information</i> → <b>Bounds</b> — the pipeline only needs the "
+                "six numbers; it does not depend on this probe.</p>",
+                (f"<p class=\"muted\">Full log: "
+                 f"<code>{R.esc(str(log))}</code></p>"
+                 f"<pre>{R.esc(chr(10).join(interesting))}</pre>"
+                 if interesting else "")))
         params = dict(case.get("params") or {})
         params["matrix_mesh"] = mesh
         params["matrix_box"] = [float(v) for v in box]

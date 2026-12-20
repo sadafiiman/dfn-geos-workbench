@@ -128,5 +128,29 @@ class ProbeTests(unittest.TestCase):
             self.assertIsNone(ME.bounds_from_probe_output(Path(tmp)))
 
 
+class FailureReasonTests(unittest.TestCase):
+    """A failed probe must say *why*, in one actionable sentence."""
+
+    def test_a_surface_mesh_is_named_as_such(self):
+        text = "Classified mesh: 0 3D cells, 677790 2D cells (from 677790 total)"
+        self.assertIn("no volumetric cells", ME.probe_failure(text))
+
+    def test_an_attribute_this_build_rejects(self):
+        text = ("Message from water (deck.xml, l.31): XML Node at '/x' contains "
+                "unused attribute 'viscosidity'.")
+        self.assertIn("viscosidity", ME.probe_failure(text))
+
+    def test_a_moved_mesh_file(self):
+        self.assertIn("not where the deck expects",
+                      ME.probe_failure("No such file or directory: '/app/m.vtu'"))
+
+    def test_a_generic_cause_is_passed_through(self):
+        self.assertIn("some deep complaint",
+                      ME.probe_failure("***** Error cause: some deep complaint"))
+
+    def test_an_empty_log_admits_it(self):
+        self.assertIn("whole output is in the log", ME.probe_failure(""))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
