@@ -29,9 +29,17 @@ import sys
 from pathlib import Path
 
 # Directories the stages create: a mesh found inside one of these was produced
-# by the pipeline, not uploaded by the user.
-STAGE_DIRS = {"output", "geos_case", "geos_case_edfm", "dfn_edfm", "dfn_post",
-              "logs", "work", "chats"}
+# by the pipeline, not uploaded by the user.  The panel tags *variants* so runs
+# of one case do not overwrite each other (``dfn_edfm__regions-7415``,
+# ``geos_case__mfront``, ``output__builtin__regions``, ...), hence a prefix
+# match rather than an exact name.
+STAGE_PREFIXES = ("output", "geos_case", "dfn_edfm", "dfn_post", "logs",
+                  "work", "chats", "runs")
+
+
+def is_stage_dir(name: str) -> bool:
+    """True for a top-level directory the stages own (including variants)."""
+    return name.lower().startswith(STAGE_PREFIXES)
 MESH_EXTS = {".vtu", ".vtm", ".vtp", ".pvtu", ".vtk", ".inp", ".uge", ".exo",
              ".msh", ".h5", ".g", ".geo"}
 TEXT_HINTS = (".xml", ".log", ".sh", ".txt", ".cmd", ".ps1")
@@ -176,21 +184,26 @@ def mesh_declaration(deck: Path) -> dict:
 
 def survey(case_dir: Path) -> dict:
     """Input candidates + which files mention them."""
-    inputs, produced, other = [], [], []
+    inputs: list[Path] = []
+    produced: dict[str, int] = {}
     for p in sorted(case_dir.rglob("*")):
         if not p.is_file() or p.suffix.lower() not in MESH_EXTS:
             continue
         rel = p.relative_to(case_dir)
-        (produced if rel.parts[0] in STAGE_DIRS else inputs).append(p)
+        if is_stage_dir(rel.parts[0]):
+            produced[rel.parts[0]] = produced.get(rel.parts[0], 0) + 1
+            continue
+        inputs.append(p)
     haystacks = [p for p in case_dir.rglob("*")
                  if p.is_file() and p.suffix.lower() in TEXT_HINTS
                  and p.stat().st_size < 8_000_000]
+    found = []
     for p in inputs:
         refs = [str(h.relative_to(case_dir)) for h in haystacks
                 if p.name in _read(h)]
-        other.append({"file": str(p.relative_to(case_dir)),
+        found.append({"file": str(p.relative_to(case_dir)),
                       "header": mesh_header(p), "referenced_by": refs})
-    return {"inputs": other, "produced": len(produced)}
+    return {"inputs": found, "produced": produced}
 
 
 def check(home: Path, case: str | None = None) -> dict:
@@ -213,7 +226,8 @@ def check(home: Path, case: str | None = None) -> dict:
                 break
     verdict = _verdict(info, mesh)
     return {"id": cid, "name": name, "dir": case_dir, "deck": deck,
-            "mesh": mesh, "inputs": info["inputs"], "verdict": verdict}
+            "mesh": mesh, "inputs": info["inputs"], "produced": info["produced"],
+            "verdict": verdict}
 
 
 def _verdict(info: dict, mesh: dict) -> str:
@@ -258,6 +272,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"    {i['file']}"
               + (f"  [{i['header']}]" if i['header'] else ""))
         print(f"      mentioned in: {i['referenced_by'] or 'nothing'}")
+    if r.get("produced"):
+        tops = ", ".join(f"{d}/ ({n} mesh files)"
+                         for d, n in sorted(r["produced"].items()))
+        print(f"\n  stage output folders (not inputs): {tops}")
     print(f"\n  VERDICT: {r['verdict']}")
     return 0
 

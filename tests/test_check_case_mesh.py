@@ -113,6 +113,26 @@ class InternalMeshTests(unittest.TestCase):
         self.assertIn("PANEL-GENERATED", self.r["verdict"])
         self.assertIn("NOT used", self.r["verdict"])
 
+    def test_variant_output_folders_are_not_mistaken_for_inputs(self):
+        # the panel tags variants (dfn_edfm__regions-7415, geos_case__mfront,
+        # output__builtin__regions); those are results, not uploads
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            make_case(home, "var", EDFM_DECK, "geos_case_edfm/geos_dfn_edfm.xml",
+                      {"pit_input.vtu": VTU.encode(),
+                       "dfn_edfm__regions-7415/000000/matrix/Level0/"
+                       "RockMatrix/rank_0.vtu": VTU.encode(),
+                       "geos_case__mfront/main.vtu": VTU.encode(),
+                       "output__builtin__regions/full_mesh.inp":
+                           b"       910       1585          9          6   0\n"})
+            r = CCM.check(home, "var")
+            self.assertEqual([i["file"] for i in r["inputs"]],
+                             ["pit_input.vtu"])          # only the real upload
+            self.assertIn("dfn_edfm__regions-7415", r["produced"])
+            self.assertIn("geos_case__mfront", r["produced"])
+            self.assertIn("output__builtin__regions", r["produced"])
+            self.assertIn("PANEL-GENERATED", r["verdict"])
+
 
 class VTKMeshTests(unittest.TestCase):
     """A deck that reads a mesh file: the user's upload, or a converted one."""
