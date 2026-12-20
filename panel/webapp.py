@@ -3639,14 +3639,21 @@ class Handler(BaseHTTPRequestHandler):
         write_probe_deck(probe, staged.name)
         log = case_dir / "logs" / "mesh_extent.log"
         log.parent.mkdir(parents=True, exist_ok=True)
-        from .jobs import stage_geos_run
+        from .jobs import STAGE_GEOS_RUN, stage_geos_run
+        probe_case = {"params": {"deck": "mesh_probe/mesh_probe.xml"}}
         try:
-            cmd, env, cwd, _docker = stage_geos_run(
-                panel.config, {"params": {"deck": "mesh_probe/mesh_probe.xml"}},
-                case_dir)
+            cmd, env, cwd, _docker = stage_geos_run(panel.config, probe_case,
+                                                    case_dir)
         except Exception as exc:              # noqa: BLE001 - shown to the user
             log.write_text(f"{exc}\n", encoding="utf-8")
             return None, str(exc)
+        # the stage function returns a *native* argv; the runner wraps it for
+        # docker (the path inside the image does not exist on the host)
+        backend, _image = panel.config.resolve_backend("geos")
+        if (backend == "docker"
+                or not Path(str(cmd[0])).exists()):
+            cmd, env = panel.runner._dockerize(list(cmd), env, case_dir,
+                                               STAGE_GEOS_RUN, probe_case)
         with log.open("w", encoding="utf-8") as fh:
             fh.write("$ " + " ".join(str(c) for c in cmd) + "\n")
             fh.flush()

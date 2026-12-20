@@ -120,7 +120,8 @@ PROBE_DECK = """<?xml version="1.0" ?>
     <VTKMesh name="matrix" file="{mesh_name}" useGlobalIds="0"/>
   </Mesh>
   <Geometry/>
-  <Events maxTime="0">
+  <Events maxTime="1">
+    <PeriodicEvent name="solver" forceDt="1" target="/Solvers/SinglePhaseFlow"/>
     <PeriodicEvent name="outputs" timeFrequency="1"
                    target="/Outputs/vtkOutput"/>
   </Events>

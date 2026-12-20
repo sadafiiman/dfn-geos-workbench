@@ -294,6 +294,10 @@ def matrix_mesh_choice(params: dict, case_dir: Path) -> str:
     cands = upload_meshes(case_dir)
     return cands[0] if len(cands) == 1 else ""
 _MESH_STAGE_DIRS = ("output", "logs", "geos_case", "dfn_edfm")
+# mesh_probe/ holds the panel's own copy of the mesh while it measures the
+# extent, so it must never count as a second upload (that would defeat the
+# "exactly one mesh -> use it" rule)
+_PANEL_DIRS = ("mesh_probe",)
 
 
 def upload_meshes(case_dir: Path) -> list[str]:
@@ -307,7 +311,8 @@ def upload_meshes(case_dir: Path) -> list[str]:
             continue
         rel = p.relative_to(case_dir).as_posix()
         top = rel.split("/")[0]
-        if top in ("output", "logs") or top.startswith(("geos_case", "dfn_edfm")):
+        if top in _MESH_STAGE_DIRS[:2] + _PANEL_DIRS \
+                or top.startswith(("geos_case", "dfn_edfm")):
             continue
         out.append(rel)
     return out
