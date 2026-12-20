@@ -164,17 +164,24 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
             '        preconditionerType="amg"\n'
             '        krylovTol="1.0e-10"\n'
             '        krylovMaxIter="300"/>\n')
-        slab_hi = 0.11 * span[0]
+        slab_lo = lo[0] + 0.10 * span[0]
+        slab_hi = lo[0] + 0.15 * span[0]
+        sink_lo = hi[0] - 0.15 * span[0]
+        sink_hi = hi[0] - 0.10 * span[0]
         boxes_xml = (
-            f'    <Box name="source" xMin="{{ {lo[0] + 0.10 * span[0]:.6g}, '
+            f'    <Box name="source" xMin="{{ {slab_lo:.6g}, '
             f'{lo[1] - pad[1]:.6g}, {lo[2] - pad[2]:.6g} }}"\n'
-            f'                        xMax="{{ {lo[0] + slab_hi:.6g}, '
+            f'                        xMax="{{ {slab_hi:.6g}, '
             f'{hi[1] + pad[1]:.6g}, {hi[2] + pad[2]:.6g} }}"/>\n'
-            f'    <Box name="sink"   xMin="{{ {hi[0] - slab_hi:.6g}, '
+            f'    <Box name="sink"   xMin="{{ {sink_lo:.6g}, '
             f'{lo[1] - pad[1]:.6g}, {lo[2] - pad[2]:.6g} }}"\n'
-            f'                       xMax="{{ {hi[0] - 0.10 * span[0]:.6g}, '
+            f'                       xMax="{{ {sink_hi:.6g}, '
             f'{hi[1] + pad[1]:.6g}, {hi[2] + pad[2]:.6g} }}"/>')
-        max_time, force_dt, output_every = "5000", "1e3", "1e3"
+        # 5 % of the span thick and inset: a slab thinner than a matrix cell
+        # captures no element at all ("targets an empty set") - GEOS only takes
+        # elements wholly inside the box.  Short steps keep the compressible
+        # single-phase solve from undershooting into negative pressure.
+        max_time, force_dt, output_every = "1000", "100", "500"
     else:
         solver_params = (
             '      <NonlinearSolverParameters\n'

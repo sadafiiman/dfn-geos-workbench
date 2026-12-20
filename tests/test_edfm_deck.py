@@ -104,8 +104,8 @@ class UserMeshTests(unittest.TestCase):
         # span, which on a kilometre-scale model would be 50 m of rock at a
         # 1 MPa jump (that is what made GEOS diverge on the pit mesh)
         self.assertIn('xMin="{ 11, 99.999, -5.001 }"', self.deck)      # source
-        self.assertIn('xMax="{ 11.1, 110.001, 5.001 }"', self.deck)
-        self.assertIn('xMin="{ 18.9, 99.999, -5.001 }"', self.deck)    # sink
+        self.assertIn('xMax="{ 11.5, 110.001, 5.001 }"', self.deck)
+        self.assertIn('xMin="{ 18.5, 99.999, -5.001 }"', self.deck)    # sink
         self.assertIn('xMax="{ 19, 110.001, 5.001 }"', self.deck)
 
     def test_model_scale_numerics(self):
@@ -114,7 +114,8 @@ class UserMeshTests(unittest.TestCase):
         self.assertIn('preconditionerType="amg"', self.deck)
         # krylovTol is the name this GEOS revision accepts (kspTolerance aborts)
         self.assertIn('krylovTol="1.0e-10"', self.deck)
-        self.assertIn('maxTime="5000"', self.deck)
+        self.assertIn('maxTime="1000"', self.deck)
+        self.assertIn('forceDt="100"', self.deck)
         self.assertIn('newtonMaxIter="20"', self.deck)
         self.assertIn('lineSearchAction="Attempt"', self.deck)
 
