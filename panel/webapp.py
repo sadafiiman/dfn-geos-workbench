@@ -76,6 +76,74 @@ _BLANK_FAMILY = {"shape": "rect", "distribution": "constant",
                  "beta": 0.0}
 
 
+# meshes a user may want GEOS to run on (route B) — VTK-aware solvers read these
+UPLOAD_MESH_EXTS = {".vtu", ".vtm", ".vtk", ".pvtu", ".inp", ".exo", ".msh"}
+_BOX_FIELDS = ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
+
+
+def matrix_mesh_card(case_id: int, params: dict, case_dir: Path) -> str:
+    """Let a case run on the *uploaded* mesh instead of the generated box.
+
+    The full pipeline then follows the input file: stage 1 puts the DFN inside
+    the mesh's extent, stage 2 builds the EDFM deck on the mesh itself, and
+    stage 3 runs that deck.  The extent is asked for explicitly because VTK's
+    appended/base64 blobs cannot be read by a standard-library parser (only
+    ParaView/GEOS can), so the panel does not guess it.
+    """
+    candidates: list[str] = []
+    if case_dir.is_dir():
+        for p in sorted(case_dir.rglob("*")):
+            if not p.is_file() or p.suffix.lower() not in UPLOAD_MESH_EXTS:
+                continue
+            rel = p.relative_to(case_dir).as_posix()
+            top = rel.split("/")[0]
+            if top in ("output", "logs") or top.startswith(("geos_case",
+                                                            "dfn_edfm")):
+                continue
+            candidates.append(rel)
+    current = str(params.get("matrix_mesh") or "")
+    box = [str(v) for v in (params.get("matrix_box") or [])][:6]
+    box += [""] * (6 - len(box))
+    opts = ['<option value=""' + ("" if current else " selected") + ">"
+            "— generated box (default) —</option>"]
+    for c in candidates:
+        opts.append(f'<option value="{R.esc(c)}"'
+                    f'{" selected" if c == current else ""}>{R.esc(c)}</option>')
+    inputs = "".join(
+        f'<label class="box-field">{R.esc(name)}'
+        f'<input name="{name}" value="{R.esc(box[i] if i < len(box) else "")}"'
+        f' size="10"></label>' for i, name in enumerate(_BOX_FIELDS))
+    warn = ""
+    if current and not all(str(v).strip() for v in box):
+        warn = ('<p class="warn">⚠ fill all six values below - the mesh\'s '
+                'extent is needed to place the fracture network inside it.</p>')
+    elif current:
+        warn = (f'<p class="muted">Convert → GEOS will build the EDFM deck on '
+                f'<code>{R.esc(current)}</code> and Run GEOS will run it. '
+                f'Stage 1 puts the DFN inside this box.</p>')
+    example = candidates[0] if candidates else "model.vtu"
+    return f"""
+    <details class="card" {"open" if current else ""}>
+      <summary><b>Run GEOS on an uploaded mesh (optional)</b>
+        {f"· <code>{R.esc(current)}</code>" if current else ""}</summary>
+      <p class="muted">By default the matrix is a generated Cartesian box. Pick
+      an uploaded mesh here to run the fracture-flow deck <b>on your own
+      mesh</b>: <code>{R.esc(example)}</code> becomes the rock matrix and the
+      DFN is placed inside its extent.</p>
+      {warn}
+      <form method="post" action="/case/{case_id}/matrix" class="stack">
+        <label>Matrix mesh
+          <select name="matrix_mesh">{"".join(opts)}</select></label>
+        <div class="box-grid">{inputs}</div>
+        <p class="muted">The mesh's extent as
+          <code>xmin xmax ymin ymax zmin zmax</code> — read it from ParaView
+          (open the mesh → <i>Information</i>) or from the model's coordinates.</p>
+        <button class="btn primary">Save</button>
+      </form>
+    </details>
+    """
+
+
 def default_params() -> dict:
     """The parameter set a brand-new case gets; also used by the editor's
     “↺ Reset to defaults” button so both stay in sync."""
@@ -1089,6 +1157,29 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/case/(\d+)/regions", path)
         if m:
             return self.action_case_regions(int(m.group(1)))
+        m = re.fullmatch(r"/case/(\d+)/matrix", path)
+        if m:
+            case_id = int(m.group(1))
+            case = panel.db.get_case(case_id)
+            if case:
+                form = self._form()
+                params = dict(case.get("params") or {})
+                mesh = (form.get("matrix_mesh") or "").strip()
+                if mesh:
+                    params["matrix_mesh"] = mesh
+                else:
+                    params.pop("matrix_mesh", None)
+                    params.pop("matrix_box", None)
+                raw = [(form.get(k) or "").strip() for k in _BOX_FIELDS]
+                if any(raw):
+                    try:
+                        params["matrix_box"] = [float(v) for v in raw]
+                    except ValueError:
+                        params.pop("matrix_box", None)   # card asks for all six
+                else:
+                    params.pop("matrix_box", None)
+                panel.db.update_case(case_id, params=params)
+            return self._redirect(f"/case/{case_id}")
         m = re.fullmatch(r"/case/(\d+)/upload", path)
         if m:
             return self.action_upload(int(m.group(1)))
@@ -1389,6 +1480,7 @@ class Handler(BaseHTTPRequestHandler):
         net_html = PV.case_preview_html(cdir, params) or \
             PV.params_preview_html(params)
         params_json = R.esc(json.dumps(params, indent=2))
+        matrix_card = matrix_mesh_card(case_id, params, cdir)
         body = f"""
         <div class="card-head">
           <h2>{R.esc(case['name'])}</h2>
@@ -1406,6 +1498,7 @@ class Handler(BaseHTTPRequestHandler):
         <div class="card"><div class="card-head"><h2>Pipeline</h2>
           <span class="muted">run in order — each job logged below</span></div>
           <div class="stages">{stage_buttons}</div></div>
+        {matrix_card}
         {regions_html}
         <div class="card"><div class="card-head"><h2>Jobs</h2></div>
           <table><thead><tr><th>#</th><th>Stage</th><th>Status</th><th>Backend</th>
