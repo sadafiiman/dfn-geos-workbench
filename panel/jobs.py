@@ -376,8 +376,19 @@ def stage_dfn_mesh(config: Config, case: dict, case_dir: Path):
     # inside that mesh's extent and *stop* (no LaGriT meshing); stage 2 embeds
     # the same network in the mesh.
     from .ingest import matrix_mesh_choice            # noqa: PLC0415
+    chosen = matrix_mesh_choice(params, case_dir)
     box = params.get("matrix_box") or []
-    if matrix_mesh_choice(params, case_dir) and len(box) == 6:
+    if chosen and len(box) != 6:
+        # without the extent the DFN would be generated in the case's own
+        # (small) domain while the mesh is kilometre-scale - dfnGen would spin
+        # forever trying to place model-sized fractures in it
+        raise StageBlocked(
+            BLOCKED_CONFIG,
+            f"this case runs on the uploaded mesh {chosen!r}, but its extent "
+            "is not known yet. Open the case page and press "
+            "'Read the extent' (the panel measures it - letting GEOS read the "
+            "file when the panel cannot), then run the stages again.")
+    if chosen and len(box) == 6:
         try:
             span = [abs(float(box[1]) - float(box[0])),
                     abs(float(box[3]) - float(box[2])),

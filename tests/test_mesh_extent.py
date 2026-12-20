@@ -107,6 +107,12 @@ class ProbeTests(unittest.TestCase):
             self.assertIn('name="matrix"', text)
             self.assertIn('format="ascii"', text)
             self.assertIn('cellBlocks="{ * }"', text)
+            # attribute names this GEOS build accepts (a typo here aborts the
+            # probe with "contains unused attribute"): viscosibility, not
+            # viscosidity - learned the hard way on a real run
+            for attr in ("defaultDensity", "defaultViscosity", "compressibility",
+                         "viscosibility", "referencePressure"):
+                self.assertIn(f'{attr}="', text)
 
     def test_bounds_from_the_probe_output(self):
         with tempfile.TemporaryDirectory() as tmp:

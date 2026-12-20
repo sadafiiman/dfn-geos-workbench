@@ -137,7 +137,7 @@ PROBE_DECK = """<?xml version="1.0" ?>
   <Constitutive>
     <CompressibleSinglePhaseFluid name="water" defaultDensity="1000"
       defaultViscosity="0.001" referencePressure="0.0"
-      compressibility="5e-10" viscosidity="0.0"/>
+      compressibility="5e-10" viscosibility="0.0"/>
     <CompressibleSolidConstantPermeability name="rock"
       solidModelName="nullSolid" porosityModelName="rockPorosity"
       permeabilityModelName="rockPerm"/>
