@@ -65,6 +65,22 @@ class NamesTests(unittest.TestCase):
         self.assertFalse(chat.looks_like_filename("mfront"))
         self.assertFalse(chat.looks_like_filename("a/b.mfront"))
 
+    def test_windows_reserved_device_names_are_defused(self):
+        for name in ("CON", "nul.txt", "aux.mfront", "COM1.dat", "lpt9.log"):
+            with self.subTest(name=name):
+                out = chat.sanitize_name(name)
+                self.assertTrue(out.startswith("_"), out)
+        # ...without over-matching names that merely start with those letters
+        self.assertEqual(chat.sanitize_name("console.mfront"), "console.mfront")
+        self.assertEqual(chat.sanitize_name("nullable.mfront"),
+                         "nullable.mfront")
+
+    def test_trailing_dots_and_spaces_are_removed(self):
+        # NTFS silently strips these, so a name must not rely on them
+        self.assertEqual(chat.sanitize_name("foo."), "foo")
+        self.assertEqual(chat.sanitize_name("foo.  "), "foo")
+        self.assertEqual(chat.sanitize_name("foo.mfront. "), "foo.mfront")
+
 
 class ArtifactTests(unittest.TestCase):
     def test_filename_info_string(self):
@@ -220,6 +236,27 @@ class SandboxTests(unittest.TestCase):
         self.assertTrue((chat.chat_dir(home, 2) / up["rel_path"]).is_file())
         self.assertIsNone(chat.safe_chat_path(home, 2, "../../panel/webapp.py"))
         self.assertIsNotNone(chat.safe_chat_path(home, 2, "uploads/deck.xml"))
+
+    def test_artifacts_keep_unix_line_endings_on_every_os(self):
+        # a handed-back shell script must stay runnable inside the Linux
+        # toolchain image: on Windows the default newline translation would
+        # write CRLF and break it.
+        home = Path(tempfile.mkdtemp())
+        saved = chat.save_artifacts(home, 3, [
+            {"name": "run_mtest.sh", "content": "#!/bin/sh\nmtest x\n"}])
+        raw = (chat.chat_dir(home, 3) / saved[0]["rel_path"]).read_bytes()
+        self.assertNotIn(b"\r\n", raw)
+        self.assertIn(b"#!/bin/sh\nmtest x\n", raw)
+
+    def test_artifact_text_is_written_and_read_as_utf8(self):
+        home = Path(tempfile.mkdtemp())
+        saved = chat.save_artifacts(home, 4, [
+            {"name": "notes.txt", "content": "≈ π ≤ µ — ok\n"}])
+        path = chat.chat_dir(home, 4) / saved[0]["rel_path"]
+        self.assertEqual(path.read_text(encoding="utf-8"), "≈ π ≤ µ — ok\n")
+        self.assertEqual(chat._attachment_text(path, 1000),
+                         "[attached file: notes.txt]\n```text\n"
+                         "≈ π ≤ µ — ok\n```")
 
 
 class ClientTests(unittest.TestCase):

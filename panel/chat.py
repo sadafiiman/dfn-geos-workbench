@@ -76,12 +76,24 @@ class Cancelled(Exception):
 
 # ---------------------------------------------------------------- file names --
 _UNSAFE = re.compile(r"[^A-Za-z0-9._+\-]")
+# Names NTFS reserves for devices: a file called CON/nul/com1/... cannot be
+# created on Windows (and "foo." / "foo " lose their trailing character).
+_WIN_RESERVED = {"CON", "PRN", "AUX", "NUL",
+                 *(f"COM{i}" for i in range(1, 10)),
+                 *(f"LPT{i}" for i in range(1, 10))}
 
 
 def sanitize_name(name: str) -> str:
-    """Reduce a proposed file name to a safe basename (or '')."""
+    """Reduce a proposed file name to a safe basename (or '').
+
+    Safe on both platforms: path components and shell-hostile characters are
+    dropped, the Windows reserved device names are defused with a leading ``_``
+    and trailing dots/spaces (which NTFS silently strips) are removed.
+    """
     name = (name or "").replace("\\", "/").split("/")[-1].strip().strip('"\'`')
-    name = _UNSAFE.sub("_", name).lstrip(".")
+    name = _UNSAFE.sub("_", name).lstrip(".").rstrip(". ")
+    if name.rsplit(".", 1)[0].upper() in _WIN_RESERVED:
+        name = "_" + name
     if len(name) > 96:
         stem, dot, ext = name.rpartition(".")
         name = (stem[: 96 - len(ext) - 1] + dot + ext) if dot else name[:96]
@@ -582,7 +594,10 @@ def system_prompt(agent: dict, brief: str = "") -> str:
 def _read_excerpt(path: Path, limit: int) -> str:
     try:
         if path.is_file():
-            return path.read_text(errors="replace")[:limit]
+            # explicit utf-8: the locale default on Windows would mangle the
+            # documentation's non-ASCII characters
+            return path.read_text(encoding="utf-8",
+                                  errors="replace")[:limit]
     except OSError:
         pass
     return ""
@@ -675,7 +690,9 @@ def _attachment_text(path: Path, limit: int) -> str | None:
         ext = path.suffix.lower()
         if ext not in TEXT_EXTS:
             return None
-        text = path.read_text(errors="replace")
+        # explicit utf-8 (see _read_excerpt): a deck or behaviour is UTF-8 even
+        # when the panel runs on a Windows machine with a legacy code page
+        text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
     if len(text) > limit:
@@ -800,7 +817,10 @@ def save_artifacts(home: Path, chat_id: int, artifacts: list[dict]) -> list[dict
         root.mkdir(parents=True, exist_ok=True)
         target = root / name
         try:
-            target.write_text(content, encoding="utf-8")
+            # newline="\n": keep LF whatever the OS, so a handed-back shell
+            # script or .mfront stays runnable inside the Linux toolchain
+            # image (a CRLF script fails there).
+            target.write_text(content, encoding="utf-8", newline="\n")
         except OSError:
             continue
         rel = f"agent/{name}"
