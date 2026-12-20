@@ -206,6 +206,12 @@ def survey(case_dir: Path) -> dict:
     return {"inputs": found, "produced": produced}
 
 
+def time_series(case_dir: Path) -> list[Path]:
+    """Every ``.pvd`` (the ParaView time-series index) in the case, newest first."""
+    return sorted((p for p in case_dir.rglob("*.pvd") if p.is_file()),
+                  key=lambda p: p.stat().st_mtime, reverse=True)
+
+
 def check(home: Path, case: str | None = None) -> dict:
     cid, name = resolve_case(home, case)
     case_dir = home / "cases" / name
@@ -227,7 +233,7 @@ def check(home: Path, case: str | None = None) -> dict:
     verdict = _verdict(info, mesh)
     return {"id": cid, "name": name, "dir": case_dir, "deck": deck,
             "mesh": mesh, "inputs": info["inputs"], "produced": info["produced"],
-            "verdict": verdict}
+            "pvd": time_series(case_dir), "verdict": verdict}
 
 
 def _verdict(info: dict, mesh: dict) -> str:
@@ -276,6 +282,15 @@ def main(argv: list[str] | None = None) -> int:
         tops = ", ".join(f"{d}/ ({n} mesh files)"
                          for d, n in sorted(r["produced"].items()))
         print(f"\n  stage output folders (not inputs): {tops}")
+    if r["pvd"]:
+        print(f"\n  ParaView -> open the time series: "
+              f"{r['pvd'][0].relative_to(r['dir'])}"
+              + (f"   (+{len(r['pvd']) - 1} older .pvd)" if len(r["pvd"]) > 1 else ""))
+    else:
+        steps = sorted((p for p in r["dir"].rglob("*.vtm") if p.is_file()),
+                       key=lambda p: str(p))
+        print("\n  ParaView -> no .pvd index here; open a step, e.g. "
+              + (str(steps[-1].relative_to(r["dir"])) if steps else "(no .vtm either)"))
     print(f"\n  VERDICT: {r['verdict']}")
     return 0
 

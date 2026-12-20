@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -113,6 +114,9 @@ class InternalMeshTests(unittest.TestCase):
         self.assertIn("PANEL-GENERATED", self.r["verdict"])
         self.assertIn("NOT used", self.r["verdict"])
 
+    def test_no_time_series_index_is_reported_as_empty(self):
+        self.assertEqual(self.r["pvd"], [])
+
     def test_variant_output_folders_are_not_mistaken_for_inputs(self):
         # the panel tags variants (dfn_edfm__regions-7415, geos_case__mfront,
         # output__builtin__regions); those are results, not uploads
@@ -158,6 +162,34 @@ class VTKMeshTests(unittest.TestCase):
             r = CCM.check(home, "conv")
             self.assertIn("panel produced/converted", r["verdict"])
             self.assertIn("pit_input.vtu", r["verdict"])
+
+
+class TimeSeriesTests(unittest.TestCase):
+    """The checker points at the file ParaView should open."""
+
+    def test_a_pvd_is_found_and_preferred(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            make_case(home, "ts", EDFM_DECK, "geos_case_edfm/geos_dfn_edfm.xml",
+                      {"dfn_edfm.pvd":
+                       b'<?xml version="1.0"?>\n<VTKFile type="Collection"/>'})
+            r = CCM.check(home, "ts")
+            self.assertEqual([p.name for p in r["pvd"]], ["dfn_edfm.pvd"])
+            # a .pvd is an index, not a mesh: it must not be called an upload
+            self.assertEqual([i["file"] for i in r["inputs"]], [])
+
+    def test_newest_pvd_comes_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            case = make_case(home, "two", EDFM_DECK,
+                             "geos_case_edfm/geos_dfn_edfm.xml")
+            old = case / "old.pvd"
+            new = case / "new.pvd"
+            old.write_bytes(b"<VTKFile/>")
+            time.sleep(0.01)
+            new.write_bytes(b"<VTKFile/>")
+            self.assertEqual([p.name for p in CCM.time_series(case)],
+                             ["new.pvd", "old.pvd"])
 
 
 class DeckSelectionTests(unittest.TestCase):
