@@ -284,8 +284,14 @@ class JobRunner:
                  "-R", f"{uid}:{os.getgid()}", "/w"],
                 capture_output=True, timeout=900)
             if proc.returncode != 0:
-                print(f"warning: could not restore ownership of "
-                      f"{case_dir} (chown rc={proc.returncode})", flush=True)
+                err = proc.stderr
+                err = (err.decode("utf-8", "replace")
+                       if isinstance(err, bytes) else (err or ""))
+                # a container without CAP_CHOWN can never succeed, so reporting
+                # the failure on every stage is noise rather than information
+                if "permission denied" not in err.lower():
+                    print(f"warning: could not restore ownership of "
+                          f"{case_dir} (chown rc={proc.returncode})", flush=True)
         except (OSError, subprocess.SubprocessError) as exc:
             print(f"warning: chown step failed: {exc}", flush=True)
 

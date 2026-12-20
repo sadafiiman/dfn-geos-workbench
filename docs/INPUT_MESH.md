@@ -93,9 +93,30 @@ produced.
 
 ## 5. Verified end to end (one real model)
 
-### 5.1 The one-button flow (upload and press go)
+### 5.1 Upload and press go (nothing else at all)
 
-A case with a single uploaded mesh needs nothing else:
+A case with a single uploaded mesh needs nothing else — **and nothing has to be
+measured by hand**: the first stage that runs measures the extent itself,
+caches it in `matrix_box.json` beside the case and writes it into the job log.
+
+```
+uploaded: pit_bvd_GVol.vtu          (a cave model: 677,790 tets, 123,135 nodes)
+pressed : nothing - just the three stage buttons
+
+1 · dfn_mesh   rc=0, 25 s  Classified mesh: 677790 3D cells        <- the probe measured it
+                           # mesh extent measured: [5610, 6780, 4600, 5770, -265.83, 255.17]
+                           === DFN generated (no mesh - the matrix is the uploaded mesh) ===
+2 · Convert    rc=0,  5 s
+3 · Run GEOS   rc=0, 75 s  Classified mesh: 677790 3D cells
+                           Number of embedded surface elements: 18973
+
+result: dfn_edfm.pvd, 3 steps, matrix block NumberOfPoints="123135" NumberOfCells="677790"
+```
+
+### 5.2 The extent measured on demand
+
+The case page's button measures it explicitly (and re-measures if the mesh
+changes):
 
 ```
 uploaded: pit_bvd_GVol.vtu         (a cave model: 677,790 tets, 123,135 nodes)
@@ -116,7 +137,7 @@ The extent was **measured, not typed**: the panel could not parse the file (VTK'
 appended/base64 layout), so it wrote a one-step probe deck, let GEOS read the mesh
 and write an ASCII copy, and measured that.
 
-### 5.2 The same model with the extent given by hand
+### 5.3 The same model with the extent given by hand
 
 A 677,790-cell pit model (`pit_bvd_GVol.vtu`, tets, 123,135 nodes, extent
 x 5610–6780, y 4600–5770, z −265.8–255.2) with the box above set on the case:
