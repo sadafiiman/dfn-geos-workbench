@@ -182,6 +182,8 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
         # elements wholly inside the box.  Short steps keep the compressible
         # single-phase solve from undershooting into negative pressure.
         max_time, force_dt, output_every = "1000", "100", "500"
+        # a model mesh is 10^5 cells: ASCII output was 234 MB per step
+        vtk_format = "binary"
     else:
         solver_params = (
             '      <NonlinearSolverParameters\n'
@@ -199,6 +201,7 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
             f'                       xMax="{{ {dom[0] / 2 + 0.01:.6g}, '
             f'{dom[1] / 2 + 0.01:.6g}, {dom[2] / 2 + 0.01:.6g} }}"/>')
         max_time, force_dt, output_every = "50000", "1e3", "1e4"
+        vtk_format = "ascii"
 
     xml = f"""<?xml version="1.0" ?>
 <Problem>
@@ -333,7 +336,7 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
   </FieldSpecifications>
 
   <Outputs>
-    <VTK name="vtkOutput" format="ascii" plotFileRoot="dfn_edfm"/>
+    <VTK name="vtkOutput" format="{vtk_format}" plotFileRoot="dfn_edfm"/>
   </Outputs>
 </Problem>
 """
