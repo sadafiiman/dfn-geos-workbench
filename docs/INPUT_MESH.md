@@ -93,6 +93,31 @@ produced.
 
 ## 5. Verified end to end (one real model)
 
+### 5.1 The one-button flow (upload and press go)
+
+A case with a single uploaded mesh needs nothing else:
+
+```
+uploaded: pit_bvd_GVol.vtu         (a cave model: 677,790 tets, 123,135 nodes)
+pressed : [Read the extent]        -> POST /case/26/matrix-extent, 200 in 19 s
+stored  : matrix_mesh = pit_bvd_GVol.vtu
+          matrix_box  = [5610.0, 6780.0, 4600.0, 5770.0, -265.8284, 255.1716]
+
+1 · dfn_mesh   rc=0,  5 s  === DFN generated (no mesh - the matrix is the uploaded mesh) ===
+2 · Convert    rc=0,  5 s
+3 · Run GEOS   rc=0, 75 s  VTKMesh 'matrix': reading mesh from …/pit_bvd_GVol.vtu
+                           Classified mesh: 677790 3D cells, 0 2D cells
+                           Number of embedded surface elements: 18973
+
+result: dfn_edfm.pvd, 3 steps, matrix block NumberOfPoints="123135" NumberOfCells="677790"
+```
+
+The extent was **measured, not typed**: the panel could not parse the file (VTK's
+appended/base64 layout), so it wrote a one-step probe deck, let GEOS read the mesh
+and write an ASCII copy, and measured that.
+
+### 5.2 The same model with the extent given by hand
+
 A 677,790-cell pit model (`pit_bvd_GVol.vtu`, tets, 123,135 nodes, extent
 x 5610–6780, y 4600–5770, z −265.8–255.2) with the box above set on the case:
 
