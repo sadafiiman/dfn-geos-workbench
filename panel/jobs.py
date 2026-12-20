@@ -371,7 +371,21 @@ def stage_dfn_mesh(config: Config, case: dict, case_dir: Path):
     """Generate the dfnWorks driver from case params and run it."""
     from .pipeline import write_driver_script
     params = case.get("params") or {}
-    driver = write_driver_script(case_dir, case["name"], params)
+    # route B: when the case runs on an uploaded mesh, generate the DFN inside
+    # that mesh's extent instead of the case's own domain - stage 2 then embeds
+    # the same network in the mesh (it translates it into the mesh's box).
+    box = params.get("matrix_box") or []
+    if params.get("matrix_mesh") and len(box) == 6:
+        try:
+            span = [abs(float(box[1]) - float(box[0])),
+                    abs(float(box[3]) - float(box[2])),
+                    abs(float(box[5]) - float(box[4]))]
+            if all(s > 0 for s in span):
+                params = dict(params, domain=span)
+        except (TypeError, ValueError):
+            pass
+    driver = write_driver_script(case_dir, case["name"], params,
+                                 dfn_only=bool(params.get("matrix_mesh")))
     python = config["python_exe"] or sys.executable
     return [python, str(driver)], _base_env(config), case_dir, False
 
@@ -387,6 +401,7 @@ def stage_convert(config: Config, case: dict, case_dir: Path):
     from .ingest import resolve_dfn_outputs
     conv_dir = Path(__file__).resolve().parent.parent / "conversion"
     python = sys.executable
+    params = case.get("params") or {}
     dfm_dir, job_dir = resolve_dfn_outputs(case_dir)
 
     commands = []
@@ -395,9 +410,31 @@ def stage_convert(config: Config, case: dict, case_dir: Path):
                          "--dfm-dir", str(dfm_dir),
                          "--out", str(case_dir / "geos_case")])
     if job_dir is not None:
-        commands.append([python, str(conv_dir / "poly_to_geos_edfm.py"),
-                         "--job-dir", str(job_dir),
-                         "--out", str(case_dir / "geos_case_edfm")])
+        edfm_out = case_dir / "geos_case_edfm"
+        edfm_cmd = [python, str(conv_dir / "poly_to_geos_edfm.py"),
+                    "--job-dir", str(job_dir), "--out", str(edfm_out)]
+        # route B: run on the mesh the user uploaded instead of a generated box
+        matrix = str(params.get("matrix_mesh") or "").strip()
+        try:
+            box = [float(v) for v in (params.get("matrix_box") or [])]
+        except (TypeError, ValueError):
+            box = []
+        if matrix:
+            src = case_dir / matrix
+            if not src.is_file():
+                raise RuntimeError(f"matrix_mesh {matrix!r} is not in the case")
+            if len(box) != 6:
+                raise RuntimeError(
+                    "this case runs on an uploaded mesh, so it also needs "
+                    "matrix_box = [xmin, xmax, ymin, ymax, zmin, zmax] (the "
+                    "mesh's extent) - set both on the case page")
+            edfm_out.mkdir(parents=True, exist_ok=True)
+            staged = edfm_out / src.name
+            if src.resolve() != staged.resolve():
+                shutil.copy2(src, staged)
+            edfm_cmd += ["--matrix-mesh", str(staged),
+                         "--matrix-bounds", *[repr(v) for v in box]]
+        commands.append(edfm_cmd)
     if not commands:
         raise RuntimeError(
             "no dfnWorks outputs found in the case (expected full_mesh.inp / "

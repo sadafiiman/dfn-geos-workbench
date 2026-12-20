@@ -41,11 +41,8 @@ DFN.check_input()
 DFN.print_domain_parameters()
 
 DFN.create_network()
-DFN.mesh_network(uniform_mesh={uniform_mesh})
-
-DFN.lagrit2pflotran()
-{dfm_code}
-print("=== dfnWorks meshing complete ===")
+{mesh_steps}
+print("=== {done_label} ===")
 '''
 
 
@@ -140,8 +137,15 @@ DEFAULT_FAMILIES = [
 ]
 
 
-def write_driver_script(case_dir: Path, case_name: str, params: dict) -> Path:
-    """Render the dfnWorks driver script for a case and return its path."""
+def write_driver_script(case_dir: Path, case_name: str, params: dict,
+                        dfn_only: bool = False) -> Path:
+    """Render the dfnWorks driver script for a case and return its path.
+
+    ``dfn_only`` stops after the fracture network is generated (no LaGriT
+    meshing): that is what a case needs when the solver's matrix is the mesh the
+    user uploaded — the EDFM path only wants ``polys/``, and meshing a
+    model-sized domain (hundreds of metres) would be pointless and enormous.
+    """
     params = params or {}
     domain = params.get("domain", [6.0, 6.0, 6.0])
     fractures = params.get("fractures", [])
@@ -183,7 +187,19 @@ def write_driver_script(case_dir: Path, case_name: str, params: dict) -> Path:
         extra += ("\nDFN.params['keepIsolatedFractures']['value'] = "
                   f"{int(bool(params['keep_isolated_fractures']))}")
 
-    include_dfm = bool(params.get("mesh_dfm", True))
+    include_dfm = bool(params.get("mesh_dfm", True)) and not dfn_only
+    dfm_step = ("\nDFN.mesh_dfm(allowed_percentage="
+                f"{float(params.get('dfm_allowed_percentage', 5))})"
+                if include_dfm else "")
+    if dfn_only:
+        mesh_steps = (
+            "# route B: the solver's matrix is the mesh the user uploaded, so\n"
+            "# only the fracture network (polys/) is needed here.\n")
+        done_label = "DFN generated (no mesh - the matrix is the uploaded mesh)"
+    else:
+        mesh_steps = ("DFN.mesh_network(uniform_mesh=True)\n\n"
+                      f"DFN.lagrit2pflotran(){dfm_step}\n")
+        done_label = "dfnWorks meshing complete"
     code = DRIVER_TEMPLATE.format(
         name=case_name,
         ncpu=int(params.get("ncpu", 4)),
@@ -193,10 +209,8 @@ def write_driver_script(case_dir: Path, case_name: str, params: dict) -> Path:
         ignore_boundary_faces=int(bool(params.get("ignore_boundary_faces", True))),
         extra_params=extra,
         fracture_code=fracture_code,
-        uniform_mesh="True",
-        dfm_code=("\nDFN.mesh_dfm(allowed_percentage="
-                  f"{float(params.get('dfm_allowed_percentage', 5))})"
-                  if include_dfm else ""),
+        mesh_steps=mesh_steps,
+        done_label=done_label,
     )
     case_dir.mkdir(parents=True, exist_ok=True)
     driver = case_dir / "dfn_driver.py"
