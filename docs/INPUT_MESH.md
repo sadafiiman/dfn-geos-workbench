@@ -1,0 +1,84 @@
+# Running GEOS on your own mesh
+
+By default a case's rock matrix is a **generated Cartesian box**: stage 1 runs
+dfnGen + LaGriT over the case's domain and stage 2 wraps that box with the
+fracture network. Your uploaded mesh was never part of the run.
+
+This page describes the other mode — **the matrix is the mesh you upload** —
+which is what "process the input file" means here. It is set per case, on the
+case page, under **Run GEOS on an uploaded mesh**.
+
+---
+
+## 1. What each stage does in this mode
+
+| Stage | Before | With an uploaded matrix mesh |
+|---|---|---|
+| **1 · dfn_mesh** | dfnGen + **LaGriT meshing** of the case domain | dfnGen only — the fracture network (`polys/poly_*.inp`) inside **your mesh's extent**; no meshing (a model-sized domain is not meshed with LaGriT) |
+| **2 · Convert → GEOS** | `<InternalMesh>` box + EDFM rectangles | **`<VTKMesh file="your.vtu">`** as the matrix, region = every cell block, the fracture rectangles translated into your mesh's box, source/sink slabs at its ends |
+| **3 · Run GEOS** | solves the box deck | solves **your mesh**: `VTKMesh 'matrix': reading mesh from …`, `Classified mesh: N 3D cells` |
+
+The generated conformal deck (`geos_case/…`) is still produced when a DFM mesh
+exists; the EDFM deck (`geos_case_edfm/…`) is the one that runs.
+
+---
+
+## 2. Setting it up
+
+1. Upload your mesh to the case (e.g. `pit.vtu`) — **Upload input files** on the
+   case page.
+2. Open **Run GEOS on an uploaded mesh**, choose the file, and fill in its
+   extent:
+
+   ```
+   xmin  xmax  ymin  ymax  zmin  zmax
+   ```
+
+   Read it from ParaView: open the mesh → *Information* → *Bounds*. The panel
+   asks for it because VTK's appended/base64 blobs cannot be decoded by a
+   standard-library parser — only ParaView/GEOS (its VTK reader) can read such
+   files — so it does not guess.
+3. Save, then run the three stages in order.
+
+The DFN's fracture **sizes** must suit your model: the case's families are
+edited on the *Edit DFN* page (a `constant=2.0` family means radii of 2 m, which
+is plausible in a 6 m box and meaningless in a 1200 m pit). Stage 1 generates
+the network inside the extent you gave above; stage 2 translates it to the
+mesh's centre.
+
+---
+
+## 3. Requirements and caveats
+
+* **The mesh must be volumetric** (tets/hexes). 677,790 tetrahedra is fine; a
+  surface mesh is not a matrix.
+* **No fields are needed from the mesh.** Permeability and porosity come from
+  the deck's constitutive block (`ConstantPermeability`,
+  `PressurePorosity`) — that is why the swap is only the `<Mesh>` block and the
+  cell block of the region.
+* **Piecewise geometry.** The fractures are placed inside the mesh's *bounding
+  box*, not inside its rock volume. A pit model is not a full box, so check the
+  run's log for how many embedded surface elements GEOS created; if the
+  network was generated in a void, move it (edit the DFN or the box) rather
+  than assuming it is inside the rock.
+* **GlobalIds are not required**: with `useGlobalIds="0"` GEOS generates them
+  (`Generating global Ids from VTK mesh`).
+* The deck references the mesh by **file name**, and the panel copies the file
+  next to the deck before the run, so re-running is self-contained.
+
+---
+
+## 4. Verifying that the run really used your mesh
+
+```bash
+python scripts/check_case_mesh.py --case <case>
+```
+
+It prints the mesh the deck asks for and whether your upload is it:
+
+* `YOUR UPLOAD is the mesh the deck reads (your.vtu)` — the run is on your file;
+* `PANEL-GENERATED mesh (… 20x20x20 …)` — it is not (the setting is off, or
+  stage 2 ran before you saved it).
+
+It also prints the `.pvd` to open in ParaView and the mesh files the run
+produced.

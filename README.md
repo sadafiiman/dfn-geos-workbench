@@ -56,6 +56,11 @@ there is **no CI** — every command below runs on your machine.
   `.mfront` behaviours, introspect them (MGIS), run MTest verification, fetch
   and compile the OpenGeoSys **Hoek–Brown** model, and generate the GEOS
   `<Constitutive>` / MTest snippets.
+- **Run on your own mesh** — a case can use an **uploaded VTK mesh** as the rock
+  matrix instead of the generated box: stage 1 puts the fracture network inside
+  the mesh's extent, stage 2 builds the EDFM deck on the mesh
+  (`<VTKMesh>` + embedded fractures), and stage 3 solves it. Set it on the case
+  page (*Run GEOS on an uploaded mesh*) — see `docs/INPUT_MESH.md`.
 - **Assistant** — an OpenRouter chat page with two modes: a **Workbench
   Engineer** onboarded on this project and its dependency chain (helps build
   MFront/Marmot constitutive models, maps parameters, wires decks) and a
