@@ -116,7 +116,6 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
     span = [hi[i] - lo[i] for i in range(3)]
     # the DFN is generated centred on the origin: move it into the mesh's box
     shift = [(lo[i] + hi[i]) / 2 for i in range(3)] if matrix_mesh else [0.0] * 3
-    slab = max(span[0] * 0.05, 1e-9) if matrix_mesh else cx
     pad = [0.01] * 3 if not matrix_mesh else [max(s * 1e-4, 1e-9) for s in span]
 
     if matrix_mesh:
@@ -151,16 +150,38 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
       dimensions="{{ {f['dimensions'][0]:.6f}, {f['dimensions'][1]:.6f} }}"/>""")
     target_objects = ", ".join(f"Fracture{f['id']}" for f in fracs)
     if matrix_mesh:
+        # a model-scale mesh (hundreds of metres, 10^5 cells) cannot use the
+        # toy-box numerics: a direct solve on 677k cells aborts, and slabs 5%
+        # of the span thick are 50 m of over-pressurised rock.  Iterate (CG+AMG),
+        # inset thin slabs, and take a few steps.
+        solver_params = (
+            '      <NonlinearSolverParameters\n'
+            '        newtonTol="1.0e-4"\n'
+            '        newtonMaxIter="20"\n'
+            '        lineSearchAction="Attempt"/>\n'
+            '      <LinearSolverParameters\n'
+            '        solverType="cg"\n'
+            '        preconditionerType="amg"\n'
+            '        krylovTol="1.0e-10"\n'
+            '        krylovMaxIter="300"/>\n')
+        slab_hi = 0.11 * span[0]
         boxes_xml = (
-            f'    <Box name="source" xMin="{{ {lo[0] - pad[0]:.6g}, '
+            f'    <Box name="source" xMin="{{ {lo[0] + 0.10 * span[0]:.6g}, '
             f'{lo[1] - pad[1]:.6g}, {lo[2] - pad[2]:.6g} }}"\n'
-            f'                        xMax="{{ {lo[0] + slab:.6g}, '
+            f'                        xMax="{{ {lo[0] + slab_hi:.6g}, '
             f'{hi[1] + pad[1]:.6g}, {hi[2] + pad[2]:.6g} }}"/>\n'
-            f'    <Box name="sink"   xMin="{{ {hi[0] - slab:.6g}, '
+            f'    <Box name="sink"   xMin="{{ {hi[0] - slab_hi:.6g}, '
             f'{lo[1] - pad[1]:.6g}, {lo[2] - pad[2]:.6g} }}"\n'
-            f'                       xMax="{{ {hi[0] + pad[0]:.6g}, '
+            f'                       xMax="{{ {hi[0] - 0.10 * span[0]:.6g}, '
             f'{hi[1] + pad[1]:.6g}, {hi[2] + pad[2]:.6g} }}"/>')
+        max_time, force_dt, output_every = "5000", "1e3", "1e3"
     else:
+        solver_params = (
+            '      <NonlinearSolverParameters\n'
+            '        newtonTol="1.0e-4"\n'
+            '        newtonMaxIter="10"/>\n'
+            '      <LinearSolverParameters\n'
+            '        directParallel="0"/>\n')
         boxes_xml = (
             f'    <Box name="source" xMin="{{ {-dom[0] / 2 - 0.01:.6g}, '
             f'{-dom[1] / 2 - 0.01:.6g}, {-dom[2] / 2 - 0.01:.6g} }}"\n'
@@ -170,6 +191,7 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
             f'{-dom[1] / 2 - 0.01:.6g}, {-dom[2] / 2 - 0.01:.6g} }}"\n'
             f'                       xMax="{{ {dom[0] / 2 + 0.01:.6g}, '
             f'{dom[1] / 2 + 0.01:.6g}, {dom[2] / 2 + 0.01:.6g} }}"/>')
+        max_time, force_dt, output_every = "50000", "1e3", "1e4"
 
     xml = f"""<?xml version="1.0" ?>
 <Problem>
@@ -184,12 +206,7 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
       logLevel="1"
       discretization="singlePhaseTPFA"
       targetRegions="{{ RockMatrix, Fracture }}">
-      <NonlinearSolverParameters
-        newtonTol="1.0e-4"
-        newtonMaxIter="10"/>
-      <LinearSolverParameters
-        directParallel="0"/>
-    </SinglePhaseFVM>
+{solver_params}    </SinglePhaseFVM>
 
     <EmbeddedSurfaceGenerator
       name="SurfaceGenerator"
@@ -211,15 +228,15 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
 {boxes_xml}
   </Geometry>
 
-  <Events maxTime="50000">
+  <Events maxTime="{max_time}">
     <SoloEvent
       name="preFracture"
       target="/Solvers/SurfaceGenerator"/>
     <PeriodicEvent name="solverApplications"
-                   forceDt="1e3"
+                   forceDt="{force_dt}"
                    target="/Solvers/SinglePhaseFlow"/>
     <PeriodicEvent name="outputs"
-                   timeFrequency="1e4"
+                   timeFrequency="{output_every}"
                    target="/Outputs/vtkOutput"/>
   </Events>
 

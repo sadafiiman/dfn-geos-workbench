@@ -99,10 +99,24 @@ class UserMeshTests(unittest.TestCase):
         # mesh's centre (15, 105, 0)
         self.assertIn('origin="{ 15, 105, 0 }"', self.deck)
 
-    def test_source_and_sink_slabs_sit_at_the_mesh_ends(self):
-        self.assertIn('xMin="{ 9.999, 99.999, -5.001 }"', self.deck)   # source
-        self.assertIn('xMin="{ 19.5, 99.999, -5.001 }"', self.deck)    # sink slab
-        self.assertIn('xMax="{ 20.001, 110.001, 5.001 }"', self.deck)
+    def test_source_and_sink_slabs_are_thin_and_inset(self):
+        # inset by 10-11% of the x span and one metre thick - not 5% of the
+        # span, which on a kilometre-scale model would be 50 m of rock at a
+        # 1 MPa jump (that is what made GEOS diverge on the pit mesh)
+        self.assertIn('xMin="{ 11, 99.999, -5.001 }"', self.deck)      # source
+        self.assertIn('xMax="{ 11.1, 110.001, 5.001 }"', self.deck)
+        self.assertIn('xMin="{ 18.9, 99.999, -5.001 }"', self.deck)    # sink
+        self.assertIn('xMax="{ 19, 110.001, 5.001 }"', self.deck)
+
+    def test_model_scale_numerics(self):
+        # an iterative solve and a short time span for a mesh with 10^5 cells
+        self.assertIn('solverType="cg"', self.deck)
+        self.assertIn('preconditionerType="amg"', self.deck)
+        # krylovTol is the name this GEOS revision accepts (kspTolerance aborts)
+        self.assertIn('krylovTol="1.0e-10"', self.deck)
+        self.assertIn('maxTime="5000"', self.deck)
+        self.assertIn('newtonMaxIter="20"', self.deck)
+        self.assertIn('lineSearchAction="Attempt"', self.deck)
 
     def test_the_deck_says_which_matrix_it_runs_on(self):
         self.assertIn("Matrix: pit.vtu", self.deck)
