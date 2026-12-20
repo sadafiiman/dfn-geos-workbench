@@ -157,12 +157,32 @@ class StageDfnMeshTests(unittest.TestCase):
         self.assertNotIn("mesh_network", driver)
         self.assertNotIn("lagrit2pflotran", driver)
 
-    def test_without_a_box_the_case_domain_is_used(self):
+    def test_without_a_mesh_the_case_domain_is_used_and_meshed(self):
+        self.case_dir.joinpath("pit.vtu").unlink()
         case = {"name": "c1", "params": {"domain": [7.0, 8.0, 9.0]}}
         cmd, _env, _dir, _docker = stage_dfn_mesh(self.config, case,
                                                   self.case_dir)
         driver = Path(cmd[-1]).read_text()
         self.assertIn('"value"] = [7.0, 8.0, 9.0]', driver)
+        self.assertIn("mesh_network", driver)          # the box path meshes
+
+    def test_pinning_the_generated_box_uses_the_case_domain(self):
+        case = {"name": "c1", "params": {"matrix_mesh": GENERATED_BOX,
+                                         "domain": [7.0, 8.0, 9.0]}}
+        cmd, _env, _dir, _docker = stage_dfn_mesh(self.config, case,
+                                                  self.case_dir)
+        driver = Path(cmd[-1]).read_text()
+        self.assertIn('"value"] = [7.0, 8.0, 9.0]', driver)
+        self.assertIn("mesh_network", driver)
+
+    def test_a_chosen_mesh_without_its_extent_is_refused_early(self):
+        # otherwise dfnGen spins forever placing model-sized fractures in the
+        # case's own small domain (the run that took 300 s and never finished)
+        from panel.jobs import StageBlocked
+        case = {"name": "c1", "params": {"matrix_mesh": "pit.vtu"}}
+        with self.assertRaises(StageBlocked) as ctx:
+            stage_dfn_mesh(self.config, case, self.case_dir)
+        self.assertIn("Read the extent", str(ctx.exception))
 
 
 class MatrixCardTests(unittest.TestCase):
