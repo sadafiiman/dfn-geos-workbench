@@ -14,6 +14,13 @@ GEOS input deck in which
 This path works with any dfnWorks run (no matrix mesh needed) and preserves
 the fracture geometry, orientation, and connectivity *as geometric objects*;
 the numerical fracture-matrix coupling is then computed by GEOS itself.
+
+``--matrix-mesh`` (with ``--matrix-bounds``) runs the same network on an
+*existing* VTK mesh — the user's own model — instead of the generated box: the
+deck's ``<Mesh>`` becomes a ``<VTKMesh>``, the matrix region takes every cell
+block, the source/sink slabs sit at the ends of the given box, and the fracture
+rectangles are translated into it (the DFN itself is still generated at the
+origin by stage 1).
 """
 from __future__ import annotations
 
