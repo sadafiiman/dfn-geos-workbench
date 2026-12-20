@@ -134,6 +134,17 @@ class StageDfnMeshTests(unittest.TestCase):
         # span x = 100, y = 100, z = 30 from BOX
         self.assertIn('"value"] = [100.0, 100.0, 30.0]', driver)
 
+    def test_an_automatically_chosen_mesh_also_skips_meshing(self):
+        # the same design gap the e2e run found: with auto-use, stage 1 must be
+        # DFN-only too, or it grinds through LaGriT on a model-sized domain
+        case = {"name": "c1", "params": {"matrix_box": BOX}}   # one upload: pit.vtu
+        cmd, _env, _dir, _docker = stage_dfn_mesh(self.config, case,
+                                                  self.case_dir)
+        driver = Path(cmd[-1]).read_text()
+        self.assertIn("DFN.create_network()", driver)
+        self.assertNotIn("mesh_network", driver)
+        self.assertIn('"value"] = [100.0, 100.0, 30.0]', driver)
+
     def test_route_b_generates_only_the_network(self):
         # meshing a model-sized domain with LaGriT would be pointless and
         # enormous: the matrix is the uploaded mesh, so only polys/ is needed

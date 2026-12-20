@@ -371,11 +371,13 @@ def stage_dfn_mesh(config: Config, case: dict, case_dir: Path):
     """Generate the dfnWorks driver from case params and run it."""
     from .pipeline import write_driver_script
     params = case.get("params") or {}
-    # route B: when the case runs on an uploaded mesh, generate the DFN inside
-    # that mesh's extent instead of the case's own domain - stage 2 then embeds
-    # the same network in the mesh (it translates it into the mesh's box).
+    # route B: when the case runs on an uploaded mesh - chosen explicitly, or
+    # automatically because exactly one mesh was uploaded - generate the DFN
+    # inside that mesh's extent and *stop* (no LaGriT meshing); stage 2 embeds
+    # the same network in the mesh.
+    from .ingest import matrix_mesh_choice            # noqa: PLC0415
     box = params.get("matrix_box") or []
-    if params.get("matrix_mesh") and len(box) == 6:
+    if matrix_mesh_choice(params, case_dir) and len(box) == 6:
         try:
             span = [abs(float(box[1]) - float(box[0])),
                     abs(float(box[3]) - float(box[2])),
@@ -384,8 +386,9 @@ def stage_dfn_mesh(config: Config, case: dict, case_dir: Path):
                 params = dict(params, domain=span)
         except (TypeError, ValueError):
             pass
-    driver = write_driver_script(case_dir, case["name"], params,
-                                 dfn_only=bool(params.get("matrix_mesh")))
+    driver = write_driver_script(
+        case_dir, case["name"], params,
+        dfn_only=bool(matrix_mesh_choice(params, case_dir)))
     python = config["python_exe"] or sys.executable
     return [python, str(driver)], _base_env(config), case_dir, False
 
