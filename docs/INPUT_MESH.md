@@ -90,3 +90,31 @@ It prints the mesh the deck asks for and whether your upload is it:
 
 It also prints the `.pvd` to open in ParaView and the mesh files the run
 produced.
+
+## 5. Verified end to end (one real model)
+
+A 677,790-cell pit model (`pit_bvd_GVol.vtu`, tets, 123,135 nodes, extent
+x 5610–6780, y 4600–5770, z −265.8–255.2) with the box above set on the case:
+
+| Stage | Result |
+|---|---|
+| 1 · dfn_mesh | `rc=0`, **5 s** — `=== DFN generated (no mesh - the matrix is the uploaded mesh) ===` |
+| 2 · Convert → GEOS | `rc=0` — `matrix_mesh: …/geos_case_edfm/pit_bvd_GVol.vtu`, `matrix_bounds: [5610.0, 6780.0, …]` |
+| 3 · Run GEOS | `rc=0`, 60 s — `VTKMesh 'matrix': reading mesh from …/pit_bvd_GVol.vtu`, `Classified mesh: 677790 3D cells`, **`Number of embedded surface elements: 18973`** |
+
+Output: `dfn_edfm.pvd` with three steps (0, 500, 1000 s); the matrix block
+reports `NumberOfPoints="123135" NumberOfCells="677790"` — the uploaded mesh —
+and the fracture block 18,973 cells, with `pressure`, `deltaPressure`,
+`rockPerm_permeability`, `rockPorosity_porosity`, `mass` and the `water_*`
+fields.  `scripts/check_case_mesh.py` then answers:
+
+```
+VERDICT: YOUR UPLOAD is the mesh the deck reads (pit_bvd_GVol.vtu)
+```
+
+**Before reading the numbers as physics**, replace the demo values with your
+rock's: the matrix is `ConstantPermeability 5e-19 m²` at `PressurePorosity 0.01`
+with a 1 MPa drawdown (source 2 MPa, sink 1 MPa).  On a kilometre-scale model
+that combination undershoots — the log shows ~347 k negative pressure values
+(minimum −20 kPa) even though the solve completes.  Output is binary VTK
+(ASCII was 234 MB per step here).
