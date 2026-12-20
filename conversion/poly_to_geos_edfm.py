@@ -74,7 +74,19 @@ def fmt_vec3(a) -> str:
 
 
 def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
-                    matrix_cells_per_side: int = 20) -> dict:
+                    matrix_cells_per_side: int = 20,
+                    matrix_mesh: Path | str | None = None,
+                    matrix_bounds: list[float] | tuple[float, ...] | None = None
+                    ) -> dict:
+    """Build the EDFM deck; optionally on the *user's* mesh instead of a box.
+
+    ``matrix_mesh`` names a VTK mesh to use as the rock matrix (route B: run on
+    the uploaded model) and ``matrix_bounds`` is its bounding box as
+    ``[xmin, xmax, ymin, ymax, zmin, zmax]`` — the DFN itself is still generated
+    at the origin by stage 1, so the fracture rectangles are translated into the
+    mesh's box and the source/sink slabs are placed at its ends.  Without
+    ``matrix_mesh`` the deck is unchanged (a ``nx³`` InternalMesh box).
+    """
     params_path = job_dir / "params.txt"
     dom, h, num_frac = read_domain(params_path)
     fracs = fracture_rectangles(job_dir)
@@ -83,24 +95,81 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
 
     out_dir.mkdir(parents=True, exist_ok=True)
     n = matrix_cells_per_side
-    cx = dom[0] / n  # thickness of one matrix cell layer in x
+    cx = dom[0] / n  # thickness of one source/sink layer in the box case
+
+    bounds = None
+    if matrix_bounds is not None:
+        bounds = [float(v) for v in matrix_bounds]
+        if len(bounds) != 6 or any(bounds[i] >= bounds[i + 1]
+                                   for i in (0, 2, 4)):
+            raise ValueError("matrix_bounds must be "
+                             "[xmin, xmax, ymin, ymax, zmin, zmax]")
+    lo = [bounds[0], bounds[2], bounds[4]] if bounds else [-d / 2 for d in dom]
+    hi = [bounds[1], bounds[3], bounds[5]] if bounds else [d / 2 for d in dom]
+    span = [hi[i] - lo[i] for i in range(3)]
+    # the DFN is generated centred on the origin: move it into the mesh's box
+    shift = [(lo[i] + hi[i]) / 2 for i in range(3)] if matrix_mesh else [0.0] * 3
+    slab = max(span[0] * 0.05, 1e-9) if matrix_mesh else cx
+    pad = [0.01] * 3 if not matrix_mesh else [max(s * 1e-4, 1e-9) for s in span]
+
+    if matrix_mesh:
+        mesh_xml = (f'    <VTKMesh\n      name="matrix"\n'
+                    f'      file="{Path(matrix_mesh).name}"\n'
+                    f'      useGlobalIds="0"/>')
+        cell_block = "*"
+        source_note = (f"\n       Matrix: {Path(matrix_mesh).name} - the "
+                       f"uploaded mesh, with {len(fracs)} fractures embedded "
+                       f"in it.")
+    else:
+        mesh_xml = (f'    <InternalMesh\n      name="matrix"\n'
+                    f'      elementTypes="{{ C3D8 }}"\n'
+                    f'      xCoords="{{ {-dom[0] / 2}, {dom[0] / 2} }}"\n'
+                    f'      yCoords="{{ {-dom[1] / 2}, {dom[1] / 2} }}"\n'
+                    f'      zCoords="{{ {-dom[2] / 2}, {dom[2] / 2} }}"\n'
+                    f'      nx="{{ {n} }}"\n      ny="{{ {n} }}"\n'
+                    f'      nz="{{ {n} }}"\n'
+                    f'      cellBlockNames="{{ cb1 }}"/>')
+        cell_block = "cb1"
+        source_note = ""
+
     rect_xml = []
     for f in fracs:
+        origin = [f["origin"][i] + shift[i] for i in range(3)]
         rect_xml.append(f"""    <Rectangle
       name="Fracture{f['id']}"
-      origin="{fmt_vec3(f['origin'])}"
+      origin="{fmt_vec3(origin)}"
       normal="{fmt_vec3(f['normal'])}"
       lengthVector="{fmt_vec3(f['u'])}"
       widthVector="{fmt_vec3(f['v'])}"
       dimensions="{{ {f['dimensions'][0]:.6f}, {f['dimensions'][1]:.6f} }}"/>""")
     target_objects = ", ".join(f"Fracture{f['id']}" for f in fracs)
+    if matrix_mesh:
+        boxes_xml = (
+            f'    <Box name="source" xMin="{{ {lo[0] - pad[0]:.6g}, '
+            f'{lo[1] - pad[1]:.6g}, {lo[2] - pad[2]:.6g} }}"\n'
+            f'                        xMax="{{ {lo[0] + slab:.6g}, '
+            f'{hi[1] + pad[1]:.6g}, {hi[2] + pad[2]:.6g} }}"/>\n'
+            f'    <Box name="sink"   xMin="{{ {hi[0] - slab:.6g}, '
+            f'{lo[1] - pad[1]:.6g}, {lo[2] - pad[2]:.6g} }}"\n'
+            f'                       xMax="{{ {hi[0] + pad[0]:.6g}, '
+            f'{hi[1] + pad[1]:.6g}, {hi[2] + pad[2]:.6g} }}"/>')
+    else:
+        boxes_xml = (
+            f'    <Box name="source" xMin="{{ {-dom[0] / 2 - 0.01:.6g}, '
+            f'{-dom[1] / 2 - 0.01:.6g}, {-dom[2] / 2 - 0.01:.6g} }}"\n'
+            f'                        xMax="{{ {-dom[0] / 2 + cx:.6g}, '
+            f'{dom[1] / 2 + 0.01:.6g}, {dom[2] / 2 + 0.01:.6g} }}"/>\n'
+            f'    <Box name="sink"   xMin="{{ {dom[0] / 2 - cx - 0.01:.6g}, '
+            f'{-dom[1] / 2 - 0.01:.6g}, {-dom[2] / 2 - 0.01:.6g} }}"\n'
+            f'                       xMax="{{ {dom[0] / 2 + 0.01:.6g}, '
+            f'{dom[1] / 2 + 0.01:.6g}, {dom[2] / 2 + 0.01:.6g} }}"/>')
 
     xml = f"""<?xml version="1.0" ?>
 <Problem>
   <!-- Proof of concept (Option C): dfnWorks fracture network rebuilt as
        GEOS embedded discrete fractures (EDFM).
        Source: dfnWorks run in {job_dir.name} ({len(fracs)} fractures,
-       domain {dom[0]}x{dom[1]}x{dom[2]} m, h = {h} m). -->
+       domain {dom[0]}x{dom[1]}x{dom[2]} m, h = {h} m).{source_note} -->
   <Solvers
       gravityVector="{{ 0.0, 0.0, -9.81 }}">
     <SinglePhaseFVM
@@ -126,25 +195,13 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
   </Solvers>
 
   <Mesh>
-    <InternalMesh
-      name="matrix"
-      elementTypes="{{ C3D8 }}"
-      xCoords="{{ {-dom[0] / 2}, {dom[0] / 2} }}"
-      yCoords="{{ {-dom[1] / 2}, {dom[1] / 2} }}"
-      zCoords="{{ {-dom[2] / 2}, {dom[2] / 2} }}"
-      nx="{{ {n} }}"
-      ny="{{ {n} }}"
-      nz="{{ {n} }}"
-      cellBlockNames="{{ cb1 }}"/>
+{mesh_xml}
   </Mesh>
 
   <Geometry>
 {chr(10).join(rect_xml)}
 
-    <Box name="source" xMin="{{ {-dom[0] / 2 - 0.01:.6g}, {-dom[1] / 2 - 0.01:.6g}, {-dom[2] / 2 - 0.01:.6g} }}"
-                        xMax="{{ {-dom[0] / 2 + cx:.6g}, {dom[1] / 2 + 0.01:.6g}, {dom[2] / 2 + 0.01:.6g} }}"/>
-    <Box name="sink"   xMin="{{ {dom[0] / 2 - cx - 0.01:.6g}, {-dom[1] / 2 - 0.01:.6g}, {-dom[2] / 2 - 0.01:.6g} }}"
-                       xMax="{{ {dom[0] / 2 + 0.01:.6g}, {dom[1] / 2 + 0.01:.6g}, {dom[2] / 2 + 0.01:.6g} }}"/>
+{boxes_xml}
   </Geometry>
 
   <Events maxTime="50000">
@@ -171,7 +228,7 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
   <ElementRegions>
     <CellElementRegion
       name="RockMatrix"
-      cellBlocks="{{ cb1 }}"
+      cellBlocks="{{ {cell_block} }}"
       materialList="{{ water, rock }}"/>
     <SurfaceElementRegion
       name="Fracture"
@@ -257,6 +314,8 @@ def build_edfm_deck(job_dir: Path, out_dir: Path, aperture: float = 1.0e-4,
         "domain": dom,
         "h": h,
         "xml": str(xml_path),
+        "matrix_mesh": str(matrix_mesh or ""),
+        "matrix_bounds": bounds or "",
     }
 
 
@@ -266,9 +325,22 @@ def main() -> None:
                     help="dfnWorks output directory (params.txt + polys/)")
     ap.add_argument("--out", required=True, help="output directory")
     ap.add_argument("--aperture", type=float, default=1.0e-4)
+    ap.add_argument("--cells-per-side", type=int, default=20,
+                    help="matrix cells per side of a generated box (default 20)")
+    ap.add_argument("--matrix-mesh",
+                    help="use this VTK mesh as the rock matrix (route B: run "
+                         "on the user's own mesh instead of a generated box)")
+    ap.add_argument("--matrix-bounds", type=float, nargs=6,
+                    metavar=("XMIN", "XMAX", "YMIN", "YMAX", "ZMIN", "ZMAX"),
+                    help="bounding box of --matrix-mesh: the source/sink slabs "
+                         "are placed at its ends and the fracture rectangles are "
+                         "translated into it")
     args = ap.parse_args()
     summary = build_edfm_deck(Path(args.job_dir), Path(args.out),
-                              aperture=args.aperture)
+                              aperture=args.aperture,
+                              matrix_cells_per_side=args.cells_per_side,
+                              matrix_mesh=args.matrix_mesh,
+                              matrix_bounds=args.matrix_bounds)
     for k, v in summary.items():
         print(f"{k:>12}: {v}")
 
