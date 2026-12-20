@@ -385,6 +385,7 @@ behaviour compiles and passes MTest; `<MFront>` and `<Marmot>` run inside GEOS
 |---|---|
 | `docs/QUICKSTART.md` | serve the app + use the features (this machine & Windows step-by-step) |
 | `docs/SAMPLE_READINESS.md` | every sample: dependencies, Quick-process readiness, per-family verdicts |
+| `docs/AVAILABLE_MODELS.md` | one entry per Marmot/MFront model: properties, what really runs, what the panel over-lists |
 | `docs/ARCHITECTURE.md` | the engine layers + the compatibility model |
 | `docs/TESTING.md` | local make targets, the matrix runner, the allow-list |
 | `docs/BUILD.md` | one-command reproducible setup + platform install guides |
