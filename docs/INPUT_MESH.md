@@ -65,6 +65,14 @@ mesh's centre.
   (`Generating global Ids from VTK mesh`).
 * The deck references the mesh by **file name**, and the panel copies the file
   next to the deck before the run, so re-running is self-contained.
+* **The numerics change with the mesh.** The generated-box deck is written for a
+  small box: a direct solve, 5 %-thick pressure slabs, 50 000 s. On a
+  model-scale mesh (10⁵ cells, hundreds of metres) that aborts — so in this mode
+  the deck solves iteratively (`cg` + `amg`, `newtonMaxIter=20`,
+  `lineSearchAction=Attempt`), presses thin slabs inset by 10 % of the span, and
+  runs a few steps (`maxTime=5000`). Adjust `src`-level values in the deck
+  (`ConstantPermeability`, `PressurePorosity`, the two pressure scales) to your
+  rock before reading the numbers as physics.
 
 ---
 
