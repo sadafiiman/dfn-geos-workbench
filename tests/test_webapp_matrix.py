@@ -24,7 +24,8 @@ sys.path.insert(0, str(ROOT))
 from panel.config import Config  # noqa: E402
 from panel.jobs import stage_convert, stage_dfn_mesh  # noqa: E402
 from panel.webapp import (Panel, PanelServer, matrix_mesh_card)  # noqa: E402
-from panel.ingest import GENERATED_BOX  # noqa: E402
+from panel.ingest import (GENERATED_BOX, matrix_box_of,  # noqa: E402
+                          write_matrix_box)
 
 PARAMS_TXT = "24\n0.3\n0\n0\n6.0\n6.0\n6.0\n"
 POLY = """        4        2          0          0          0
@@ -100,6 +101,21 @@ class StageConvertTests(unittest.TestCase):
         self.assertEqual(staged.parent.name, "geos_case_edfm")
         bounds = [float(v) for v in edfm[edfm.index("--matrix-bounds") + 1:]]
         self.assertEqual(bounds, BOX)
+
+    def test_a_measured_extent_cached_beside_the_case_is_used(self):
+        # what the runner does on the first stage: measure once, cache the box,
+        # so the next stages never have to ask (this is the error the user hit:
+        # every sample with an uploaded mesh demanded a matrix_box)
+        write_matrix_box(self.case_dir, BOX)
+        self.assertEqual(matrix_box_of({}, self.case_dir), BOX)
+        edfm = self._edfm({"matrix_mesh": "pit.vtu"})
+        bounds = [float(v) for v in edfm[edfm.index("--matrix-bounds") + 1:]]
+        self.assertEqual(bounds, BOX)
+
+    def test_the_case_value_wins_over_the_cache(self):
+        write_matrix_box(self.case_dir, BOX)
+        self.assertEqual(matrix_box_of({"matrix_box": [1, 2, 3, 4, 5, 6]},
+                                       self.case_dir), [1, 2, 3, 4, 5, 6])
 
     def test_a_mesh_without_its_box_is_a_clear_error(self):
         with self.assertRaises(RuntimeError) as ctx:
@@ -183,6 +199,54 @@ class StageDfnMeshTests(unittest.TestCase):
         with self.assertRaises(StageBlocked) as ctx:
             stage_dfn_mesh(self.config, case, self.case_dir)
         self.assertIn("Read the extent", str(ctx.exception))
+
+
+class AutoMeasureTests(unittest.TestCase):
+    """No stage should ever fail because the extent was not measured."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.panel = Panel(home=self.root)
+        self.cid = self.panel.db.create_case("auto", "", {})
+        self.case_dir = self.root / "cases" / "auto"
+        self.case_dir.mkdir(parents=True)
+        (self.case_dir / "cave.vtu").write_bytes(b"<VTKFile/>")
+        self.case_dir.joinpath("logs").mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_the_runner_measures_the_extent_before_the_stage(self):
+        case = self.panel.db.get_case(self.cid)
+        log = self.case_dir / "logs" / "job_1.log"
+        measured = {}
+
+        def fake_measure(case_dir, mesh_rel, stream=None):
+            measured["mesh"] = mesh_rel
+            return [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+        self.panel.runner.measure_matrix_extent = fake_measure
+        self.panel.runner._ensure_matrix_extent(case, self.case_dir, log)
+        self.assertEqual(measured["mesh"], "cave.vtu")
+        self.assertEqual(matrix_box_of({}, self.case_dir),
+                         [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+        self.assertIn("mesh extent measured", log.read_text())
+
+    def test_nothing_is_measured_when_the_extent_is_known(self):
+        self.panel.db.update_case(self.cid, params={"matrix_box": [1, 2, 3, 4, 5, 6]})
+        called = []
+        self.panel.runner.measure_matrix_extent = lambda *a, **k: called.append(1)
+        self.panel.runner._ensure_matrix_extent(self.panel.db.get_case(self.cid),
+                                                self.case_dir,
+                                                self.case_dir / "logs" / "job_2.log")
+        self.assertEqual(called, [])
+
+    def test_a_failed_measurement_is_logged_not_crashed(self):
+        case = self.panel.db.get_case(self.cid)
+        log = self.case_dir / "logs" / "job_3.log"
+        self.panel.runner.measure_matrix_extent = lambda *a, **k: None
+        self.panel.runner._ensure_matrix_extent(case, self.case_dir, log)
+        self.assertFalse((self.case_dir / "matrix_box.json").exists())
 
 
 class MatrixCardTests(unittest.TestCase):

@@ -77,8 +77,8 @@ _BLANK_FAMILY = {"shape": "rect", "distribution": "constant",
                  "beta": 0.0}
 
 
-from .ingest import (GENERATED_BOX, matrix_mesh_choice,
-                     upload_meshes)   # route-B helpers
+from .ingest import (GENERATED_BOX, matrix_box_of, matrix_mesh_choice,
+                     upload_meshes, write_matrix_box)   # route-B helpers
 _BOX_FIELDS = ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
 
 
@@ -93,9 +93,10 @@ def matrix_mesh_card(case_id: int, params: dict, case_dir: Path) -> str:
     stored = str(params.get("matrix_mesh") or "").strip()
     choice = matrix_mesh_choice(params, case_dir)
     auto = choice if (choice and not stored) else ""
-    box = [str(v) for v in (params.get("matrix_box") or [])][:6]
+    measured = matrix_box_of(params, case_dir)
+    box = [str(v) for v in (measured or [])][:6]
     box += [""] * (6 - len(box))
-    box_set = bool(choice) and all(str(v).strip() for v in box)
+    box_set = bool(choice) and len(measured) == 6
 
     opts = [f'<option value="{GENERATED_BOX}"'
             f'{" selected" if stored == GENERATED_BOX else ""}>'
@@ -3606,7 +3607,10 @@ class Handler(BaseHTTPRequestHandler):
                 case_id, "That mesh is not in the case",
                 f"<code>{R.esc(mesh)}</code> was not found under the case "
                 "directory."))
-        box, _how = self._measure_mesh(panel, case, case_dir, src)
+        log = case_dir / "logs" / "mesh_extent.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        box = panel.runner.measure_matrix_extent(case_dir, mesh,
+                                                 log.open("a", encoding="utf-8"))
         if not box:
             log = case_dir / "logs" / "mesh_extent.log"
             tail = (log.read_text(errors="replace").splitlines()[-14:]
@@ -3622,51 +3626,8 @@ class Handler(BaseHTTPRequestHandler):
         params["matrix_mesh"] = mesh
         params["matrix_box"] = [float(v) for v in box]
         panel.db.update_case(case_id, params=params)
+        write_matrix_box(case_dir, box)          # also the cached copy
         self._redirect(f"/case/{case_id}")
-
-    def _measure_mesh(self, panel, case, case_dir: Path, src: Path):
-        """The mesh's extent, read here or measured by a one-step GEOS probe."""
-        from conversion.mesh_extent import (box_of_mesh, write_probe_deck,
-                                           bounds_from_probe_output)
-        box = box_of_mesh(src)
-        if box:
-            return box, "read from the file"
-        probe = case_dir / "mesh_probe"
-        probe.mkdir(parents=True, exist_ok=True)
-        staged = probe / src.name
-        if src.resolve() != staged.resolve():
-            shutil.copy2(src, staged)
-        write_probe_deck(probe, staged.name)
-        log = case_dir / "logs" / "mesh_extent.log"
-        log.parent.mkdir(parents=True, exist_ok=True)
-        from .jobs import STAGE_GEOS_RUN, stage_geos_run
-        probe_case = {"params": {"deck": "mesh_probe/mesh_probe.xml"}}
-        try:
-            cmd, env, cwd, _docker = stage_geos_run(panel.config, probe_case,
-                                                    case_dir)
-        except Exception as exc:              # noqa: BLE001 - shown to the user
-            log.write_text(f"{exc}\n", encoding="utf-8")
-            return None, str(exc)
-        # the stage function returns a *native* argv; the runner wraps it for
-        # docker (the path inside the image does not exist on the host)
-        backend, _image = panel.config.resolve_backend("geos")
-        if (backend == "docker"
-                or not Path(str(cmd[0])).exists()):
-            cmd, env = panel.runner._dockerize(list(cmd), env, case_dir,
-                                               STAGE_GEOS_RUN, probe_case)
-        with log.open("w", encoding="utf-8") as fh:
-            fh.write("$ " + " ".join(str(c) for c in cmd) + "\n")
-            fh.flush()
-            try:
-                subprocess.run(cmd, cwd=str(cwd), env=env, stdout=fh,
-                               stderr=subprocess.STDOUT, timeout=3600)
-            except (OSError, subprocess.SubprocessError) as exc:
-                fh.write(f"\n{exc}\n")
-        b = bounds_from_probe_output(probe)
-        if not b:
-            return None, "the probe produced no readable output"
-        return ([b["x"][0], b["x"][1], b["y"][0], b["y"][1],
-                 b["z"][0], b["z"][1]], "measured by GEOS")
 
     def action_upload(self, case_id: int):
         panel = self.panel

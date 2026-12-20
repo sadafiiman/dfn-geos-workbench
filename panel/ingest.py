@@ -284,6 +284,41 @@ UPLOAD_MESH_EXTS = {".vtu", ".vtm", ".vtk", ".pvtu", ".inp", ".exo", ".msh"}
 GENERATED_BOX = "none"
 
 
+# a measured extent is cached beside the case (a job thread cannot write the
+# panel database, and asking the user to press a button per case is worse)
+MATRIX_BOX_FILE = "matrix_box.json"
+
+
+def matrix_box_of(params: dict, case_dir: Path) -> list[float]:
+    """The mesh extent: the case's own value first, else the measured cache."""
+    box = (params or {}).get("matrix_box") or []
+    if len(box) == 6:
+        try:
+            return [float(v) for v in box]
+        except (TypeError, ValueError):
+            pass
+    path = Path(case_dir) / MATRIX_BOX_FILE
+    if path.is_file():
+        try:
+            import json as _json
+            box = _json.loads(path.read_text()).get("matrix_box") or []
+            if len(box) == 6:
+                return [float(v) for v in box]
+        except (OSError, ValueError, AttributeError):
+            pass
+    return []
+
+
+def write_matrix_box(case_dir: Path, box: list[float]) -> None:
+    """Cache a measured extent for later stages (and for the case page)."""
+    import json as _json
+    try:
+        (Path(case_dir) / MATRIX_BOX_FILE).write_text(
+            _json.dumps({"matrix_box": [float(v) for v in box]}, indent=2))
+    except OSError:
+        pass
+
+
 def matrix_mesh_choice(params: dict, case_dir: Path) -> str:
     """The mesh a case will run on: an explicit choice, else the single upload."""
     stored = str((params or {}).get("matrix_mesh") or "").strip()

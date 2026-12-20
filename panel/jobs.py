@@ -175,6 +175,7 @@ class JobRunner:
 
         label = model_label(case.get("params") or {})
         try:
+            self._ensure_matrix_extent(case, case_dir, log_path)
             builder = STAGES[job["stage"]]
             argv, env, cwd, use_shell = builder(self.config, case, case_dir)
             backend = job["backend"]
@@ -288,6 +289,87 @@ class JobRunner:
         except (OSError, subprocess.SubprocessError) as exc:
             print(f"warning: chown step failed: {exc}", flush=True)
 
+    def _ensure_matrix_extent(self, case: dict, case_dir: Path,
+                              log_path: Path) -> None:
+        """Measure the uploaded mesh's extent before a stage that needs it.
+
+        A case that runs on an uploaded mesh needs that mesh's bounding box:
+        stage 1 generates the DFN inside it, stage 2 places the fractures and
+        the source/sink slabs.  Asking for a button press per case is too much,
+        so the first stage that runs measures it once and caches it beside the
+        case (``matrix_box.json``).
+        """
+        from .ingest import (matrix_box_of, matrix_mesh_choice,
+                             write_matrix_box)
+        params = case.get("params") or {}
+        chosen = matrix_mesh_choice(params, case_dir)
+        if not chosen or len(matrix_box_of(params, case_dir)) == 6:
+            return
+        note = (f"\n# {chosen} is the matrix, so its extent is needed; the "
+                "panel cannot read every VTK layout itself, so GEOS reads the "
+                "file and the panel measures the ASCII copy it writes\n")
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a", encoding="utf-8") as fh:
+            fh.write(note)
+            fh.flush()
+            box = self.measure_matrix_extent(case_dir, chosen, fh)
+        if box:
+            write_matrix_box(case_dir, box)
+            with log_path.open("a", encoding="utf-8") as fh:
+                fh.write(f"# mesh extent measured: {box}\n")
+
+    def measure_matrix_extent(self, case_dir: Path, mesh_rel: str,
+                              stream=None) -> list[float] | None:
+        """The uploaded mesh's bounding box, measured without asking the user."""
+        from conversion.mesh_extent import (bounds_from_probe_output,
+                                            box_of_mesh, write_probe_deck)
+        import shutil as _shutil
+        src = Path(case_dir) / mesh_rel
+        if not src.is_file():
+            return None
+        box = box_of_mesh(src)                     # readable here? done
+        if box:
+            return box
+        probe = Path(case_dir) / "mesh_probe"
+        probe.mkdir(parents=True, exist_ok=True)
+        staged = probe / src.name
+        if src.resolve() != staged.resolve():
+            _shutil.copy2(src, staged)
+        write_probe_deck(probe, staged.name)
+        probe_case = {"params": {"deck": "mesh_probe/mesh_probe.xml"}}
+        try:
+            cmd, env, _cwd, _shell = stage_geos_run(self.config, probe_case,
+                                                    Path(case_dir))
+        except Exception as exc:                  # noqa: BLE001 - reported
+            if stream is not None:
+                stream.write(f"# probe could not start: {exc}\n")
+            return None
+        backend, _image = self.config.resolve_backend("geos")
+        if backend == "docker" or not Path(str(cmd[0])).exists():
+            cmd, env = self._dockerize(list(cmd), env, Path(case_dir),
+                                       STAGE_GEOS_RUN, probe_case)
+        target = stream
+        close = False
+        if target is None:
+            target = open(Path(case_dir) / "logs" / "mesh_extent.log",
+                          "a", encoding="utf-8")
+            close = True
+        try:
+            target.write(f"$ {' '.join(cmd)}\n")
+            target.flush()
+            subprocess.run(cmd, cwd=str(case_dir), env=env, stdout=target,
+                           stderr=subprocess.STDOUT, timeout=3600)
+        except (OSError, subprocess.SubprocessError) as exc:
+            target.write(f"\n{exc}\n")
+        finally:
+            if close:
+                target.close()
+        b = bounds_from_probe_output(probe)
+        if not b:
+            return None
+        return [b["x"][0], b["x"][1], b["y"][0], b["y"][1],
+                b["z"][0], b["z"][1]]
+
     def _dockerize(self, argv: list[str], env: dict, case_dir: Path,
                    stage: str, case: dict | None = None) -> tuple[list[str], dict]:
         """Wrap a native command into a docker run invocation."""
@@ -377,7 +459,8 @@ def stage_dfn_mesh(config: Config, case: dict, case_dir: Path):
     # the same network in the mesh.
     from .ingest import matrix_mesh_choice            # noqa: PLC0415
     chosen = matrix_mesh_choice(params, case_dir)
-    box = params.get("matrix_box") or []
+    from .ingest import matrix_box_of                  # noqa: PLC0415
+    box = matrix_box_of(params, case_dir)
     if chosen and len(box) != 6:
         # without the extent the DFN would be generated in the case's own
         # (small) domain while the mesh is kilometre-scale - dfnGen would spin
@@ -429,10 +512,8 @@ def stage_convert(config: Config, case: dict, case_dir: Path):
                     "--job-dir", str(job_dir), "--out", str(edfm_out)]
         # route B: run on the mesh the user uploaded instead of a generated box
         matrix = str(params.get("matrix_mesh") or "").strip()
-        try:
-            box = [float(v) for v in (params.get("matrix_box") or [])]
-        except (TypeError, ValueError):
-            box = []
+        from .ingest import matrix_box_of               # noqa: PLC0415
+        box = matrix_box_of(params, case_dir)
         from .ingest import GENERATED_BOX, matrix_mesh_choice  # noqa: PLC0415
         if matrix == GENERATED_BOX:
             matrix = ""                     # the user chose the generated box
