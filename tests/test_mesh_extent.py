@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Reading a mesh's extent (conversion/mesh_extent.py).
+
+The panel cannot decode VTK's appended + base64 + zlib layout with the standard
+library — only VTK/ParaView/GEOS can — so the reader covers what it *can* read
+(ASCII and binary VTK XML, legacy .vtk) and is honest about the rest; the panel
+then asks GEOS for an ASCII copy and measures that.
+
+Run from the workbench root:  python3 tests/test_mesh_extent.py
+"""
+from __future__ import annotations
+
+import base64
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from conversion import mesh_extent as ME  # noqa: E402
+
+ASCII_VTU = """<?xml version="1.0"?>
+<VTKFile type="UnstructuredGrid" byte_order="LittleEndian">
+ <UnstructuredGrid><Piece NumberOfPoints="3" NumberOfCells="1">
+  <PointData></PointData><CellData></CellData>
+  <Points><DataArray type="Float64" Name="Points" NumberOfComponents="3"
+                     format="ascii">
+   1 2 3   -1 0 5   4 -2 0
+  </DataArray></Points>
+ </Piece></UnstructuredGrid></VTKFile>
+"""
+
+LEGACY_VTK = """# vtk DataFile Version 3.0
+mesh
+ASCII
+DATASET UNSTRUCTURED_GRID
+POINTS 3 float
+0 0 0  10 20 30  -5 2 7
+CELLS 1 5
+4 0 1 2 2
+"""
+
+
+def binary_vtu(points: list[tuple[float, float, float]]) -> str:
+    flat = [v for p in points for v in p]
+    data = struct.pack(f"<{len(flat)}d", *flat)
+    blob = base64.b64encode(struct.pack("<I", len(data)) + data).decode()
+    return (f'<?xml version="1.0"?>\n<VTKFile type="UnstructuredGrid" '
+            f'byte_order="LittleEndian" header_type="UInt32">\n'
+            f' <UnstructuredGrid><Piece NumberOfPoints="{len(points)}" '
+            f'NumberOfCells="1">\n  <Points><DataArray type="Float64" '
+            f'Name="Points" NumberOfComponents="3" format="binary">\n{blob}\n'
+            f'  </DataArray></Points>\n </Piece></UnstructuredGrid></VTKFile>')
+
+
+class ReaderTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write(self, name: str, text: str) -> Path:
+        p = self.dir / name
+        p.write_text(text)
+        return p
+
+    def test_ascii_vtu(self):
+        self.assertEqual(ME.box_of_mesh(self._write("a.vtu", ASCII_VTU)),
+                         [-1.0, 4.0, -2.0, 2.0, 0.0, 5.0])
+
+    def test_binary_vtu(self):
+        p = self._write("b.vtu", binary_vtu([(1, 2, 3), (-4, 5, 6)]))
+        self.assertEqual(ME.box_of_mesh(p), [-4.0, 1.0, 2.0, 5.0, 3.0, 6.0])
+
+    def test_legacy_ascii_vtk(self):
+        self.assertEqual(ME.box_of_mesh(self._write("c.vtk", LEGACY_VTK)),
+                         [-5.0, 10.0, 0.0, 20.0, 0.0, 30.0])
+
+    def test_appended_base64_is_reported_unreadable(self):
+        # the shape of the file the GEOS probe exists for
+        text = ('<?xml version="1.0"?>\n<VTKFile type="UnstructuredGrid">\n'
+                '<UnstructuredGrid><Piece NumberOfPoints="2">\n<Points>'
+                '<DataArray type="Float64" Name="Points" NumberOfComponents="3"'
+                ' format="appended" offset="0"/></Points>\n'
+                '</Piece></UnstructuredGrid>\n'
+                '<AppendedData encoding="raw">_AAAA</AppendedData></VTKFile>')
+        self.assertIsNone(ME.box_of_mesh(self._write("d.vtu", text)))
+
+    def test_a_degenerate_or_broken_file_is_not_guessed(self):
+        self.assertIsNone(ME.box_of_mesh(self.dir / "missing.vtu"))
+        self.assertIsNone(ME.box_of_mesh(self._write("e.vtu", "<not-vtk/>")))
+        flat = ASCII_VTU.replace("1 2 3   -1 0 5   4 -2 0", "1 1 1 1 1 1 1 1 1")
+        self.assertIsNone(ME.box_of_mesh(self._write("flat.vtu", flat)))
+
+
+class ProbeTests(unittest.TestCase):
+    def test_the_probe_deck_targets_the_mesh_and_writes_ascii(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            deck = ME.write_probe_deck(Path(tmp) / "probe", "model.vtu")
+            text = deck.read_text()
+            self.assertIn('file="model.vtu"', text)
+            self.assertIn('name="matrix"', text)
+            self.assertIn('format="ascii"', text)
+            self.assertIn('cellBlocks="{ * }"', text)
+
+    def test_bounds_from_the_probe_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            probe = Path(tmp)
+            out = probe / "mesh_probe" / "000000" / "matrix"
+            out.mkdir(parents=True)
+            (out / "rank_0.vtu").write_text(ASCII_VTU)
+            self.assertEqual(ME.bounds_from_probe_output(probe),
+                             {"x": (-1.0, 4.0), "y": (-2.0, 2.0), "z": (0.0, 5.0)})
+
+    def test_no_output_is_no_answer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(ME.bounds_from_probe_output(Path(tmp)))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

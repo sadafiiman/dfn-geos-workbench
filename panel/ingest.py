@@ -274,3 +274,40 @@ def dfnworks_output_files(case_dir: Path) -> list[tuple[Path, str]]:
             arc = rel if prefix == "" else f"{prefix}/{rel}"
             files.setdefault(arc, p)
     return sorted(((p, arc) for arc, p in files.items()), key=lambda t: t[1])
+
+
+# meshes a case may run GEOS on instead of its generated box (route B): these
+# are the files a VTK-aware solver reads
+UPLOAD_MESH_EXTS = {".vtu", ".vtm", ".vtk", ".pvtu", ".inp", ".exo", ".msh"}
+# stored in a case's params as matrix_mesh when the user *chose* the generated
+# box even though a mesh is uploaded; absent means "use the single upload"
+GENERATED_BOX = "none"
+
+
+def matrix_mesh_choice(params: dict, case_dir: Path) -> str:
+    """The mesh a case will run on: an explicit choice, else the single upload."""
+    stored = str((params or {}).get("matrix_mesh") or "").strip()
+    if stored == GENERATED_BOX:
+        return ""
+    if stored:
+        return stored
+    cands = upload_meshes(case_dir)
+    return cands[0] if len(cands) == 1 else ""
+_MESH_STAGE_DIRS = ("output", "logs", "geos_case", "dfn_edfm")
+
+
+def upload_meshes(case_dir: Path) -> list[str]:
+    """Mesh files the *user* put in a case, relative paths, stage outputs out."""
+    case_dir = Path(case_dir)
+    out: list[str] = []
+    if not case_dir.is_dir():
+        return out
+    for p in sorted(case_dir.rglob("*")):
+        if not p.is_file() or p.suffix.lower() not in UPLOAD_MESH_EXTS:
+            continue
+        rel = p.relative_to(case_dir).as_posix()
+        top = rel.split("/")[0]
+        if top in ("output", "logs") or top.startswith(("geos_case", "dfn_edfm")):
+            continue
+        out.append(rel)
+    return out

@@ -419,15 +419,24 @@ def stage_convert(config: Config, case: dict, case_dir: Path):
             box = [float(v) for v in (params.get("matrix_box") or [])]
         except (TypeError, ValueError):
             box = []
+        from .ingest import GENERATED_BOX, matrix_mesh_choice  # noqa: PLC0415
+        if matrix == GENERATED_BOX:
+            matrix = ""                     # the user chose the generated box
+        elif not matrix:
+            # one uploaded mesh is unambiguous: use it rather than quietly
+            # solving the generated box (the result would be a cube)
+            matrix = matrix_mesh_choice(params, case_dir)
         if matrix:
             src = case_dir / matrix
             if not src.is_file():
                 raise RuntimeError(f"matrix_mesh {matrix!r} is not in the case")
             if len(box) != 6:
                 raise RuntimeError(
-                    "this case runs on an uploaded mesh, so it also needs "
-                    "matrix_box = [xmin, xmax, ymin, ymax, zmin, zmax] (the "
-                    "mesh's extent) - set both on the case page")
+                    "this case runs on an uploaded mesh, so it also needs the "
+                    "mesh's extent (matrix_box = xmin, xmax, ymin, ymax, zmin, "
+                    "zmax).  Open the case page, choose the mesh under "
+                    "'Matrix mesh' and press 'Read the extent' - the panel "
+                    "measures it for you (GEOS reads it when the panel cannot).")
             edfm_out.mkdir(parents=True, exist_ok=True)
             staged = edfm_out / src.name
             if src.resolve() != staged.resolve():

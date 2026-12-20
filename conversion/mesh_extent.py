@@ -1,0 +1,199 @@
+"""The bounding box of a mesh file — the extent a case needs for route B.
+
+A case that runs GEOS on an uploaded mesh must say where that mesh lives in
+space (see ``docs/INPUT_MESH.md``): stage 1 generates the fracture network
+inside that extent and stage 2 translates it into the mesh.
+
+VTK's *appended + base64 + zlib* layout cannot be decoded by a
+standard-library parser, so this module covers the files it can read directly
+(ASCII/binary VTK XML, legacy VTK) and the panel falls back to letting GEOS
+read the mesh and write an **ASCII** copy, which is parsed here.
+
+    python3 conversion/mesh_extent.py --mesh model.vtu          # print 6 bounds
+    python3 conversion/mesh_extent.py --mesh out.vtu --json
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import numpy as np
+
+# VTK XML types we can decode (the appended/base64+zlib case is *not* here on
+# purpose: only VTK/ParaView/GEOS can read those, hence the GEOS fallback)
+_XML_DTYPES = {"Float32": "f4", "Float64": "f8"}
+
+
+def _points_from_xml(text: str) -> np.ndarray | None:
+    """``<Points><DataArray>`` of a VTK XML file, or None if not readable."""
+    head = re.sub(r"<AppendedData\b[^>]*>.*?</AppendedData>", "<AppendedData/>",
+                  text, flags=re.S)
+    try:
+        root = ET.fromstring(head)
+    except ET.ParseError:
+        return None
+    points = root.find(".//Points/DataArray")
+    if points is None or points.get("Name") != "Points":
+        return None
+    fmt = (points.get("format") or "ascii").lower()
+    dt = _XML_DTYPES.get(points.get("type") or "Float64")
+    if dt is None:
+        return None
+    if fmt == "ascii":
+        body = (points.text or "").strip()
+        if not body:
+            return None
+        return np.array(body.split(), dtype=np.float64).reshape(-1, 3)
+    if fmt == "binary":
+        raw = base64.b64decode("".join((points.text or "").split()))
+        word = 4 if (points.get("header_type") or "UInt32") == "UInt32" else 8
+        n = int.from_bytes(raw[:word], "little")
+        return np.frombuffer(raw[word:word + n],
+                             dtype=(">" if root.get("byte_order", "").startswith("Big")
+                                    else "<") + dt).reshape(-1, 3)
+    return None                       # appended (VTK's own compressed layout)
+
+
+def _points_from_legacy_vtk(text: str) -> np.ndarray | None:
+    """``POINTS n <type>`` block of a legacy ASCII ``.vtk`` file."""
+    m = re.search(r"^POINTS\s+(\d+)\s+\w+\s*$", text, re.M)
+    if not m:
+        return None
+    count = int(m.group(1))
+    values: list[float] = []
+    for token in text[m.end():].split():
+        try:
+            values.append(float(token))
+        except ValueError:
+            break                      # CELLS / POINT_DATA / ...
+        if len(values) == 3 * count:
+            break
+    if len(values) < 3:
+        return None
+    return np.array(values, dtype=np.float64).reshape(-1, 3)
+
+
+def bounds_of_mesh(path: str | Path) -> dict | None:
+    """Per-axis ``(min, max)`` of a mesh, or None when it is not readable here."""
+    path = Path(path)
+    try:
+        text = path.read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return None
+    pts = (_points_from_legacy_vtk(text) if path.suffix.lower() == ".vtk"
+           else _points_from_xml(text))
+    if pts is None or not len(pts):
+        return None
+    lo, hi = pts.min(axis=0), pts.max(axis=0)
+    if not np.isfinite(lo).all() or not np.isfinite(hi).all() or (lo == hi).any():
+        return None
+    return {a: (float(lo[i]), float(hi[i])) for i, a in enumerate("xyz")}
+
+
+def box_of_mesh(path: str | Path) -> list[float] | None:
+    """The extent as ``[xmin, xmax, ymin, ymax, zmin, zmax]`` or None."""
+    b = bounds_of_mesh(path)
+    if not b:
+        return None
+    return [b["x"][0], b["x"][1], b["y"][0], b["y"][1], b["z"][0], b["z"][1]]
+
+
+# ------------------------------------------------------------------ probe ---
+PROBE_DECK = """<?xml version="1.0" ?>
+<Problem>
+  <!-- written by the panel: one step, no physics, only to let GEOS read a mesh
+       it can read and write an ASCII copy the panel can measure -->
+  <Solvers>
+    <SinglePhaseFVM name="SinglePhaseFlow" discretization="singlePhaseTPFA"
+                    targetRegions="{{ RockMatrix }}">
+      <LinearSolverParameters solverType="cg" preconditionerType="amg"
+                               krylovTol="1.0e-8"/>
+    </SinglePhaseFVM>
+  </Solvers>
+  <Mesh>
+    <VTKMesh name="matrix" file="{mesh_name}" useGlobalIds="0"/>
+  </Mesh>
+  <Geometry/>
+  <Events maxTime="0">
+    <PeriodicEvent name="outputs" timeFrequency="1"
+                   target="/Outputs/vtkOutput"/>
+  </Events>
+  <NumericalMethods>
+    <FiniteVolume>
+      <TwoPointFluxApproximation name="singlePhaseTPFA"/>
+    </FiniteVolume>
+  </NumericalMethods>
+  <ElementRegions>
+    <CellElementRegion name="RockMatrix" cellBlocks="{{ * }}"
+                       materialList="{{ water, rock }}"/>
+  </ElementRegions>
+  <Constitutive>
+    <CompressibleSinglePhaseFluid name="water" defaultDensity="1000"
+      defaultViscosity="0.001" referencePressure="0.0"
+      compressibility="5e-10" viscosidity="0.0"/>
+    <CompressibleSolidConstantPermeability name="rock"
+      solidModelName="nullSolid" porosityModelName="rockPorosity"
+      permeabilityModelName="rockPerm"/>
+    <NullModel name="nullSolid"/>
+    <PressurePorosity name="rockPorosity" defaultReferencePorosity="0.01"
+      referencePressure="0.0" compressibility="1.0e-9"/>
+    <ConstantPermeability name="rockPerm"
+      permeabilityComponents="{{ 5.0e-19, 5.0e-19, 5.0e-19 }}"/>
+  </Constitutive>
+  <FieldSpecifications>
+    <FieldSpecification name="initialPressure" initialCondition="1"
+      setNames="{{ all }}" objectPath="ElementRegions/RockMatrix"
+      fieldName="pressure" scale="0.0"/>
+  </FieldSpecifications>
+  <Outputs>
+    <VTK name="vtkOutput" format="ascii" plotFileRoot="mesh_probe"/>
+  </Outputs>
+</Problem>
+"""
+
+
+def write_probe_deck(probe_dir: str | Path, mesh_name: str) -> Path:
+    """Write the minimal deck that makes GEOS read *mesh_name*."""
+    probe_dir = Path(probe_dir)
+    probe_dir.mkdir(parents=True, exist_ok=True)
+    deck = probe_dir / "mesh_probe.xml"
+    deck.write_text(PROBE_DECK.format(mesh_name=mesh_name), encoding="utf-8")
+    return deck
+
+
+def bounds_from_probe_output(probe_dir: str | Path) -> dict | None:
+    """Bounds from the ASCII output the probe run wrote (newest .vtu)."""
+    probe_dir = Path(probe_dir)
+    vtus = sorted((p for p in probe_dir.rglob("*.vtu")), key=lambda p: p.stat().st_mtime,
+                  reverse=True)
+    for p in vtus:
+        b = bounds_of_mesh(p)
+        if b:
+            return b
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--mesh", required=True, help="mesh file to measure")
+    ap.add_argument("--json", action="store_true", help="print as JSON")
+    args = ap.parse_args(argv)
+    box = box_of_mesh(args.mesh)
+    if box is None:
+        print(f"not readable here (VTK's appended/base64 layout): {args.mesh}")
+        return 2
+    if args.json:
+        print(json.dumps({"box": box, "bounds": bounds_of_mesh(args.mesh)}))
+    else:
+        print(" ".join(repr(v) for v in box))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

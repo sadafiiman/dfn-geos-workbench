@@ -23,7 +23,8 @@ sys.path.insert(0, str(ROOT))
 
 from panel.config import Config  # noqa: E402
 from panel.jobs import stage_convert, stage_dfn_mesh  # noqa: E402
-from panel.webapp import Panel, PanelServer, matrix_mesh_card  # noqa: E402
+from panel.webapp import (Panel, PanelServer, matrix_mesh_card)  # noqa: E402
+from panel.ingest import GENERATED_BOX  # noqa: E402
 
 PARAMS_TXT = "24\n0.3\n0\n0\n6.0\n6.0\n6.0\n"
 POLY = """        4        2          0          0          0
@@ -65,11 +66,29 @@ class StageConvertTests(unittest.TestCase):
                                                       self.case_dir)
         return commands
 
-    def test_without_a_matrix_mesh_the_box_path_is_unchanged(self):
-        cmds = self._commands({})
-        edfm = [c for c in cmds if "poly_to_geos_edfm" in " ".join(c)][0]
+    def _edfm(self, params: dict):
+        cmds = self._commands(params)
+        return [c for c in cmds if "poly_to_geos_edfm" in " ".join(c)][0]
+
+    def test_choosing_the_generated_box_is_unchanged(self):
+        edfm = self._edfm({"matrix_mesh": GENERATED_BOX})
         self.assertNotIn("--matrix-mesh", edfm)
         self.assertNotIn("--matrix-bounds", edfm)
+
+    def test_a_single_uploaded_mesh_is_used_automatically(self):
+        # the user's complaint: a run kept coming back as a cube although a mesh
+        # was uploaded.  One uploaded mesh is unambiguous -> use it.
+        self.case_dir.joinpath("out.vtu").unlink(missing_ok=True)
+        edfm = self._edfm({"matrix_box": BOX})
+        self.assertIn("--matrix-mesh", edfm)
+        self.assertIn("--matrix-bounds", edfm)
+        self.assertEqual(Path(edfm[edfm.index("--matrix-mesh") + 1]).name,
+                         "pit.vtu")
+
+    def test_no_uploaded_mesh_keeps_the_box_path(self):
+        self.case_dir.joinpath("pit.vtu").unlink()
+        edfm = self._edfm({})
+        self.assertNotIn("--matrix-mesh", edfm)
 
     def test_the_mesh_and_its_box_reach_the_deck_builder(self):
         cmds = self._commands({"matrix_mesh": "pit.vtu", "matrix_box": BOX})
@@ -86,6 +105,7 @@ class StageConvertTests(unittest.TestCase):
         with self.assertRaises(RuntimeError) as ctx:
             self._commands({"matrix_mesh": "pit.vtu"})
         self.assertIn("matrix_box", str(ctx.exception))
+        self.assertIn("Read the extent", str(ctx.exception))
 
     def test_a_mesh_that_is_not_in_the_case_is_a_clear_error(self):
         with self.assertRaises(RuntimeError) as ctx:
@@ -149,6 +169,38 @@ class MatrixCardTests(unittest.TestCase):
             self.assertNotIn("full_mesh.inp", html)     # a stage output
             self.assertNotIn("⚠", html)                 # box is complete
 
+    def test_no_form_is_nested_inside_another(self):
+        # nested <form>s are invalid HTML: the browser drops the outer one and
+        # "Save" stops submitting the mesh and its extent
+        from html.parser import HTMLParser
+
+        class Nested(HTMLParser):
+            depth = 0
+            worst = 0
+
+            def handle_starttag(self, tag, attrs):
+                if tag == "form":
+                    self.depth += 1
+                    self.worst = max(self.worst, self.depth)
+
+            def handle_endtag(self, tag):
+                if tag == "form":
+                    self.depth -= 1
+
+        for params in ({}, {"matrix_mesh": "pit.vtu"},
+                       {"matrix_mesh": "pit.vtu",
+                        "matrix_box": [1, 2, 3, 4, 5, 6]},
+                       {"matrix_mesh": GENERATED_BOX}):
+            with self.subTest(params=params):
+                with tempfile.TemporaryDirectory() as tmp:
+                    case_dir = Path(tmp)
+                    (case_dir / "pit.vtu").write_bytes(b"x")
+                    html = matrix_mesh_card(7, params, case_dir)
+                    p = Nested()
+                    p.feed(html)
+                    self.assertEqual(p.depth, 0, "unbalanced forms")
+                    self.assertEqual(p.worst, 1, "a form is nested inside another")
+
     def test_a_mesh_with_an_incomplete_box_is_flagged(self):
         with tempfile.TemporaryDirectory() as tmp:
             case_dir = Path(tmp)
@@ -210,8 +262,9 @@ class MatrixRouteTests(unittest.TestCase):
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/case/{self.cid}",
                                     timeout=20) as resp:
             body = resp.read().decode()
-        self.assertIn("Run GEOS on an uploaded mesh", body)
+        self.assertIn("Matrix mesh", body)
         self.assertIn("pit.vtu", body)
+        self.assertIn("Read the extent", body)          # one-click measurement
 
 
 if __name__ == "__main__":

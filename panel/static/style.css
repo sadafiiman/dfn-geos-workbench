@@ -184,3 +184,9 @@ table.results .muted { font-size: 12px; }
                    border: 1px solid var(--line); border-radius: 6px;
                    padding: 5px 8px; font: inherit; width: 110px; }
 details.card > summary { cursor: pointer; }
+
+/* the case-page warning that GEOS would run a generated cube instead of the
+   uploaded mesh, and its one-click "measure the extent" button */
+.warn-card { border-color: var(--accent2); }
+.warn-card .btn { margin: 0 6px; }
+.inline-measure { display: inline; margin: 0; }
