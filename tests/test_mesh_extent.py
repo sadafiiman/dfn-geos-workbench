@@ -43,6 +43,23 @@ CELLS 1 5
 4 0 1 2 2
 """
 
+UCD_TET = """4 1 0 0 0
+1 -1.0 -2.0 0.0
+2  4.0 -2.0 0.0
+3 -1.0  2.0 0.0
+4 -1.0 -2.0 5.0
+1 1 tet 1 2 3 4
+"""
+
+UCD_SURFACE = """4 2 0 0 0
+1 0 0 0
+2 1 0 0
+3 1 1 0
+4 0 1 0
+1 1 tri 1 2 3
+2 1 tri 2 4 3
+"""
+
 
 def binary_vtu(points: list[tuple[float, float, float]]) -> str:
     flat = [v for p in points for v in p]
@@ -80,6 +97,27 @@ class ReaderTests(unittest.TestCase):
     def test_legacy_ascii_vtk(self):
         self.assertEqual(ME.box_of_mesh(self._write("c.vtk", LEGACY_VTK)),
                          [-5.0, 10.0, 0.0, 20.0, 0.0, 30.0])
+
+    def test_ucd_inp_is_measured_directly(self):
+        # an uploaded LaGriT .inp can be measured here, without asking GEOS
+        self.assertEqual(ME.box_of_mesh(self._write("m.inp", UCD_TET)),
+                         [-1.0, 4.0, -2.0, 2.0, 0.0, 5.0])
+
+    def test_ucd_inp_converts_to_geos_readable_vtu(self):
+        src = self._write("m.inp", UCD_TET)
+        dst = self.dir / "m.vtu"
+        ME.ucd_to_vtu(src, dst)
+        text = dst.read_text()
+        self.assertIn('<VTKFile type="UnstructuredGrid"', text)
+        self.assertIn("NumberOfPoints=\"4\"", text)
+        self.assertIn("NumberOfCells=\"1\"", text)
+        self.assertEqual(ME.box_of_mesh(dst), [-1.0, 4.0, -2.0, 2.0, 0.0, 5.0])
+
+    def test_a_surface_inp_is_not_a_matrix(self):
+        with self.assertRaises(ValueError) as ctx:
+            ME.ucd_to_vtu(self._write("surface.inp", UCD_SURFACE),
+                          self.dir / "surface.vtu")
+        self.assertIn("no volumetric cells", str(ctx.exception))
 
     def test_appended_base64_is_reported_unreadable(self):
         # the shape of the file the GEOS probe exists for

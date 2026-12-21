@@ -29,6 +29,19 @@ import numpy as np
 # purpose: only VTK/ParaView/GEOS can read those, hence the GEOS fallback)
 _XML_DTYPES = {"Float32": "f4", "Float64": "f8"}
 
+# AVS/UCD cells that make up a volumetric matrix; surface cells (tri/quad) are
+# not a matrix and are left out of the converted mesh.
+_UCD_3D_VTK_TYPES = {10, 12, 13, 14}          # tet, hex, wedge, pyramid
+
+
+def _read_avs_ucd_module():
+    """Import the sibling AVS/UCD reader in package and script mode."""
+    try:
+        from . import avs_ucd                              # noqa: PLC0415
+    except ImportError:                                    # pragma: no cover
+        import avs_ucd                                     # noqa: PLC0415
+    return avs_ucd
+
 
 def _points_from_xml(text: str) -> np.ndarray | None:
     """``<Points><DataArray>`` of a VTK XML file, or None if not readable."""
@@ -79,15 +92,29 @@ def _points_from_legacy_vtk(text: str) -> np.ndarray | None:
     return np.array(values, dtype=np.float64).reshape(-1, 3)
 
 
+def _points_from_ucd(path: Path) -> np.ndarray | None:
+    """Points of an AVS/UCD ``.inp`` mesh written by LaGriT."""
+    try:
+        mesh = _read_avs_ucd_module().read_avs_ucd(str(path))
+    except (OSError, ValueError):
+        return None
+    pts = mesh.points
+    return pts if pts is not None and len(pts) else None
+
+
 def bounds_of_mesh(path: str | Path) -> dict | None:
     """Per-axis ``(min, max)`` of a mesh, or None when it is not readable here."""
     path = Path(path)
-    try:
-        text = path.read_bytes().decode("utf-8", "replace")
-    except OSError:
-        return None
-    pts = (_points_from_legacy_vtk(text) if path.suffix.lower() == ".vtk"
-           else _points_from_xml(text))
+    suffix = path.suffix.lower()
+    if suffix == ".inp":
+        pts = _points_from_ucd(path)
+    else:
+        try:
+            text = path.read_bytes().decode("utf-8", "replace")
+        except OSError:
+            return None
+        pts = (_points_from_legacy_vtk(text) if suffix == ".vtk"
+               else _points_from_xml(text))
     if pts is None or not len(pts):
         return None
     lo, hi = pts.min(axis=0), pts.max(axis=0)
@@ -102,6 +129,52 @@ def box_of_mesh(path: str | Path) -> list[float] | None:
     if not b:
         return None
     return [b["x"][0], b["x"][1], b["y"][0], b["y"][1], b["z"][0], b["z"][1]]
+
+
+def ucd_to_vtu(src: str | Path, dst: str | Path) -> Path:
+    """Convert a volumetric AVS/UCD ``.inp`` mesh to a GEOS-readable ``.vtu``.
+
+    GEOS' ``VTKMesh`` generator reads VTK formats only — an uploaded ``.inp``
+    cannot be used as the matrix directly.  The LaGriT/AVS logger is already
+    understood here, so the panel translates it instead of silently falling
+    back to its generated box.  Only 3-D cells (tet/hex/wedge/pyramid) are
+    written: a surface ``.inp`` (e.g. ``full_mesh.inp``, triangles only) is not
+    a volumetric matrix and is rejected with a clear error.
+    """
+    src, dst = Path(src), Path(dst)
+    avs = _read_avs_ucd_module()
+    try:
+        mesh = avs.read_avs_ucd(str(src))
+    except OSError as exc:
+        raise ValueError(f"cannot read the INP mesh {src.name}: {exc}") from exc
+    blocks: dict[int, list[int]] = {}
+    ncells = 0
+    for ctype, nodes in zip(mesh.cell_types, mesh.cell_nodes):
+        spec = avs.CELL_TOKENS.get(ctype)
+        if spec is None:
+            continue
+        nnodes, vtk_type = spec
+        if vtk_type not in _UCD_3D_VTK_TYPES or len(nodes) < nnodes:
+            continue
+        blocks.setdefault(vtk_type, []).extend(int(n) for n in nodes[:nnodes])
+        ncells += 1
+    if not blocks:
+        kinds = ", ".join(sorted(set(mesh.cell_types))) or "no cells"
+        raise ValueError(
+            f"{src.name} has no volumetric cells ({kinds}): a matrix mesh must "
+            "contain tetrahedra, hexahedra, wedges or pyramids — a surface "
+            "mesh cannot be the rock matrix.")
+    try:
+        from .vtk_xml import write_vtu                          # noqa: PLC0415
+    except ImportError:                                        # pragma: no cover
+        from vtk_xml import write_vtu                          # noqa: PLC0415
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    write_vtu(dst, mesh.points,
+              [(vtk_type, nodes) for vtk_type, nodes in blocks.items()],
+              point_data={"GlobalIds": np.arange(len(mesh.points),
+                                                dtype=np.int64)},
+              cell_data={"GlobalIds": np.arange(ncells, dtype=np.int64)})
+    return dst
 
 
 # ------------------------------------------------------------------ probe ---
