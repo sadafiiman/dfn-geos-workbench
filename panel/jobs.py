@@ -89,6 +89,11 @@ _LOG_HINTS = (
      "The nonlinear solver did not converge. With a plastic behaviour, reduce "
      "the load step (forceDt) or loosen the tolerance; with an elastic one, "
      "check the boundary conditions of the deck."),
+    ("no intersecting fractures",
+     "The fracture network generated no intersections, so dfnGen stopped. "
+     "For an uploaded mesh, make the fracture sizes suit the mesh extent "
+     "(Quick process scales the default network automatically) — or increase "
+     "the fracture count / sizes or shrink the domain on the Edit DFN page."),
 )
 
 
@@ -494,6 +499,21 @@ def stage_dfn_mesh(config: Config, case: dict, case_dir: Path):
                     abs(float(box[5]) - float(box[4]))]
             if all(s > 0 for s in span):
                 params = dict(params, domain=span)
+                # Route B only needs polys/: keep every accepted fracture even
+                # when the network has isolated members (dfnGen otherwise
+                # aborts on "no intersecting fractures").  An explicitly saved
+                # setting still wins.
+                if params.get("keep_isolated_fractures") is None:
+                    params["keep_isolated_fractures"] = True
+                # A quick-process mesh upload has no DFN parameters; the
+                # 6 m-box defaults (2 m fractures) are invisible in a
+                # kilometre-scale mesh, so scale them to the mesh extent.
+                if not params.get("families") and not params.get("fractures"):
+                    from .pipeline import DEFAULT_FAMILIES   # noqa: PLC0415
+                    scale = min(span) / 6.0
+                    params["families"] = [
+                        dict(f, constant=float(f.get("constant", 2.0)) * scale)
+                        for f in DEFAULT_FAMILIES]
         except (TypeError, ValueError):
             pass
     driver = write_driver_script(

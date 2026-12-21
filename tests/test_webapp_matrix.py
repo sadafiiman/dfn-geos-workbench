@@ -212,6 +212,29 @@ class StageDfnMeshTests(unittest.TestCase):
         self.assertIn('"value"] = [7.0, 8.0, 9.0]', driver)
         self.assertIn("mesh_network", driver)
 
+    def test_a_quick_mesh_only_upload_gets_extent_scaled_defaults(self):
+        # a bare mesh upload has no DFN parameters: the 6 m-box defaults (2 m
+        # fractures) would be invisible in a 100x100x30 m mesh and dfnGen would
+        # stop with "no intersecting fractures".  Scale them and keep isolated
+        # fractures so route B always produces a network.
+        case = {"name": "c1", "params": {"matrix_box": BOX}}
+        cmd, _env, _dir, _docker = stage_dfn_mesh(self.config, case,
+                                                  self.case_dir)
+        driver = Path(cmd[-1]).read_text()
+        self.assertIn("constant=10.0", driver)         # 2 m * (30 m / 6 m)
+        self.assertIn("keepIsolatedFractures']['value'] = 1", driver)
+
+    def test_explicit_network_settings_are_not_rescaled(self):
+        case = {"name": "c1", "params": {
+            "matrix_box": BOX, "keep_isolated_fractures": False,
+            "families": [{"shape": "rect", "distribution": "constant",
+                          "constant": 3.0, "probability": 1.0}]}}
+        cmd, _env, _dir, _docker = stage_dfn_mesh(self.config, case,
+                                                  self.case_dir)
+        driver = Path(cmd[-1]).read_text()
+        self.assertIn("constant=3.0", driver)
+        self.assertIn("keepIsolatedFractures']['value'] = 0", driver)
+
     def test_a_chosen_mesh_without_its_extent_is_refused_early(self):
         # otherwise dfnGen spins forever placing model-sized fractures in the
         # case's own small domain (the run that took 300 s and never finished)
