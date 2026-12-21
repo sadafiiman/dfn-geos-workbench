@@ -51,7 +51,13 @@ mesh's centre.
 ## 3. Requirements and caveats
 
 * **The mesh must be volumetric** (tets/hexes). 677,790 tetrahedra is fine; a
-  surface mesh is not a matrix.
+  surface mesh is not a matrix (a triangulated `full_mesh.inp` is rejected
+  with that reason).
+* **AVS/UCD `.inp` meshes are translated automatically.** LaGriT/dfnWorks
+  write `.inp`, which GEOS' `VTKMesh` cannot read; the panel reads its extent
+  directly and converts it to `.vtu` beside the deck before the run (both for
+  an uploaded matrix mesh and for a `<VTKMesh file="….inp">` in an uploaded
+  XML deck). No manual conversion step is needed.
 * **No fields are needed from the mesh.** Permeability and porosity come from
   the deck's constitutive block (`ConstantPermeability`,
   `PressurePorosity`) — that is why the swap is only the `<Mesh>` block and the

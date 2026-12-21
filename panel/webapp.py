@@ -1962,7 +1962,9 @@ class Handler(BaseHTTPRequestHandler):
           <p class="muted">Recognised: <code>full_mesh.inp</code>,
              <code>params.txt</code>, <code>polys/</code>,
              <code>dfm_mesh/dfm_tet_mesh.inp</code>, <code>dfn_driver.py</code>,
-             GEOS <code>*.xml</code>/<code>*.vtm</code>/<code>*.vtu</code>.
+             GEOS <code>*.xml</code>/<code>*.vtm</code>/<code>*.vtu</code>, and
+             an uploaded volumetric <code>*.inp</code> mesh (used as the
+             matrix — converted to <code>.vtu</code> for GEOS automatically).
              GEOS solver: <b>{geos_note}</b>.</p>
           <button class="btn primary">Process</button>
         </form>

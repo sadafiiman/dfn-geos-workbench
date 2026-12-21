@@ -181,6 +181,9 @@ def detect_action(files: list[str], geos_configured: bool,
     elif any(f.endswith(".xml") for f in low):
         action, why = "geos", ("found GEOS XML but no runnable deck "
                                "(only <Included> fragments?)")
+    elif has_mesh:
+        action, why = "full", ("found a mesh file (running the full pipeline "
+                               "on that mesh)")
     else:
         action, why = "full", "no recognisable inputs (running the full pipeline)"
 
