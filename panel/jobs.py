@@ -341,6 +341,15 @@ class JobRunner:
         box = box_of_mesh(src)                     # readable here? done
         if box:
             return box
+        if src.suffix.lower() == ".inp":
+            # GEOS cannot read AVS/UCD .inp at all, so the VTK probe cannot
+            # help here: report why the panel could not parse it instead.
+            if stream is not None:
+                stream.write(
+                    f"# could not measure {src.name}: no coordinates/cells could "
+                    "be read from this AVS/UCD .inp mesh (check its header and "
+                    "node/element lines).\n")
+            return None
         probe = Path(case_dir) / "mesh_probe"
         probe.mkdir(parents=True, exist_ok=True)
         staged = probe / src.name

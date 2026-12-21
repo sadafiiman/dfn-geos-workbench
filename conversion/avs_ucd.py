@@ -57,9 +57,9 @@ def read_avs_ucd(path: str) -> UcdMesh:
 
     with open(path) as fh:
         header = fh.readline().split()
-        if len(header) >= 2:
+        try:
             n_nodes_declared, n_cells_declared = int(header[0]), int(header[1])
-        else:  # pragma: no cover - defensive
+        except (ValueError, IndexError):
             n_nodes_declared, n_cells_declared = -1, -1
 
         for raw in fh:
@@ -69,29 +69,45 @@ def read_avs_ucd(path: str) -> UcdMesh:
             tok = line.split()
             if len(tok) < 4:
                 continue
-            try:
-                nid = int(tok[0])
-            except ValueError:
-                continue
-            # element line? (a cell-type token appears among the first fields)
+            # The first field is normally the 1-based id, but some LaGriT /
+            # model exports pad missing numeric columns with "**" (e.g.
+            # "<id> ** tet 1 2 3 4").  Detect the cell-type token first and
+            # tolerate non-numeric material/id fields instead of aborting the
+            # whole mesh on int("**").
             token = None
-            for cand in tok[1:4]:
+            ti = -1
+            for j, cand in enumerate(tok[:4]):
                 if cand.lower() in CELL_TOKENS:
                     token = cand.lower()
+                    ti = j
                     break
             if token is not None:
                 # LaGriT layout: <cell-id> <material> <token> <n1> ...
-                before = tok[1:tok.index(token) if token in tok else 2]
-                material = int(before[-1]) if before else 0
-                rest = tok[tok.index(token) + 1:]
-            elif _is_float(tok[1]) and _is_float(tok[2]) and _is_float(tok[3]) \
-                    and len(tok) in (4, 5):
-                # node line: id x y z [optional extra]
-                if nid not in nodes:
-                    nodes[nid] = (float(tok[1]), float(tok[2]), float(tok[3]))
-                    order.append(nid)
-                continue
+                material = 0
+                for v in reversed(tok[1:ti]):
+                    try:
+                        material = int(v)
+                        break
+                    except ValueError:
+                        continue
+                rest = tok[ti + 1:]
+                try:
+                    nid = int(tok[0])
+                except ValueError:
+                    nid = len(cell_types) + 1
             else:
+                try:
+                    nid = int(tok[0])
+                except ValueError:
+                    continue
+                if _is_float(tok[1]) and _is_float(tok[2]) \
+                        and _is_float(tok[3]) and len(tok) in (4, 5):
+                    # node line: id x y z [optional extra]
+                    if nid not in nodes:
+                        nodes[nid] = (float(tok[1]), float(tok[2]),
+                                      float(tok[3]))
+                        order.append(nid)
+                    continue
                 # standard AVS layout: <cell-id> <material> <n1> ... <nk>
                 try:
                     material = int(tok[1])
@@ -126,7 +142,14 @@ def read_avs_ucd(path: str) -> UcdMesh:
 
     pts = np.array([nodes[i] for i in order], dtype=np.float64)
     remap = {nid: k for k, nid in enumerate(order)}
-    cell_nodes = [[remap[i] for i in cell] for cell in cell_nodes]
+    # A cell referencing a node that was never defined (truncated file, "**"
+    # placeholder in the node list) is dropped instead of raising KeyError.
+    keep = [i for i, nodes_i in enumerate(cell_nodes)
+            if all(n in remap for n in nodes_i)]
+    cell_types = [cell_types[i] for i in keep]
+    cell_nodes = [[remap[i] for i in cell_nodes[k]] for k in keep]
+    cell_materials = [cell_materials[i] for i in keep]
+    cell_ids = [cell_ids[i] for i in keep]
     return UcdMesh(points=pts,
                    cell_types=cell_types,
                    cell_nodes=cell_nodes,

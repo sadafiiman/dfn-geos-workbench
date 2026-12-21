@@ -60,6 +60,15 @@ UCD_SURFACE = """4 2 0 0 0
 2 1 tri 2 4 3
 """
 
+# Some LaGriT/model exports pad missing id/material columns with "**".
+UCD_STARS = """4 1 0 0 0
+1 0 0 0
+2 10 0 0
+3 0 20 0
+4 0 0 30
+** ** tet 1 2 3 4
+"""
+
 
 def binary_vtu(points: list[tuple[float, float, float]]) -> str:
     flat = [v for p in points for v in p]
@@ -112,6 +121,13 @@ class ReaderTests(unittest.TestCase):
         self.assertIn("NumberOfPoints=\"4\"", text)
         self.assertIn("NumberOfCells=\"1\"", text)
         self.assertEqual(ME.box_of_mesh(dst), [-1.0, 4.0, -2.0, 2.0, 0.0, 5.0])
+
+    def test_ucd_inp_with_star_placeholders_is_read(self):
+        src = self._write("stars.inp", UCD_STARS)
+        self.assertEqual(ME.box_of_mesh(src), [0.0, 10.0, 0.0, 20.0, 0.0, 30.0])
+        dst = self.dir / "stars.vtu"
+        ME.ucd_to_vtu(src, dst)
+        self.assertIn('NumberOfCells="1"', dst.read_text())
 
     def test_a_surface_inp_is_not_a_matrix(self):
         with self.assertRaises(ValueError) as ctx:
