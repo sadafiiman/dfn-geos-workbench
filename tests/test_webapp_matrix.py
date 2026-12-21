@@ -308,6 +308,24 @@ class MatrixCardTests(unittest.TestCase):
             self.assertNotIn("full_mesh.inp", html)     # a stage output
             self.assertNotIn("⚠", html)                 # box is complete
 
+    def test_geos_result_vtms_are_not_mistaken_for_uploaded_meshes(self):
+        # a run-geos-only sample writes vtkOutput/000001.vtm + vtkOutput.pvd;
+        # those must not trigger "a mesh is uploaded here but not used"
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp)
+            (case_dir / "pit.vtu").write_bytes(b"x")
+            out = case_dir / "vtkOutput"
+            out.mkdir()
+            (out / "000001.vtm").write_text("<VTKFile/>")
+            (out / "000002.vtm").write_text("<VTKFile/>")
+            (case_dir / "vtkOutput.pvd").write_text("<VTKFile/>")
+            (case_dir / "mesh_probe").mkdir()
+            (case_dir / "mesh_probe" / "000000.vtm").write_text("<VTKFile/>")
+            html = matrix_mesh_card(7, {}, case_dir)
+            self.assertIn('<option value="pit.vtu"', html)
+            self.assertNotIn("vtkOutput", html)
+            self.assertNotIn("mesh_probe", html)
+
     def test_no_form_is_nested_inside_another(self):
         # nested <form>s are invalid HTML: the browser drops the outer one and
         # "Save" stops submitting the mesh and its extent

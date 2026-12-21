@@ -338,6 +338,26 @@ _MESH_STAGE_DIRS = ("output", "logs", "geos_case", "dfn_edfm")
 _PANEL_DIRS = ("mesh_probe",)
 
 
+def _is_geos_result_mesh(case_dir: Path, p: Path) -> bool:
+    """True when a mesh-looking file is really a GEOS output timeseries.
+
+    GEOS writes its VTK output as ``<plotRoot>.pvd`` plus ``<plotRoot>/00000N.../
+    *.vtu|.vtm``.  Those are results, not an uploaded matrix mesh: counting
+    them made a run-geos-only sample claim "a mesh is uploaded here but not
+    used as the matrix".
+    """
+    rel = p.relative_to(case_dir)
+    for i in range(1, len(rel.parts)):
+        anc = case_dir.joinpath(*rel.parts[:i])
+        if (case_dir / f"{anc.name}.pvd").is_file() or \
+                (anc / f"{anc.name}.pvd").is_file() or \
+                any(anc.glob("*.pvd")):
+            return True
+    if any(part.isdigit() and len(part) >= 4 for part in rel.parts[:-1]):
+        return True
+    return False
+
+
 def upload_meshes(case_dir: Path) -> list[str]:
     """Mesh files the *user* put in a case, relative paths, stage outputs out."""
     case_dir = Path(case_dir)
@@ -351,6 +371,8 @@ def upload_meshes(case_dir: Path) -> list[str]:
         top = rel.split("/")[0]
         if top in _MESH_STAGE_DIRS[:2] + _PANEL_DIRS \
                 or top.startswith(("geos_case", "dfn_edfm")):
+            continue
+        if _is_geos_result_mesh(case_dir, p):
             continue
         out.append(rel)
     return out

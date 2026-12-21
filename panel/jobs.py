@@ -1376,7 +1376,12 @@ def collect_artifacts(stage: str, case_dir: Path, config: Config, rc: int) -> di
             if p in seen:
                 continue
             seen.add(p)
-            keep.append(str(p.relative_to(case_dir)))
+            rel = p.relative_to(case_dir)
+            # the extent-probe output is a diagnostic mesh, not a simulation
+            # result: keep it out of the Results table / time-series choice
+            if rel.name == "mesh_probe.pvd" or "mesh_probe" in rel.parts:
+                continue
+            keep.append(str(rel))
         details["plots"] = keep[:40]
         if (case_dir / "run_geos.sh").is_file():
             details["launch_script"] = "run_geos.sh"

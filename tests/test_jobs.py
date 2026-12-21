@@ -321,6 +321,20 @@ class ConstitutiveStageTests(unittest.TestCase):
         self.assertEqual(det["time_series"], "new__regions.pvd")
         self.assertEqual(det["paraview"][0], "new__regions.pvd")
 
+    def test_the_mesh_probe_output_is_not_a_simulation_result(self):
+        tmp = Path(tempfile.mkdtemp(prefix="wb-art-"))
+        (tmp / "dfn_edfm.pvd").write_text("x")
+        (tmp / "mesh_probe.pvd").write_text("x")
+        (tmp / "mesh_probe").mkdir()
+        (tmp / "mesh_probe" / "000001.vtm").write_text("x")
+        os.utime(tmp / "dfn_edfm.pvd", (1000, 1000))
+        os.utime(tmp / "mesh_probe.pvd", (3000, 3000))   # newer than the run
+        det = jobs.collect_artifacts(jobs.STAGE_GEOS_RUN, tmp, None, 0)
+        self.assertEqual(det["time_series"], "dfn_edfm.pvd")
+        self.assertNotIn("mesh_probe.pvd", det["plots"])
+        self.assertFalse(any(p.startswith("mesh_probe/")
+                             for p in det["plots"]))
+
     def test_per_region_marmot_uses_the_materials_image(self):
         """A __regions.xml case must run in dfn-geos-mat, not plain dfn-geos."""
         runner = jobs.JobRunner(self.Config(), _FakeDB(), self.case_dir)
