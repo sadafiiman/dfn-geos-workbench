@@ -519,9 +519,12 @@ def _stage_matrix_mesh(src: Path, out_dir: Path) -> Path:
         try:
             ucd_to_vtu(src, staged)
         except ValueError as exc:
-            raise RuntimeError(
-                f"the uploaded mesh {src.name!r} cannot be used as the rock "
-                f"matrix: {exc}") from exc
+            raise StageBlocked(
+                BLOCKED_CONFIG,
+                f"The uploaded mesh {src.name!r} cannot be used as the rock "
+                f"matrix: {exc} Upload a volumetric mesh (tetrahedra/hexahedra "
+                "in .vtu/.vtk or a volumetric .inp), or pick the generated box "
+                "in the Matrix mesh card on the case page.") from exc
         return staged
     staged = out_dir / src.name
     if src.resolve() != staged.resolve():
@@ -566,9 +569,14 @@ def stage_convert(config: Config, case: dict, case_dir: Path):
         if matrix:
             src = case_dir / matrix
             if not src.is_file():
-                raise RuntimeError(f"matrix_mesh {matrix!r} is not in the case")
+                raise StageBlocked(
+                    BLOCKED_FILES,
+                    f"The matrix mesh {matrix!r} is not in this case. Upload it "
+                    "to the case again, or choose another mesh in the Matrix "
+                    "mesh card on the case page.")
             if len(box) != 6:
-                raise RuntimeError(
+                raise StageBlocked(
+                    BLOCKED_CONFIG,
                     "this case runs on an uploaded mesh, so it also needs the "
                     "mesh's extent (matrix_box = xmin, xmax, ymin, ymax, zmin, "
                     "zmax).  Open the case page, choose the mesh under "
@@ -1196,7 +1204,8 @@ def _convert_deck_inp_meshes(xml: Path, case_dir: Path) -> None:
                 raise StageBlocked(
                     BLOCKED_CONFIG,
                     f"The deck's <VTKMesh> points at {ref!r}, which cannot be "
-                    f"used as the matrix: {exc}") from exc
+                    f"used as the matrix: {exc} Point the deck at a volumetric "
+                    "mesh (.vtu/.vtk or a volumetric .inp) instead.") from exc
             try:
                 new_ref = dst.relative_to(path.parent).as_posix()
             except ValueError:
