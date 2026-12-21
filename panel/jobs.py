@@ -503,6 +503,32 @@ def stage_dfn_mesh(config: Config, case: dict, case_dir: Path):
     return [python, str(driver)], _base_env(config), case_dir, False
 
 
+def _stage_matrix_mesh(src: Path, out_dir: Path) -> Path:
+    """Put the uploaded matrix mesh next to the deck in a GEOS-readable form.
+
+    VTK files are copied as-is.  An AVS/UCD ``.inp`` mesh (LaGriT's format,
+    which GEOS' ``VTKMesh`` cannot read) is translated to ``.vtu``; otherwise
+    the deck would point GEOS at a file it rejects, or the panel would fall
+    back to its generated box (the "everything is a cube" failure).
+    """
+    src = Path(src)
+    out_dir = Path(out_dir)
+    if src.suffix.lower() == ".inp":
+        from conversion.mesh_extent import ucd_to_vtu       # noqa: PLC0415
+        staged = out_dir / (src.stem + ".vtu")
+        try:
+            ucd_to_vtu(src, staged)
+        except ValueError as exc:
+            raise RuntimeError(
+                f"the uploaded mesh {src.name!r} cannot be used as the rock "
+                f"matrix: {exc}") from exc
+        return staged
+    staged = out_dir / src.name
+    if src.resolve() != staged.resolve():
+        shutil.copy2(src, staged)
+    return staged
+
+
 def stage_convert(config: Config, case: dict, case_dir: Path):
     """Convert dfnWorks outputs into a GEOS case (VTM + XML decks).
 
@@ -549,9 +575,7 @@ def stage_convert(config: Config, case: dict, case_dir: Path):
                     "'Matrix mesh' and press 'Read the extent' - the panel "
                     "measures it for you (GEOS reads it when the panel cannot).")
             edfm_out.mkdir(parents=True, exist_ok=True)
-            staged = edfm_out / src.name
-            if src.resolve() != staged.resolve():
-                shutil.copy2(src, staged)
+            staged = _stage_matrix_mesh(src, edfm_out)
             edfm_cmd += ["--matrix-mesh", str(staged),
                          "--matrix-bounds", *[repr(v) for v in box]]
         commands.append(edfm_cmd)
@@ -1119,6 +1143,72 @@ def _guard_compat(xml: Path, family: str, model_id: str = "") -> None:
         raise StageBlocked(BLOCKED_UNSUPPORTED, verdict.message)
 
 
+_VTK_MESH_RE = re.compile(
+    r'(<VTKMesh\b[^>]*?\bfile\s*=\s*")([^"]+)(")', re.S | re.I)
+
+
+def _convert_deck_inp_meshes(xml: Path, case_dir: Path) -> None:
+    """Make ``<VTKMesh file="*.inp">`` decks runnable on their own input.
+
+    A user who uploads an XML deck for "Run GEOS only" may point its matrix at
+    an AVS/UCD ``.inp`` mesh (LaGriT's format).  GEOS cannot read that format,
+    so the panel translates the referenced mesh to ``.vtu`` beside it and
+    rewrites the reference in the deck (and its ``<Included>`` files).  The
+    run then really works on the uploaded mesh instead of a generated box.
+    """
+    xml = Path(xml)
+    case_dir = Path(case_dir)
+    seen: set[Path] = set()
+    stack = [xml]
+    while stack:
+        path = stack.pop()
+        try:
+            resolved = path.resolve()
+        except OSError:
+            continue
+        if resolved in seen or not path.is_file():
+            continue
+        seen.add(resolved)
+        try:
+            text = path.read_text(errors="ignore")
+        except OSError:
+            continue
+        for ref in _INCLUDE_RE.findall(text):
+            if ref.lower().endswith(".xml"):
+                stack.append(path.parent / ref)
+        changed = False
+
+        def repl(match: re.Match) -> str:
+            nonlocal changed
+            ref = match.group(2).strip()
+            if not ref.lower().endswith(".inp"):
+                return match.group(0)
+            src = path.parent / ref
+            if not src.is_file():
+                src = case_dir / ref
+            if not src.is_file():
+                return match.group(0)
+            try:
+                from conversion.mesh_extent import ucd_to_vtu  # noqa: PLC0415
+                dst = src.with_suffix(".vtu")
+                ucd_to_vtu(src, dst)
+            except (OSError, ValueError) as exc:
+                raise StageBlocked(
+                    BLOCKED_CONFIG,
+                    f"The deck's <VTKMesh> points at {ref!r}, which cannot be "
+                    f"used as the matrix: {exc}") from exc
+            try:
+                new_ref = dst.relative_to(path.parent).as_posix()
+            except ValueError:
+                new_ref = Path(os.path.relpath(dst, path.parent)).as_posix()
+            changed = True
+            return match.group(1) + new_ref + match.group(3)
+
+        new_text = _VTK_MESH_RE.sub(repl, text)
+        if changed and new_text != text:
+            path.write_text(new_text, encoding="utf-8")
+
+
 def stage_geos_run(config: Config, case: dict, case_dir: Path):
     """Run GEOS on the generated or uploaded input deck.
 
@@ -1204,6 +1294,7 @@ def stage_geos_run(config: Config, case: dict, case_dir: Path):
                          f"prep {xml.name}\n")
                 for line in res.report:
                     fh.write(f"  {line}\n")
+    _convert_deck_inp_meshes(xml, case_dir)
     missing = _missing_input_files(xml, case_dir)
     if missing:
         raise StageBlocked(BLOCKED_FILES,

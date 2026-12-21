@@ -38,6 +38,14 @@ POLY = """        4        2          0          0          0
 """
 BOX = [100.0, 200.0, 100.0, 200.0, -50.0, -20.0]
 
+UCD_TET = """4 1 0 0 0
+1 100.0 100.0 -50.0
+2 200.0 100.0 -50.0
+3 100.0 200.0 -50.0
+4 100.0 100.0 -20.0
+1 1 tet 1 2 3 4
+"""
+
 
 def make_case_dir(root: Path, name: str = "c1") -> Path:
     """A case directory holding dfnWorks outputs + an uploaded mesh."""
@@ -90,6 +98,19 @@ class StageConvertTests(unittest.TestCase):
         self.case_dir.joinpath("pit.vtu").unlink()
         edfm = self._edfm({})
         self.assertNotIn("--matrix-mesh", edfm)
+
+    def test_an_uploaded_inp_matrix_mesh_is_converted_to_vtu(self):
+        # GEOS cannot read LaGriT .inp, but the pipeline must run on it, not
+        # fall back to the generated box (a cube): translate it next to the deck.
+        self.case_dir.joinpath("pit.vtu").unlink()
+        (self.case_dir / "pit.inp").write_text(UCD_TET)
+        edfm = self._edfm({"matrix_box": BOX})        # single upload -> auto
+        self.assertIn("--matrix-mesh", edfm)
+        staged = Path(edfm[edfm.index("--matrix-mesh") + 1])
+        self.assertEqual(staged.name, "pit.vtu")
+        self.assertTrue(staged.is_file())
+        self.assertIn('<VTKFile type="UnstructuredGrid"',
+                      staged.read_text())
 
     def test_the_mesh_and_its_box_reach_the_deck_builder(self):
         cmds = self._commands({"matrix_mesh": "pit.vtu", "matrix_box": BOX})

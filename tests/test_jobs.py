@@ -775,5 +775,57 @@ class PerRegionStageTests(unittest.TestCase):
         self.assertNotIn("__regions", " ".join(argv))
 
 
+class InpMeshDeckTests(unittest.TestCase):
+    """A GEOS XML deck pointing at an uploaded .inp mesh runs on that mesh."""
+
+    DECK = """<?xml version="1.0" ?>
+<Problem>
+  <Mesh><VTKMesh name="m" file="model.inp" useGlobalIds="0"/></Mesh>
+  <Constitutive>
+    <ElasticIsotropic name="rock" defaultDensity="2700"
+      defaultYoungModulus="1.0e10" defaultPoissonRatio="0.25"/>
+  </Constitutive>
+</Problem>
+"""
+    UCD = """4 1 0 0 0
+1 0 0 0
+2 10 0 0
+3 0 20 0
+4 0 0 30
+1 1 tet 1 2 3 4
+"""
+
+    class Config:
+        def __getitem__(self, key):
+            return "dfn-geos:1.1" if key == "geos_docker_image" else ""
+
+        def resolve_backend(self, _name):
+            return "docker", "dfn-geos:1.1"
+
+        def geos_mat_ready(self):
+            return False
+
+        def pythonpath_entries(self):
+            return []
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.case_dir = Path(tmp.name)
+        (self.case_dir / "deck.xml").write_text(self.DECK)
+        (self.case_dir / "model.inp").write_text(self.UCD)
+
+    def test_the_referenced_inp_is_converted_and_the_deck_repointed(self):
+        case = {"name": "c", "params": {"deck": "deck.xml"}}
+        _argv, _env, _cwd, _shell = jobs.stage_geos_run(
+            self.Config(), case, self.case_dir)
+        text = (self.case_dir / "deck.xml").read_text()
+        self.assertIn('file="model.vtu"', text)
+        self.assertNotIn('file="model.inp"', text)
+        vtu = self.case_dir / "model.vtu"
+        self.assertTrue(vtu.is_file(), "the converted mesh is next to the deck")
+        self.assertIn('<VTKFile type="UnstructuredGrid"', vtu.read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
